@@ -141,17 +141,30 @@ func (s *SubJsonService) GetJson(subId string, host string, alwaysReturnArray bo
 	seenEmails := make(map[string]struct{})
 	entries := make([]subConfigEntry, 0, len(inbounds))
 	var ordered []orderedSubEntry[func() subConfigEntry]
+	balancers := getEnabledSubBalancers()
+	balancerInbounds := balancerInboundIds(balancers)
+	var hidden []subConfigEntry
 	// Prepare Inbounds
 	for _, inbound := range inbounds {
 		clients := subReq.matchingWireguardDeviceClients(inbound, subId)
 		if len(clients) == 0 {
 			continue
 		}
+		hiddenMember := false
 		if inbound.ExcludeFromSub {
 			if countHiddenClients(clients, seenEmails) {
 				hasEnabledClient = true
 			}
-			continue
+			if !balancerInbounds[inbound.Id] {
+				continue
+			}
+			hiddenMember = true
+		}
+		renderConfigs := func(inbound *model.Inbound, client model.Client) []json_util.RawMessage {
+			if hiddenMember {
+				return s.hiddenMemberConfig(subReq, inbound, client, host)
+			}
+			return s.budgetedConfig(subReq, inbound, client, host)
 		}
 		subReq.projectThroughFallbackMaster(inbound)
 		var baseEps []map[string]any
@@ -173,11 +186,17 @@ func (s *SubJsonService) GetJson(subId string, host string, alwaysReturnArray bo
 			seenEmails[client.Email] = struct{}{}
 			if subReq.hostsFirst {
 				variants, closed := subReq.selectHostVariants(&baseInbound, client, "json")
-				hasBoundClosed = hasBoundClosed || closed
+				hasBoundClosed = hasBoundClosed || (closed && !hiddenMember)
 				for _, variant := range variants {
 					render := func() subConfigEntry {
-						configs := s.budgetedConfig(subReq, variant.inbound(subReq, inbound), client, host)
+						configs := renderConfigs(variant.inbound(subReq, inbound), client)
 						return subConfigEntry{sortIndex: inbound.SubSortIndex, id: inbound.Id, configs: configs, hostOrder: variant.order}
+					}
+					if hiddenMember {
+						if entry := render(); len(entry.configs) > 0 {
+							hidden = append(hidden, entry)
+						}
+						continue
 					}
 					ordered = append(ordered, orderedSubEntry[func() subConfigEntry]{variant.order, render})
 				}
@@ -186,7 +205,7 @@ func (s *SubJsonService) GetJson(subId string, host string, alwaysReturnArray bo
 			effective := inbound
 			if effectiveEps, bound := subReq.selectHostEndpoints(&baseInbound, client, "json", baseEps); bound {
 				if len(effectiveEps) == 0 {
-					hasBoundClosed = true
+					hasBoundClosed = hasBoundClosed || !hiddenMember
 					continue
 				}
 				clone := baseInbound
@@ -194,14 +213,19 @@ func (s *SubJsonService) GetJson(subId string, host string, alwaysReturnArray bo
 				injectExternalProxy(&clone, effectiveEps)
 				effective = &clone
 			}
-			inboundConfigs = append(inboundConfigs, s.budgetedConfig(subReq, effective, client, host)...)
+			inboundConfigs = append(inboundConfigs, renderConfigs(effective, client)...)
 		}
 		if len(inboundConfigs) > 0 {
-			entries = append(entries, subConfigEntry{
+			entry := subConfigEntry{
 				sortIndex: inbound.SubSortIndex,
 				id:        inbound.Id,
 				configs:   inboundConfigs,
-			})
+			}
+			if hiddenMember {
+				hidden = append(hidden, entry)
+			} else {
+				entries = append(entries, entry)
+			}
 		}
 	}
 	if subReq.hostsFirst {
@@ -215,7 +239,7 @@ func (s *SubJsonService) GetJson(subId string, host string, alwaysReturnArray bo
 	if err := subReq.validateWireguardDevice(); err != nil {
 		return "", "", err
 	}
-	entries = s.appendBalancerEntries(entries)
+	entries = s.appendBalancerEntriesWithHidden(entries, hidden, balancers)
 
 	// Inbounds arrive sorted by (sub_sort_index, id); balancers interleave by
 	// the same key and, on an equal number, follow the inbound group.
@@ -425,18 +449,43 @@ func (s *SubJsonService) balancerObservatory(prefix string) map[string]any {
 	}
 }
 
-// appendBalancerEntries appends one entry per enabled balancer that has at
-// least one member outbound among the inbound entries.
+// balancerInboundIds is the set of inbound ids any enabled balancer selects.
+func balancerInboundIds(balancers []model.SubBalancer) map[int]bool {
+	ids := make(map[int]bool)
+	for _, balancer := range balancers {
+		for _, id := range balancer.InboundIds {
+			ids[id] = true
+		}
+	}
+	return ids
+}
+
+// hiddenMemberConfig renders a hidden inbound for balancer membership without
+// consuming the first-link remark tokens.
+func (s *SubJsonService) hiddenMemberConfig(subReq *SubService, inbound *model.Inbound, client model.Client, host string) []json_util.RawMessage {
+	if subReq.rendered.spent() {
+		return nil
+	}
+	usageShown := maps.Clone(subReq.usageShown)
+	defer func() { subReq.usageShown = usageShown }()
+	return s.getConfig(subReq, inbound, client, host)
+}
+
 func (s *SubJsonService) appendBalancerEntries(entries []subConfigEntry) []subConfigEntry {
-	balancers := getEnabledSubBalancers()
+	return s.appendBalancerEntriesWithHidden(entries, nil, getEnabledSubBalancers())
+}
+
+// Hidden inbound entries are included only as member sources, not in the output.
+func (s *SubJsonService) appendBalancerEntriesWithHidden(entries, hidden []subConfigEntry, balancers []model.SubBalancer) []subConfigEntry {
 	if len(balancers) == 0 {
 		return entries
 	}
 	// Pre-pass: pull each inbound doc's endpoint and hop outbounds once so every
 	// balancer reuses them instead of re-unmarshalling the whole document.
-	entryProxies := make([][]map[string]any, len(entries))
-	entryHops := make([][]map[string]any, len(entries))
-	for i, entry := range entries {
+	sources := append(slices.Clip(entries), hidden...)
+	entryProxies := make([][]map[string]any, len(sources))
+	entryHops := make([][]map[string]any, len(sources))
+	for i, entry := range sources {
 		if entry.kind != 0 {
 			continue
 		}
@@ -446,7 +495,7 @@ func (s *SubJsonService) appendBalancerEntries(entries []subConfigEntry) []subCo
 		}
 	}
 	for i := range balancers {
-		config := s.buildBalancerConfig(&balancers[i], entries, entryProxies, entryHops)
+		config := s.buildBalancerConfig(&balancers[i], sources, entryProxies, entryHops)
 		if config == nil {
 			continue
 		}
