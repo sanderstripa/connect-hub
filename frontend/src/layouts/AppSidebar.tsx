@@ -20,6 +20,8 @@ import {
   LinkOutlined,
   LogoutOutlined,
   MailOutlined,
+  MoonOutlined,
+  SunOutlined,
   BgColorsOutlined,
   SafetyOutlined,
   SearchOutlined,
@@ -37,6 +39,7 @@ import { useAllSettings } from '@/api/queries/useAllSettings';
 import { useCommandPalette } from '@/components/command-palette/useCommandPalette';
 import './AppSidebar.css';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
+import { useTheme } from '@/hooks/useTheme';
 import { MobileSettingsNavigationTrigger, useMobileNavigation } from './MobileNavigation';
 
 type NavigationEntry = { key: string; label: React.ReactNode; icon: React.ReactNode };
@@ -45,6 +48,11 @@ const REPO_URL = 'https://github.com/sanderstripa/connect-hub';
 export default function AppSidebar({ header = false }: { header?: boolean }) {
   const { t } = useTranslation();
   const { isMobile } = useMediaQuery();
+  const { isDark, setMode } = useTheme();
+  const appearanceLabel = t('pages.settings.appearance', { defaultValue: 'Appearance' });
+  const nextThemeLabel = isDark
+    ? t('pages.settings.themeLight', { defaultValue: 'Light' })
+    : t('pages.settings.themeDark', { defaultValue: 'Dark' });
   const { open: mobileOpen, setOpen: setMobileOpen } = useMobileNavigation();
 
   const { open: openSearch } = useCommandPalette();
@@ -347,8 +355,18 @@ export default function AppSidebar({ header = false }: { header?: boolean }) {
               aria-current={settingsActive ? 'page' : undefined}
             >
               {settingsItem.icon}
-              <span className="header-settings-label">{settingsItem.title}</span>
             </Link>
+          </Tooltip>
+          <Tooltip title={`${appearanceLabel}: ${nextThemeLabel}`} open={isMobile ? false : undefined}>
+            <button
+              type="button"
+              className="header-control theme-toggle"
+              aria-label={appearanceLabel}
+              aria-pressed={isDark}
+              onClick={() => setMode(isDark ? 'light' : 'dark')}
+            >
+              {isDark ? <SunOutlined aria-hidden /> : <MoonOutlined aria-hidden />}
+            </button>
           </Tooltip>
           <Tooltip
             title={'GitHub ' + formatPanelVersion(window.X_UI_CUR_VER || '')}

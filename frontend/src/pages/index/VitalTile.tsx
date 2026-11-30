@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { Card, theme } from 'antd';
 
 import { Sparkline } from '@/components/viz';
+import { useChartTheme } from '@/hooks/useTheme';
 import { mean, peak } from './useOverviewHistory';
 import OverviewRangeSelect from './OverviewRangeSelect';
 import type { OverviewRange } from './OverviewRangeSelect';
@@ -39,6 +40,7 @@ export default function VitalTile({
   onRangeChange = ignoreRangeChange,
 }: VitalTileProps) {
   const { token } = theme.useToken();
+  const { isDark, colors } = useChartTheme();
   const labelId = useId();
   const meanColor = token.colorTextTertiary;
 
@@ -89,7 +91,7 @@ export default function VitalTile({
           showGrid={false}
           showMarker={false}
           valueMax={peak(data) > 0 ? null : 100}
-          stroke="#26272a"
+          stroke={isDark ? colors.chartSecondary : "#26272a"}
           referenceLines={referenceLines}
           yFormatter={(v) => `${v.toFixed(0)}%`}
           name1={label}

@@ -207,6 +207,7 @@
   .panel-app .header-utilities .header-control {
     width: 34px;
     height: 34px;
+    flex: 0 0 34px;
     min-block-size: 34px;
     padding: 0;
     border: 0;
@@ -218,7 +219,6 @@
     box-shadow: none;
   }
   .panel-app .header-utilities .header-control .anticon { font-size: 14px; }
-  .panel-app .header-settings-label,
   .panel-app .header-utilities > a[aria-label='GitHub'] { display: none; }
   .panel-app .desktop-navigation {
     --nav-inset: 4px;
@@ -243,4 +243,14 @@
   }
   .panel-app .desktop-navigation .header-control .anticon { font-size: 13px; }
   .panel-app .desktop-navigation .header-nav-indicator { box-shadow: none; }
+}
+
+@media (max-width: 360px) {
+  .panel-app .header-utilities { gap: 4px; }
+  .panel-app .header-utilities .header-control {
+    width: 30px;
+    height: 30px;
+    flex-basis: 30px;
+    min-block-size: 30px;
+  }
 }

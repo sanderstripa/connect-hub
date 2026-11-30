@@ -134,5 +134,6 @@ export function useTheme() {
 
 export function useChartTheme() {
   const appearance = useContext(ThemeContext);
-  return { palette: DEFAULT_PALETTE, colors: themeTokens(DEFAULT_PALETTE, appearance?.isDark ?? false) };
+  const isDark = appearance?.isDark ?? false;
+  return { palette: DEFAULT_PALETTE, colors: themeTokens(DEFAULT_PALETTE, isDark), isDark };
 }

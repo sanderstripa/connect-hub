@@ -138,3 +138,19 @@ test('mobile settings navigation retains nested routes and closes after navigati
     window.matchMedia = original;
   }
 });
+
+test('toggles the shared appearance immediately and persists explicit choices', async () => {
+  localStorage.setItem('connect-hub-theme-mode', 'system');
+  const view = await renderSidebar();
+  const toggle = screen.getByRole('button', { name: 'Appearance' });
+  const wasDark = document.documentElement.dataset.mode === 'dark';
+  fireEvent.click(toggle);
+  expect(document.documentElement.dataset.mode).toBe(wasDark ? 'light' : 'dark');
+  expect(localStorage.getItem('connect-hub-theme-mode')).toBe(wasDark ? 'light' : 'dark');
+  expect(toggle.getAttribute('aria-pressed')).toBe(String(!wasDark));
+  fireEvent.click(toggle);
+  expect(document.documentElement.dataset.mode).toBe(wasDark ? 'dark' : 'light');
+  expect(localStorage.getItem('connect-hub-theme-mode')).toBe(wasDark ? 'dark' : 'light');
+  expect(screen.getByTestId('location').textContent).toBe('/');
+  expect(view.container.querySelector('.header-settings-label')).toBeNull();
+});

@@ -221,7 +221,7 @@ try{
   const bounds=await page.locator('.app-header .header-control').evaluateAll(controls=>controls.map(el=>{
    const {left,right}=el.getBoundingClientRect();return {left,right};
   }));
-  assert.equal(bounds.length,6);
+  assert.equal(bounds.length,7);
   assert.ok(bounds.every(({left,right})=>left>=0&&right<=1281),'Header overflow in '+locale);
  }
  await context.clearCookies({name:'lang'});
@@ -334,7 +334,7 @@ try{
    if(width <= 768) {
     const hamburger=page.getByRole('button',{name:'Navigation',exact:true});
     assert.equal(await hamburger.count(),0);
-    assert.equal(await page.locator('.header-utilities .header-control:visible').count(),3);
+    assert.equal(await page.locator('.header-utilities .header-control:visible').count(),4);
     const segments=await headerNav.locator('.header-control').evaluateAll(items=>items.map(el=>el.getBoundingClientRect().width));
     assert.equal(segments.length,2);
     assert.ok(Math.max(...segments)-Math.min(...segments)<1);
@@ -441,6 +441,26 @@ try{
  await page.locator('button[type=submit]').click();
  await page.waitForURL('**/panel/');
  await page.locator('.app-header').waitFor();
+ // The header shortcut must work without leaving the current page, at both widths.
+ for(const width of [1440,390,320]) {
+  await page.setViewportSize({width,height:900});
+  const toggle=page.getByRole('button',{name:'Appearance',exact:true});
+  await toggle.waitFor();
+  const currentUrl=page.url();
+  await toggle.click();
+  await page.locator('html[data-mode="dark"]').waitFor({state:'attached'});
+  assert.equal(await toggle.getAttribute('aria-pressed'),'true');
+  assert.equal(await page.evaluate(()=>localStorage.getItem('connect-hub-theme-mode')),'dark');
+  const header=page.locator('.app-header');
+  const geometry=await header.evaluate(el=>{const brand=el.querySelector('.app-brand').getBoundingClientRect();const utilities=el.querySelector('.header-utilities').getBoundingClientRect();return {brandRight:brand.right,utilitiesLeft:utilities.left,utilitiesRight:utilities.right,width:innerWidth};});
+  assert.ok(geometry.brandRight<=geometry.utilitiesLeft && geometry.utilitiesRight<=geometry.width,'Header utilities overflow: '+JSON.stringify(geometry));
+  await toggle.click();
+  await page.locator('html[data-mode="light"]').waitFor({state:'attached'});
+  assert.equal(await toggle.getAttribute('aria-pressed'),'false');
+  assert.equal(await page.evaluate(()=>localStorage.getItem('connect-hub-theme-mode')),'light');
+  assert.equal(page.url(),currentUrl);
+ }
+ await page.setViewportSize({width:1440,height:900});
  // Exercise the same origin across sign-out, the login entry and sign-in.
  await page.goto(cfg.url+'panel/settings');
  await page.getByRole('link',{name:'Appearance',exact:true}).click();

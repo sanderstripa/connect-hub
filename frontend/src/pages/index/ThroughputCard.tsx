@@ -5,6 +5,7 @@ import { ArrowDownOutlined, ArrowUpOutlined, DotChartOutlined, LineChartOutlined
 
 import { SizeFormatter } from '@/utils';
 import { Sparkline } from '@/components/viz';
+import { useChartTheme } from '@/hooks/useTheme';
 import type { Status } from '@/models/status';
 import { mean, peak } from './useOverviewHistory';
 import OverviewRangeSelect from './OverviewRangeSelect';
@@ -33,8 +34,9 @@ export default function ThroughputCard({
   const [presentation, setPresentation] = useState<'dots' | 'line'>('dots');
   const dotsLabel = t('pages.index.trafficDots', 'Dot chart');
   const lineLabel = t('pages.index.trafficLine', 'Line chart');
-  const accent = '#26272a';
-  const downColor = '#858892';
+  const { isDark, colors } = useChartTheme();
+  const accent = isDark ? colors.chartThird : '#26272a';
+  const downColor = isDark ? colors.chartSecondary : '#858892';
   const available = status.metricAvailable('netTraffic');
 
   return (

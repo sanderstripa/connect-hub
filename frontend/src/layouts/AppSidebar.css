@@ -28,6 +28,13 @@
 
 .header-control .anticon { font-size: 16px; }
 
+.header-utilities > .header-control {
+  inline-size: 36px;
+  block-size: 36px;
+  flex: 0 0 36px;
+  padding-inline: 0;
+}
+
 .header-control:hover,
 .header-control[aria-expanded=true] {
   background: var(--bg-card);
@@ -125,7 +132,6 @@
 @media (769px <= width <= 1150px) {
   .app-header { padding-inline: 14px; }
   .header-control { padding-inline: 7px; }
-  .header-settings-label { display: none; }
 }
 
 @media (769px <= width <= 900px) {
