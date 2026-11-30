@@ -1,0 +1,161 @@
+name: 1.1.2 promote tested batch and resolve remaining comparisons
+on:
+  push:
+    branches: ['audit/1.1.2-batch-35150b8']
+    paths: ['.github/workflows/audit-1.1.2-batch-promote.yml']
+permissions:
+  contents: write
+  actions: write
+concurrency:
+  group: audit-112-promotion
+  cancel-in-progress: false
+jobs:
+  promote:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Download exact successful trial artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: upstream-1.1.2-batch-report
+          run-id: 46528939513
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/tested-batch
+      - name: Verify the recorded results and promote only the tested patch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(gh api repos/sanderstripa/connect-hub/actions/runs/46528939513 --jq .conclusion)" = success
+          test "$(git ls-remote origin refs/heads/audit/1.1.2 | cut -f1)" = 35150b80712b5f3fc3e65a1ff5b3599f17dc08de
+          git switch --detach 35150b80712b5f3fc3e65a1ff5b3599f17dc08de
+          test -z "$(git status --porcelain)"
+          python3 - <<'PY'
+          import json, os
+          from pathlib import Path
+          p=Path(os.environ["RUNNER_TEMP"])/"tested-batch"
+          rows=json.loads((p/"report.json").read_text())
+          assert len(rows)==296 and len({r["sha"] for r in rows})==296
+          assert [r["number"] for r in rows if r["status"]=="TRIAL_APPLIED"]==[181,185,189,190,195,219,220,238,244,271,272,276,284]
+          assert (p/"candidate.patch").stat().st_size>0
+          PY
+          git apply --check --index "$RUNNER_TEMP/tested-batch/candidate.patch"
+          git apply --index "$RUNNER_TEMP/tested-batch/candidate.patch"
+          git diff --cached --name-only -z | python3 -c 'import sys; p=sys.stdin.buffer.read().split(b"\0"); assert all(not x or x.startswith((b"internal/",b"frontend/src/",b"tools/openapigen/")) or x in (b"frontend/public/openapi.json",b"docs/public/openapi.json") for x in p); assert b"internal/config/version" not in p'
+          mkdir -p docs
+          cp "$RUNNER_TEMP/tested-batch/report.json" docs/1.1.2-upstream-batch-register.json
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+          src=Path(os.environ["RUNNER_TEMP"])/"tested-batch"/"report.md"
+          out=src.read_text().replace("**Trial only. No changes were pushed to the working branch.**","**13 trial-applied patches promoted unchanged to the audit branch.** Frontend and Go checks passed in [run 46528939513](https://github.com/sanderstripa/connect-hub/actions/runs/46528939513). Full release validation remains pending.")
+          Path("docs/1.1.2-upstream-batch-register.md").write_text(out)
+          PY
+          git add docs/1.1.2-upstream-batch-register.*
+          git diff --cached --check
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'Audit point 1: promote 13 batch-tested changes and preserve all 296 comparison results'
+          git push origin HEAD:refs/heads/audit/1.1.2
+          git rev-parse HEAD | tee "$RUNNER_TEMP/promoted-head"
+          echo "Promoted commit: $(git rev-parse HEAD)" >> "$GITHUB_STEP_SUMMARY"
+      - name: Compare remaining conflicts against stable and try safe three-way candidates
+        run: |
+          set -euo pipefail
+          git fetch --no-tags https://github.com/MHSanaei/3x-ui.git refs/tags/v3.12.0:refs/tags/audit-upstream-v3.12.0
+          python3 - <<'PY'
+          import collections, json, os, subprocess
+          from pathlib import Path
+          out=Path(os.environ["RUNNER_TEMP"])/"remaining-review"
+          out.mkdir()
+          rows=json.loads(Path("docs/1.1.2-upstream-batch-register.json").read_text())
+          def git(*args,data=None,check=True):
+              return subprocess.run(["git",*args],input=data,capture_output=True,check=check)
+          def allowed(p):
+              return (p.startswith(("internal/","frontend/src/","tools/openapigen/")) and not p.startswith("internal/config/version")) or p in ("docs/public/openapi.json","frontend/public/openapi.json")
+          def tree(ref):
+              result={}
+              for item in git("ls-tree","-r","-z",ref).stdout.split(b"\0"):
+                  if item:
+                      meta,name=item.split(b"\t",1)
+                      result[name.decode("utf-8","surrogateescape")]=meta
+              return result
+          original=tree("HEAD")
+          stable=tree("refs/tags/audit-upstream-v3.12.0")
+          result=[]
+          for r in rows:
+              if not r["status"].startswith("REVIEW"):
+                  continue
+              sha=r["sha"]
+              parent=git("rev-list","--parents","-n","1",sha).stdout.decode().split()[1]
+              names=[x.decode("utf-8","surrogateescape") for x in git("diff","--name-only","--no-renames","-z",parent,sha).stdout.split(b"\0") if x]
+              after=tree(sha)
+              evidence=[]
+              for p in names:
+                  if original.get(p)==stable.get(p):
+                      s="FINAL_EQUAL"
+                  elif original.get(p)==after.get(p):
+                      s="POSTIMAGE_EQUAL"
+                  elif not allowed(p):
+                      s="PROTECTED"
+                  else:
+                      s="DIFFERENT"
+                  evidence.append({"path":p,"status":s})
+              if names and all(e["status"] in ("FINAL_EQUAL","POSTIMAGE_EQUAL") for e in evidence):
+                  status="ALL_FILES_MATCH"
+              elif r["status"]=="REVIEW_MERGE":
+                  status="MERGE_REVIEW"
+              elif any(not allowed(p) for p in names):
+                  status="PROTECTED_REVIEW"
+              else:
+                  patch=git("diff","--no-renames","--binary","--full-index",parent,sha).stdout
+                  if git("apply","--reverse","--check","--index","-",data=patch,check=False).returncode==0:
+                      status="REVERSE_MATCH_AFTER_PROMOTION"
+                  else:
+                      # Commit each clean trial locally to make rollback atomic. Never push trial changes.
+                      a=git("apply","--3way","--index","--whitespace=nowarn","-",data=patch,check=False)
+                      if a.returncode!=0 or git("ls-files","-u").stdout:
+                          status="THREE_WAY_CONFLICT"
+                          git("reset","--hard","HEAD")
+                          git("clean","-fd")
+                      elif git("diff","--cached","--quiet",check=False).returncode==0:
+                          status="NO_CHANGE"
+                      else:
+                          status="THREE_WAY_TRIAL"
+                          git("commit","-m","Trial upstream "+sha)
+              result.append(dict(r,second_status=status,files=evidence))
+              print("1.%d %s %s"%(r["number"],sha[:8],status),flush=True)
+          (out/"report.json").write_text(json.dumps(result,indent=2,ensure_ascii=True)+"\n")
+          base=Path(os.environ["RUNNER_TEMP"],"promoted-head").read_text().strip()
+          (out/"candidate.patch").write_bytes(git("diff","--binary","--full-index",base,"HEAD").stdout)
+          counts=collections.Counter(r["second_status"] for r in result)
+          with open(os.environ["GITHUB_STEP_SUMMARY"],"a") as f:
+              f.write("\n# Remaining comparisons\n\n")
+              for s,n in sorted(counts.items()):
+                  f.write(f"- {s}: {n}\n")
+              f.write("\nThree-way candidates remain in the disposable checkout only.\n")
+          PY
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: upstream-1.1.2-remaining-review
+          path: ${{ runner.temp }}/remaining-review/
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+      - name: Test combined next candidate
+        env:
+          CGO_ENABLED: '1'
+          CONNECT_HUB_TEST_CORE: '0'
+        run: |
+          cd frontend
+          npm ci --ignore-scripts
+          npm run typecheck && npm run lint && npm test -- --project unit --project components && npm run build
+          cd ..
+          go test -shuffle=on -count=1 ./...
