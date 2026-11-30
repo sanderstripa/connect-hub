@@ -173,13 +173,7 @@ func NewServer(subLinkProvider service.SubLinkProvider) *Server {
 }
 
 func (s *Server) isDirectHTTPSConfigured() bool {
-	certFile, certErr := s.settingService.GetCertFile()
-	keyFile, keyErr := s.settingService.GetKeyFile()
-	if certErr != nil || keyErr != nil || certFile == "" || keyFile == "" {
-		return false
-	}
-	_, err := tls.LoadX509KeyPair(certFile, keyFile)
-	return err == nil
+	return s.settingService.DirectHTTPSConfigured()
 }
 
 // initRouter initializes Gin, registers middleware, templates, static

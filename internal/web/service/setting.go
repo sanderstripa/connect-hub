@@ -1,6 +1,7 @@
 package service
 
 import (
+	"crypto/tls"
 	_ "embed"
 	"encoding/json"
 	"errors"
@@ -776,6 +777,14 @@ func (s *SettingService) GetPort() (int, error) {
 	return s.getInt("webPort")
 }
 
+// GetListenPort returns the effective panel listener, including a valid environment override.
+func (s *SettingService) GetListenPort() (int, error) {
+	if port, configured, err := config.GetPortOverride(); configured && err == nil {
+		return port, nil
+	}
+	return s.GetPort()
+}
+
 func (s *SettingService) SetPort(port int) error {
 	tunnelMu.Lock()
 	defer tunnelMu.Unlock()
@@ -795,6 +804,17 @@ func (s *SettingService) SetCertFile(webCertFile string) error {
 
 func (s *SettingService) GetCertFile() (string, error) {
 	return s.getString("webCertFile")
+}
+
+// DirectHTTPSConfigured reports whether the configured certificate and key load as a pair.
+func (s *SettingService) DirectHTTPSConfigured() bool {
+	certFile, certErr := s.GetCertFile()
+	keyFile, keyErr := s.GetKeyFile()
+	if certErr != nil || keyErr != nil || certFile == "" || keyFile == "" {
+		return false
+	}
+	_, err := tls.LoadX509KeyPair(certFile, keyFile)
+	return err == nil
 }
 
 func (s *SettingService) SetKeyFile(webKeyFile string) error {
