@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Verify the packaged 1.0.5 → candidate upgrade on a fresh hosted runner."""
+"""Verify the packaged 1.0.6 → candidate upgrade on a fresh hosted runner."""
 import hashlib
 import http.cookiejar
 import json
@@ -15,9 +15,9 @@ import urllib.parse
 import urllib.request
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-PREVIOUS_SHA256 = '2c8ac61c5bbe669a00cd222126f49a81a820d89a7185cc303fde8ceec6375803'
+PREVIOUS_SHA256 = '5979b2675c6ff4e6decea3ed331839e90547187aead001a7416633943a941425'
 PREVIOUS_URL = ('https://github.com/sanderstripa/connect-hub/releases/download/'
-                'v1.0.5/connect-hub-linux-amd64.tar.gz')
+                'v1.0.6/connect-hub-linux-amd64.tar.gz')
 ACCESS = '/etc/connect-hub/initial-access.txt'
 BIN = '/opt/connect-hub/current/connect-hub'
 
@@ -82,7 +82,7 @@ def main():
 
         try:
             install(previous_install, previous, PREVIOUS_SHA256)
-            assert sudo(BIN, '-v').strip() == '1.0.5'
+            assert sudo(BIN, '-v').strip() == '1.0.6'
             before = sudo('cat', ACCESS)
             credentials = dict(line.split('=', 1) for line in before.splitlines())
             api = login(credentials)
@@ -123,7 +123,7 @@ process.stdout.write(JSON.stringify(inbound));
             )
             assert client(after)['sudokuKey'] == saved_key
             assert sudo('find', '/opt/connect-hub/backups', '-name', 'connect-hub.db').strip()
-            print(f'PASS: installed 1.0.5 → {expected} retains login, access settings, inbound and key')
+            print(f'PASS: installed 1.0.6 → {expected} retains login, access settings, inbound and key')
         finally:
             subprocess.run(['sudo', 'systemctl', 'stop', 'connect-hub'], check=False)
 

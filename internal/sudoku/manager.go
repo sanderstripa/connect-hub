@@ -46,6 +46,7 @@ type child struct {
 	dir         string
 	counters    map[string][2]int64
 	sampleTimes map[string]time.Time
+	startedAt   time.Time
 }
 type Manager struct {
 	mu       sync.Mutex
@@ -70,6 +71,27 @@ func (m *Manager) Running(id int) bool {
 	default:
 		return true
 	}
+}
+
+// Uptime returns the age of the oldest currently running Sudoku sidecar.
+// A stopped or exited process is never counted.
+func (m *Manager) Uptime() uint64 {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	var longest time.Duration
+	for _, c := range m.children {
+		select {
+		case <-c.done:
+			continue
+		default:
+		}
+		if !c.startedAt.IsZero() {
+			if age := time.Since(c.startedAt); age > longest {
+				longest = age
+			}
+		}
+	}
+	return uint64(longest / time.Second)
 }
 
 func InstanceFromInbound(ib *model.Inbound) (Instance, bool) {
@@ -171,7 +193,7 @@ func (m *Manager) ensure(inst Instance) error {
 	if err = cmd.Start(); err != nil {
 		return err
 	}
-	c := &child{cmd: cmd, done: make(chan struct{}), fingerprint: fingerprint, instance: inst, dir: dir, counters: map[string][2]int64{}, sampleTimes: map[string]time.Time{}}
+	c := &child{cmd: cmd, done: make(chan struct{}), fingerprint: fingerprint, instance: inst, dir: dir, counters: map[string][2]int64{}, sampleTimes: map[string]time.Time{}, startedAt: time.Now()}
 	for hash, value := range baseline {
 		c.counters[hash] = [2]int64{value.RX, value.TX}
 	}

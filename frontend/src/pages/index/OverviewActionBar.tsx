@@ -38,6 +38,7 @@ interface OverviewActionBarProps {
   onOpenXrayMetrics: () => void;
   onOpenPanelUpdate: () => void;
   onOpenVersionSwitch: () => void;
+  onSudokuUptime?: (seconds: number | null) => void;
 }
 
 interface BarAction {
@@ -74,6 +75,7 @@ export default function OverviewActionBar({
   onOpenXrayMetrics,
   onOpenPanelUpdate,
   onOpenVersionSwitch,
+  onSudokuUptime,
 }: OverviewActionBarProps) {
   const { t } = useTranslation();
   const [modal, modalContextHolder] = Modal.useModal();
@@ -206,7 +208,7 @@ export default function OverviewActionBar({
           </Tooltip>
         ) : null}
 
-        <SudokuMonitor compact={isMobile} />
+        <SudokuMonitor compact={isMobile} onUptimeChange={onSudokuUptime} />
 
         <span className="ov-state ov-panel-state">
           <span>{t('pages.index.panel')}</span>

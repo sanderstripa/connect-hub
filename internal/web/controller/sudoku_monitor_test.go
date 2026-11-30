@@ -28,12 +28,13 @@ func TestSudokuMonitorDisabledAndBuildMetadata(t *testing.T) {
 			State      string `json:"state"`
 			Version    string `json:"version"`
 			Configured bool   `json:"configured"`
+			Uptime     uint64 `json:"uptime"`
 		} `json:"obj"`
 	}
 	if err := json.Unmarshal(w.Body.Bytes(), &result); err != nil {
 		t.Fatal(err)
 	}
-	if !result.Success || result.Obj.State != "stop" || result.Obj.Version != "core-v0.7.0" || result.Obj.Configured {
+	if !result.Success || result.Obj.State != "stop" || result.Obj.Version != "core-v0.7.0" || result.Obj.Configured || result.Obj.Uptime != 0 {
 		t.Fatalf("unexpected monitor: %s", w.Body.String())
 	}
 }

@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { HttpUtil } from '@/utils';
 import './VersionModal.css';
 
-type State = { state: string; configured: boolean; version: string };
+type State = { state: string; configured: boolean; version: string; uptime?: number };
 type Release = {
   version: string;
   name: string;
@@ -12,7 +12,7 @@ type Release = {
   published: string;
   prerelease: boolean;
 };
-export default function SudokuMonitor({ compact = false }: { compact?: boolean }) {
+export default function SudokuMonitor({ compact = false, onUptimeChange }: { compact?: boolean; onUptimeChange?: (seconds: number | null) => void }) {
   const { t } = useTranslation();
   const [state, setState] = useState<State>();
   const [open, setOpen] = useState(false);
@@ -24,9 +24,16 @@ export default function SudokuMonitor({ compact = false }: { compact?: boolean }
     const refresh = async () => {
       try {
         const r = await HttpUtil.get<State>('/panel/hub/api/sudoku/monitor');
-        if (active) setState(r.success ? (r.obj ?? undefined) : undefined);
+        if (active) {
+          const next = r.success ? (r.obj ?? undefined) : undefined;
+          setState(next);
+          onUptimeChange?.(next?.state === 'running' && typeof next.uptime === 'number' ? next.uptime : null);
+        }
       } catch {
-        if (active) setState(undefined);
+        if (active) {
+          setState(undefined);
+          onUptimeChange?.(null);
+        }
       }
     };
     void refresh();
@@ -35,7 +42,7 @@ export default function SudokuMonitor({ compact = false }: { compact?: boolean }
       active = false;
       clearInterval(timer);
     };
-  }, []);
+  }, [onUptimeChange]);
   useEffect(() => {
     if (!open) return;
     let active = true;

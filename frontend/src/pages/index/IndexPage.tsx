@@ -29,6 +29,7 @@ import LoadAverage from './LoadAverage';
 import ActiveKeysCard from './ActiveKeysCard';
 import ThroughputCard from './ThroughputCard';
 import SystemStrip from './SystemStrip';
+import DashboardGrid from './DashboardGrid';
 import { mean, peak, useOverviewHistory } from './useOverviewHistory';
 import type { OverviewRange } from './OverviewRangeSelect';
 import type { PanelUpdateInfo } from './PanelUpdateModal';
@@ -73,6 +74,7 @@ export default function IndexPage() {
   const basePath = window.X_UI_BASE_PATH || '';
 
   const [showIp, setShowIp] = useState(false);
+  const [sudokuUptime, setSudokuUptime] = useState<number | null>(null);
   const [logsOpen, setLogsOpen] = useState(false);
   const [backupOpen, setBackupOpen] = useState(false);
   const [panelUpdateOpen, setPanelUpdateOpen] = useState(false);
@@ -224,6 +226,7 @@ export default function IndexPage() {
                     onOpenXrayMetrics={() => setXrayMetricsOpen(true)}
                     onOpenPanelUpdate={() => setPanelUpdateOpen(true)}
                     onOpenVersionSwitch={() => setVersionOpen(true)}
+                    onSudokuUptime={setSudokuUptime}
                   />
 
                   {health && (
@@ -233,10 +236,9 @@ export default function IndexPage() {
                     </div>
                   )}
 
-                  <hr className="ov-rule" />
-
-                  <div className="ov-vitals">
-                    <VitalTile
+                  <DashboardGrid widgets={{
+                      cpu: { label: t('pages.index.cpu'), node: (
+                        <VitalTile
                       icon={<DashboardOutlined aria-hidden />}
                       label={t('pages.index.cpu')}
                       available={status.metricAvailable('cpu')}
@@ -260,7 +262,9 @@ export default function IndexPage() {
                       range={historyRange}
                       onRangeChange={setHistoryRange}
                     />
-                    <VitalTile
+                      ) },
+                      memory: { label: t('pages.index.memory'), node: (
+                        <VitalTile
                       icon={<DatabaseOutlined aria-hidden />}
                       label={t('pages.index.memory')}
                       percent={status.mem.percent}
@@ -278,7 +282,9 @@ export default function IndexPage() {
                       range={historyRange}
                       onRangeChange={setHistoryRange}
                     />
-                    <VitalTile
+                      ) },
+                      swap: { label: t('pages.index.swap'), node: (
+                        <VitalTile
                       icon={<SwapOutlined aria-hidden />}
                       label={t('pages.index.swap')}
                       available={status.metricAvailable('swap')}
@@ -297,7 +303,9 @@ export default function IndexPage() {
                       range={historyRange}
                       onRangeChange={setHistoryRange}
                     />
-                    <VitalTile
+                      ) },
+                      disk: { label: t('pages.index.storage'), node: (
+                        <VitalTile
                       icon={<HddOutlined aria-hidden />}
                       label={t('pages.index.storage')}
                       percent={status.disk.percent}
@@ -309,10 +317,10 @@ export default function IndexPage() {
                       range={historyRange}
                       onRangeChange={setHistoryRange}
                     />
-                  </div>
-
-                  <div className="ov-mid">
-                    <ThroughputCard
+                      ) },
+                      keys: { label: t('pages.index.activeKeys'), node: <ActiveKeysCard /> },
+                      traffic: { label: t('pages.index.overallSpeed'), node: (
+                        <ThroughputCard
                       status={status}
                       up={history.series.netUp}
                       down={history.series.netDown}
@@ -321,11 +329,12 @@ export default function IndexPage() {
                       range={historyRange}
                       onRangeChange={setHistoryRange}
                     />
-                    <ActiveKeysCard />
-                  </div>
+                      ) },
+                  }} />
 
                   <SystemStrip
                     status={status}
+                    sudokuUptime={sudokuUptime}
                     showIp={showIp}
                     onToggleIp={() => setShowIp((v) => !v)}
                   />

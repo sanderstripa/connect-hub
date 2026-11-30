@@ -14,11 +14,12 @@ import type { Status } from '@/models/status';
 
 interface SystemStripProps {
   status: Status;
+  sudokuUptime?: number | null;
   showIp: boolean;
   onToggleIp: () => void;
 }
 
-export default function SystemStrip({ status, showIp, onToggleIp }: SystemStripProps) {
+export default function SystemStrip({ status, sudokuUptime, showIp, onToggleIp }: SystemStripProps) {
   const { t } = useTranslation();
 
   return (
@@ -35,6 +36,11 @@ export default function SystemStrip({ status, showIp, onToggleIp }: SystemStripP
               <div className="ov-strip-value">
                 {TimeFormatter.formatSecond(status.appStats.uptime)}
               </div>
+            </div>
+            <span className="ov-strip-split-sep" />
+            <div data-testid="sudoku-uptime">
+              <div className="ov-strip-sub">Sudoku</div>
+              <div className="ov-strip-value">{sudokuUptime == null ? '—' : TimeFormatter.formatSecond(sudokuUptime)}</div>
             </div>
             <span className="ov-strip-split-sep" />
             <div>

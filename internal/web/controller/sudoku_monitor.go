@@ -7,6 +7,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/mhsanaei/3x-ui/v3/internal/config"
 	"github.com/mhsanaei/3x-ui/v3/internal/hub"
+	"github.com/mhsanaei/3x-ui/v3/internal/sudoku"
 	"github.com/mhsanaei/3x-ui/v3/internal/web/service"
 	"io"
 	"net/http"
@@ -52,7 +53,14 @@ func sudokuMonitor(c *gin.Context) {
 			}
 		}
 	}
-	jsonObj(c, gin.H{"state": status, "configured": configured, "version": version}, nil)
+	uptime := sudoku.GetManager().Uptime()
+	if state.Uptime > uptime {
+		uptime = state.Uptime
+	}
+	if !running {
+		uptime = 0
+	}
+	jsonObj(c, gin.H{"state": status, "configured": configured, "version": version, "uptime": uptime}, nil)
 }
 
 func sudokuReleases(c *gin.Context) {

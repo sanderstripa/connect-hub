@@ -29,6 +29,7 @@ type Manager struct {
 	cmd       *exec.Cmd
 	done      chan struct{}
 	lastError string
+	startedAt time.Time
 }
 
 var Sudoku = &Manager{}
@@ -44,6 +45,7 @@ type Status struct {
 	Enabled    bool           `json:"enabled"`
 	Configured bool           `json:"configured"`
 	Running    bool           `json:"running"`
+	Uptime     uint64         `json:"uptime,omitempty"`
 	Error      string         `json:"error,omitempty"`
 	Profile    *SudokuProfile `json:"profile,omitempty"`
 }
@@ -136,6 +138,9 @@ func (m *Manager) State() Status {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	s := Status{Enabled: allowed() == nil, Running: m.cmd != nil, Error: m.lastError}
+	if s.Running && !m.startedAt.IsZero() {
+		s.Uptime = uint64(time.Since(m.startedAt) / time.Second)
+	}
 	if allowed() != nil {
 		return s
 	}
@@ -274,6 +279,7 @@ func (m *Manager) Start() error {
 		return err
 	}
 	m.cmd = cmd
+	m.startedAt = time.Now()
 	m.done = make(chan struct{})
 	done := m.done
 	m.lastError = ""
@@ -282,6 +288,7 @@ func (m *Manager) Start() error {
 		m.mu.Lock()
 		if m.cmd == cmd {
 			m.cmd = nil
+			m.startedAt = time.Time{}
 			if err != nil {
 				m.lastError = "Sudoku exited unexpectedly; verify compatible Core and profile"
 			}

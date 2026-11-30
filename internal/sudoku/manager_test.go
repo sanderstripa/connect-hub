@@ -5,6 +5,7 @@ import (
 	"github.com/mhsanaei/3x-ui/v3/internal/database/model"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestRuntimeWhitelistContainsOnlyRegisteredClientHashes(t *testing.T) {
@@ -52,5 +53,23 @@ func TestRuntimeWhitelistContainsOnlyRegisteredClientHashes(t *testing.T) {
 	empty := cfg["users"].([]map[string]any)
 	if len(empty) != 1 || empty[0]["blocked"] != true {
 		t.Fatal("empty inbound accepts unregistered keys")
+	}
+}
+
+func TestUptimeUsesOnlyLiveSidecars(t *testing.T) {
+	stopped := make(chan struct{})
+	close(stopped)
+	m := &Manager{children: map[int]*child{
+		1: {done: make(chan struct{}), startedAt: time.Now().Add(-10 * time.Second)},
+		2: {done: make(chan struct{}), startedAt: time.Now().Add(-30 * time.Second)},
+		3: {done: stopped, startedAt: time.Now().Add(-time.Hour)},
+	}}
+	if got := m.Uptime(); got < 30 || got >= 60 {
+		t.Fatalf("expected oldest live process, got %d", got)
+	}
+	close(m.children[1].done)
+	close(m.children[2].done)
+	if got := m.Uptime(); got != 0 {
+		t.Fatalf("stopped processes must not contribute: %d", got)
 	}
 }
