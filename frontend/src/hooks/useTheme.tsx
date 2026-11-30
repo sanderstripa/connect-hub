@@ -133,6 +133,6 @@ export function useTheme() {
 }
 
 export function useChartTheme() {
-  const { isDark } = useTheme();
-  return { palette: DEFAULT_PALETTE, colors: themeTokens(DEFAULT_PALETTE, isDark) };
+  const appearance = useContext(ThemeContext);
+  return { palette: DEFAULT_PALETTE, colors: themeTokens(DEFAULT_PALETTE, appearance?.isDark ?? false) };
 }

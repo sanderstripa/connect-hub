@@ -18,7 +18,16 @@ it('uses the approved appearance with legacy browser preferences', () => {
   expect(document.documentElement.dataset.palette).toBe(DEFAULT_PALETTE);
   expect(document.documentElement.dataset.mode).toBe('light');
   expect(screen.queryByRole('button', { name: 'Theme' })).toBeNull();
-  expect(screen.getByRole('link', { name: 'Appearance' })).toBeVisible();
+  const appearanceLink = screen.getByRole('link', { name: 'Appearance' });
+  expect(appearanceLink.isConnected).toBe(true);
+  for (let element: HTMLElement | null = appearanceLink; element; element = element.parentElement) {
+    const style = window.getComputedStyle(element);
+    expect(element.hidden).toBe(false);
+    expect(style.display).not.toBe('none');
+    expect(style.visibility).not.toBe('hidden');
+    expect(style.visibility).not.toBe('collapse');
+    expect(style.opacity).not.toBe('0');
+  }
   localStorage.removeItem(PALETTE_KEY);
   localStorage.removeItem('dark-mode');
 });
