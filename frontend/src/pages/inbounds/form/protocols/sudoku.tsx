@@ -55,6 +55,7 @@ export default function SudokuFields({ registeredClients = [], onApplyRecommende
       {onApplyRecommended && <>
         <div style={{marginBottom:8}}>{label('Configuration mode', 'Режим настройки')}</div>
         <Segmented block value={mode} options={[{label:label('Recommended','Рекомендованная'),value:'recommended'},{label:label('Manual','Ручная'),value:'manual'}]} onChange={value => {
+          if (value !== 'manual' && value !== 'recommended') return;
           if (value === 'recommended') onApplyRecommended(recommendedSudokuSettings());
           setMode(value);
         }} />
