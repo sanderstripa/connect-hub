@@ -29,8 +29,16 @@ function applyDom(dark: boolean) {
   document.body.classList.toggle('dark', dark);
   document.body.classList.toggle('light', !dark);
   root.style.colorScheme = mode;
-  document.querySelector('meta[name="theme-color"]')
-    ?.setAttribute('content', themeTokens(DEFAULT_PALETTE, dark).bg);
+  const background = themeTokens(DEFAULT_PALETTE, dark).bg;
+  root.style.backgroundColor = background;
+  document.body.style.backgroundColor = background;
+  let themeMeta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
+  if (!themeMeta) {
+    themeMeta = document.createElement('meta');
+    themeMeta.name = 'theme-color';
+    document.head.append(themeMeta);
+  }
+  themeMeta.content = background;
 }
 
 export function buildAntdThemeConfig(

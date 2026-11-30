@@ -195,18 +195,18 @@ try{
     const work = document.querySelector('.panel-app > .ant-layout');
     const card = work.querySelector('.client-card');
     const header = document.querySelector('.app-header');
-    work.scrollTop = 0;
+    window.scrollTo(0,0);
     const before = {filter:filter.getBoundingClientRect().top,card:card.getBoundingClientRect().top,header:header.getBoundingClientRect().top};
-    work.scrollTop = before.filter - work.getBoundingClientRect().top + 25;
+    window.scrollTo(0, before.filter - work.getBoundingClientRect().top + 25);
     const result = {
-     scroll:work.scrollTop,
+     scroll:window.scrollY,
      position:getComputedStyle(filter).position,
      filterDelta:before.filter-filter.getBoundingClientRect().top,
      cardDelta:before.card-card.getBoundingClientRect().top,
      headerDelta:before.header-header.getBoundingClientRect().top,
      separated:filter.getBoundingClientRect().bottom<=card.getBoundingClientRect().top,
     };
-    work.scrollTop = 0;
+    window.scrollTo(0,0);
     return result;
    });
    assert.ok(movement.scroll>0 && movement.position==='static' && movement.separated);
@@ -251,21 +251,27 @@ try{
    const panel = document.querySelector('.panel-app');
    const header = panel.querySelector('.app-header');
    const work = panel.querySelector(':scope > .ant-layout');
+   const shield = panel.querySelector('.mobile-header-shield');
    // Desktop WebKit emulation has no physical notch. Exercise the same CSS offset with a test inset.
    panel.style.setProperty('--panel-safe-top', '59px');
    try {
+    window.scrollTo(0,0);
     const before = header.getBoundingClientRect();
     const workTop = work.getBoundingClientRect().top;
-    work.scrollTop = 100;
+    window.scrollTo(0,100);
     const after = header.getBoundingClientRect();
     return {
      before: before.top, after: after.top, height: after.height, workTop,
-     scroll: work.scrollTop, windowScroll: window.scrollY,
-     safeAreaOwner: document.elementFromPoint(innerWidth / 2, 20) === panel,
-     safeAreaBackground: getComputedStyle(panel, '::before').backgroundColor,
+     innerScroll: work.scrollTop, windowScroll: window.scrollY,
+     contentDelta: workTop-work.getBoundingClientRect().top,
+     safeAreaOwner: document.elementFromPoint(innerWidth / 2, 20) === shield,
+     safeAreaBackground: getComputedStyle(shield).backgroundColor,
+     bodyBackground: getComputedStyle(document.body).backgroundColor,
+     rootBackground: getComputedStyle(document.documentElement).backgroundColor,
+     mode: document.documentElement.dataset.mode,
     };
    } finally {
-    work.scrollTop = 0;
+    window.scrollTo(0,0);
     panel.style.removeProperty('--panel-safe-top');
    }
   });
@@ -273,10 +279,14 @@ try{
   assert.equal(geometry.after, geometry.before);
   assert.equal(geometry.height, 126);
   assert.equal(geometry.workTop, 206);
-  assert.equal(geometry.windowScroll, 0);
-  assert.ok(geometry.scroll > 0);
+  assert.ok(geometry.windowScroll > 0, 'Mobile document must scroll for the browser toolbar: '+JSON.stringify(geometry));
+  assert.equal(geometry.innerScroll, 0);
+  assert.ok(Math.abs(geometry.contentDelta-geometry.windowScroll)<1);
   assert.equal(geometry.safeAreaOwner, true);
-  assert.equal(geometry.safeAreaBackground, 'rgb(220, 222, 228)');
+  const expected = geometry.mode==='dark' ? 'rgb(11, 12, 14)' : 'rgb(220, 222, 228)';
+  assert.equal(geometry.safeAreaBackground, expected);
+  assert.equal(geometry.bodyBackground, expected);
+  assert.equal(geometry.rootBackground, expected);
  }
  async function brandCheck(){
   const brand=page.getByRole('link',{name:'Connect.Hub',exact:true});
@@ -492,6 +502,7 @@ try{
    assert.equal(await header.evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(25, 26, 30)');
    assert.equal(await page.locator('html').getAttribute('data-mode'),'dark');
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+   if(width===390 && route==='') await mobileScrollCheck(page);
   }
  }
  // Verify that mobile users can actually change the theme through the settings drawer.

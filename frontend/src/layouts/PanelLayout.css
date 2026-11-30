@@ -1,6 +1,7 @@
 .panel-app {
   --app-header-height: 56px;
 }
+.mobile-header-shield { display: none; }
 .app-header {
   position: fixed;
   z-index: 205;
@@ -158,27 +159,31 @@
     --app-header-height: calc(147px + var(--panel-safe-top));
     --hub-header-inset: 12px;
     --hub-search-top: calc(143px + var(--panel-safe-top));
-    position: fixed;
-    inset: 0;
-    overflow: hidden;
+    /* Let Safari scroll the document, rather than a viewport-sized inner scroller. */
+    position: relative;
+    min-height: 100dvh;
+    padding-block-start: var(--app-header-height);
     background: var(--hub-page-background);
+    background-color: var(--app-bg);
   }
-  .panel-app::before {
-    content: '';
-    position: absolute;
+  .panel-app .mobile-header-shield {
+    display: block;
+    position: fixed;
+    z-index: 204;
     inset: 0 0 auto;
     height: var(--app-header-height);
     background-color: var(--app-bg);
   }
   .panel-app > .ant-layout {
-    position: absolute;
-    inset: var(--app-header-height) 0 0;
-    min-height: 0;
-    overflow: auto;
-    overscroll-behavior: contain;
+    position: relative;
+    min-height: calc(100dvh - var(--app-header-height));
+    overflow: visible;
     padding-block-end: env(safe-area-inset-bottom, 0px);
   }
   .panel-app > .ant-layout > .content-shell { padding-block-start: 0; }
+  .panel-app > .ant-layout > .settings-subpage-navigation { inset-block-start: 0; }
+  .panel-app > .ant-layout:has(> .settings-subpage-navigation) > .content-shell { padding-block-start: 46px; }
+  html:has(.panel-app) { scroll-padding-block-start: calc(147px + env(safe-area-inset-top, 0px)); }
   .panel-app .app-header {
     inset-block-start: calc(12px + var(--panel-safe-top));
     height: 126px;

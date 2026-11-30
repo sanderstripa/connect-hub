@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useLayoutEffect, useState } from 'react';
 import { MobileNavigationContext } from './MobileNavigation';
-import { Outlet } from 'react-router';
+import { Outlet, useLocation } from 'react-router';
 
 import { useWebSocketBridge } from '@/api/websocketBridge';
 import { usePageTitle } from '@/hooks/usePageTitle';
@@ -10,11 +10,16 @@ import CommandPalette from '@/components/command-palette/CommandPalette';
 
 export default function PanelLayout() {
   const [open, setOpen] = useState(false);
+  const { pathname, hash } = useLocation();
+  useLayoutEffect(() => {
+    if (window.matchMedia('(max-width: 768px)').matches) window.scrollTo(0, 0);
+  }, [pathname, hash]);
   useWebSocketBridge();
   usePageTitle();
   return (
     <MobileNavigationContext.Provider value={{ open, setOpen }}>
       <div className="panel-app">
+        <div className="mobile-header-shield" aria-hidden="true" />
         <AppHeader />
         <Outlet />
         <CommandPalette />

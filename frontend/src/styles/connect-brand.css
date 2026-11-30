@@ -112,6 +112,7 @@ body {
   --hub-page-background: radial-gradient(ellipse at 24% 0%, #e6e7eb, transparent 65%),
     linear-gradient(145deg, #dfe1e6, #d5d7dd) fixed;
   background: var(--hub-page-background);
+  background-color: var(--app-bg);
   font-size: 14px;
   line-height: 1.35;
 }
