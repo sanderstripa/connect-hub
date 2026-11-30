@@ -15,7 +15,7 @@ import urllib.parse
 import urllib.request
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-PREVIOUS_SHA256 = 'a8cf8f6a6a07c9f57bdb1db4c6f1d11f75673b539255f40da5fc0936fcabce81'
+PREVIOUS_SHA256 = 'ec2d8841c5160ee4a504e3c22a7865b09403a9e7f5c9bc2586e312a47aac79ad'
 PREVIOUS_URL = ('https://github.com/sanderstripa/connect-hub/releases/download/'
                 'v1.0.4/connect-hub-linux-amd64.tar.gz')
 ACCESS = '/etc/connect-hub/initial-access.txt'
