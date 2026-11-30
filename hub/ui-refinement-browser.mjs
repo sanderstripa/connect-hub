@@ -17,7 +17,13 @@ try {
  await page.route(/\/panel\/api\/server\/(restartXrayService|stopXrayService|installXray|updatePanel|setUpdateChannel|importDB|updateGeofile|getDb|getMigration)/,route=>{dangerous.push(new URL(route.request().url()).pathname);return route.abort();});
  // The local Windows lab has no real Xray binary/config; mock only this read.
  await page.route('**/panel/api/server/getConfigJson',route=>route.fulfill({json:{success:true,obj:{}}}));
- async function theme(dark){await page.evaluate(value=>localStorage.setItem('dark-mode',String(value)),dark);await page.reload();await page.waitForTimeout(250);}
+ async function theme(dark){
+  const mode=dark?'dark':'light';
+  await page.evaluate(value=>localStorage.setItem('connect-hub-theme-mode',value),mode);
+  await page.reload();
+  await page.locator('html[data-mode="'+mode+'"]').waitFor({state:'attached'});
+  assert.equal(await page.locator('meta[name="theme-color"]').getAttribute('content'),dark?'#0B0C0E':'#DCDEE4');
+ }
  async function shot(name){await page.screenshot({path:cfg.output+'/ui-'+name+'.png',fullPage:true});}
  await page.goto(cfg.url);await page.locator('.login-card').waitFor();
  for(const dark of [false,true]){
@@ -25,16 +31,18 @@ try {
   for(const width of widths){
    await page.setViewportSize({width,height:1000});
    const sizes=await page.locator('.login-toolbar button').evaluateAll(buttons=>buttons.map(el=>{const r=el.getBoundingClientRect(),s=getComputedStyle(el);return {w:r.width,h:r.height,radius:s.borderRadius};}));
-   assert.equal(sizes.length,2);assert.ok(sizes.every(x=>x.w===40&&x.h===40&&x.radius==='50%'),JSON.stringify(sizes));
+   assert.equal(sizes.length,1);assert.ok(sizes.every(x=>x.w===40&&x.h===40&&x.radius==='50%'),JSON.stringify(sizes));
    const card=await page.locator('.login-card').boundingBox();assert.ok(card.x>=0&&card.x+card.width<=width);
+    assert.equal(await page.locator('.login-toolbar button').getAttribute('aria-label'),english.pages.settings.language);
+    assert.equal(await page.locator('html').getAttribute('data-mode'),dark?'dark':'light');
    assert.equal(await page.locator('.welcome').count(),0);
   }
   await page.waitForTimeout(2500);assert.equal(await page.locator('.welcome').count(),0);
   await shot('login-'+(dark?'dark':'light'));
  }
  await page.setViewportSize({width:1440,height:1000});
- await page.locator('.login-toolbar button').nth(1).click();await page.getByRole('menuitem',{name:/Русский/}).click();await page.locator('label').filter({hasText:russian.username}).waitFor();
- await page.locator('.login-toolbar button').nth(1).click();await page.getByRole('menuitem',{name:/English/}).click();await page.locator('label').filter({hasText:english.username}).waitFor();
+ await page.locator('.login-toolbar').getByRole('button').click();await page.getByRole('menuitem',{name:/Русский/}).click();await page.locator('label').filter({hasText:russian.username}).waitFor();
+ await page.locator('.login-toolbar').getByRole('button').click();await page.getByRole('menuitem',{name:/English/}).click();await page.locator('label').filter({hasText:english.username}).waitFor();
  await page.locator('input[autocomplete=username]').fill(cfg.user);
  await page.locator('input[autocomplete=current-password]').fill(cfg.password);
  await page.locator('.ant-input-password-icon').click();assert.equal(await page.locator('input[autocomplete=current-password]').getAttribute('type'),'text');await page.locator('.ant-input-password-icon').click();

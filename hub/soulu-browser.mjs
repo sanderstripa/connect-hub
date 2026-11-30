@@ -247,6 +247,10 @@ try{
  await page.goto(cfg.url+'panel/connections');
  await page.locator('input[autocomplete=username]').waitFor();
  async function mobileScrollCheck(currentPage) {
+  // The shared header mounts before the lazy route. Wait for the real page.
+  await currentPage.locator('.panel-app > .ant-layout > .content-shell > .content-area').first().waitFor({state:'visible'});
+  await currentPage.locator('.mobile-header-shield').waitFor({state:'visible'});
+  await currentPage.waitForFunction(()=>document.scrollingElement.scrollHeight>innerHeight);
   const geometry = await currentPage.evaluate(() => {
    const panel = document.querySelector('.panel-app');
    const header = panel.querySelector('.app-header');
@@ -502,7 +506,10 @@ try{
    assert.equal(await header.evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(25, 26, 30)');
    assert.equal(await page.locator('html').getAttribute('data-mode'),'dark');
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
-   if(width===390 && route==='') await mobileScrollCheck(page);
+   if(width===390 && route==='') {
+    await page.locator('.ov-tile').first().waitFor();
+    await mobileScrollCheck(page);
+   }
   }
  }
  // Verify that mobile users can actually change the theme through the settings drawer.
