@@ -59,7 +59,7 @@ export default function SudokuFields({ registeredClients = [], onApplyRecommende
           if (value === 'recommended') onApplyRecommended(recommendedSudokuSettings());
           setMode(value);
         }} />
-        {mode === 'recommended' && <Alert type="info" showIcon title={label('Recommended direct connection. All fields are editable. HTTPS and a web fallback require an existing external service; they are not provisioned automatically.', 'Рекомендуемое прямое подключение. Все поля можно изменить. HTTPS и веб-fallback требуют настроенной внешней службы; автоматически они не разворачиваются.')} />}
+        {mode === 'recommended' && <Alert type="info" showIcon title={label('Recommended HTTPS connection. Connect Hub starts its own Nginx entry and local web fallback. A trusted panel certificate and free ports are required. All fields are editable.', 'Рекомендуемое HTTPS-подключение. Connect Hub запускает собственный Nginx и локальный веб-fallback. Требуются доверенный сертификат панели и свободные порты. Все поля можно изменить.')} />}
       </>}
       <FormField name={['settings', 'aead']} label={t('pages.inbounds.form.sudokuEncryption')}>
         <Select options={choices(['chacha20-poly1305', 'aes-128-gcm', 'none'])} />
@@ -67,7 +67,7 @@ export default function SudokuFields({ registeredClients = [], onApplyRecommende
       <FormField name={['settings', 'table']} label={t('pages.inbounds.form.sudokuTable')}>
         <Select options={choices(['prefer_ascii', 'prefer_entropy', 'up_ascii_down_entropy', 'up_entropy_down_ascii'])} />
       </FormField>
-      <Alert type="info" showIcon title={label('Protocol changes may require importing updated client links. TLS requires an HTTPS entry; these fields do not install a certificate or reverse proxy.', 'После изменения параметров протокола может потребоваться импорт новых ссылок. TLS требует готовой HTTPS-точки входа; эти настройки не устанавливают сертификат или внешний прокси.')} />
+      <Alert type="info" showIcon title={label('Protocol changes may require importing updated client links. Managed HTTPS uses the panel certificate; manual TLS without managed HTTPS requires an external entry.', 'После изменения параметров протокола может потребоваться импорт новых ссылок. Управляемый HTTPS использует сертификат панели; без него для ручного TLS требуется внешний HTTPS-вход.')} />
       <Divider>{label('Encoding and multiplex', 'Кодирование и мультиплексирование')}</Divider>
       <FormField name={field('name')} label={label('Node name', 'Название узла')}><Input /></FormField>
       <FormField name={field('paddingMin')} label={label('Minimum padding (%)', 'Минимальный padding (%)')}><InputNumber min={0} max={100} precision={0} style={{width:'100%'}} /></FormField>
@@ -84,6 +84,8 @@ export default function SudokuFields({ registeredClients = [], onApplyRecommende
       <FormField name={field('httpMaskEnabled')} label={label('Enable HTTPMask', 'Включить HTTPMask')} valueProp="checked"><Switch /></FormField>
       <FormField name={field('httpMaskMode')} label={label('Server HTTPMask mode', 'Режим HTTPMask сервера')}><Select options={choices(['legacy','stream','poll','auto','ws'])} /></FormField>
       <FormField name={field('clientHTTPMaskMode')} label={label('Client HTTPMask mode', 'Режим HTTPMask клиента')}><Select options={[{value:'',label:label('Same as server','Как на сервере')},...choices(['legacy','stream','poll','auto','ws'])]} /></FormField>
+      <FormField name={field('managedHTTPS')} label={label('Managed HTTPS / Nginx and web fallback', 'Управляемый HTTPS / Nginx и веб-fallback')} valueProp="checked"><Switch /></FormField>
+      <FormField name={field('publicHost')} label={label('HTTPS hostname','Имя узла HTTPS')} tooltip={label('Empty: choose a name or IP from the trusted panel certificate. This is the advertised endpoint.','Пустое поле: выбрать имя или IP из доверенного сертификата панели. Этот адрес будет передан клиенту.')}><Input placeholder={label('Automatic from certificate','Автоматически из сертификата')} /></FormField>
       <FormField name={field('httpMaskTLS')} label={label('TLS (client profile)', 'TLS (профиль клиента)')} valueProp="checked"><Switch /></FormField>
       <FormField name={field('httpMaskHost')} label="HTTP Host / SNI"><Input placeholder="example.org" /></FormField>
       <FormField name={field('httpMaskPath')} label={label('Path prefix', 'Префикс пути')}><Input placeholder="sudoku" /></FormField>
@@ -92,7 +94,7 @@ export default function SudokuFields({ registeredClients = [], onApplyRecommende
       <FormField name={field('externalController')} label={label('External API listen address', 'Адрес и порт внешнего API')}><Input placeholder="127.0.0.1:9090" /></FormField>
       <FormField name={field('controllerSecret')} label={label('External API secret', 'Токен внешнего API')} tooltip={label('At least 16 characters for non-loopback addresses.', 'Не менее 16 символов для адресов, отличных от loopback.')}><Input.Password autoComplete="new-password" /></FormField>
       <Divider>{label('Client profile ports', 'Порты клиентских профилей')}</Divider>
-      <FormField name={field('publicPort')} label={label('External connection port','Внешний порт подключения')} tooltip={label('0 = inbound port; set an explicit port only for an existing external reverse proxy.', '0 — порт инбаунда; укажите другой порт только для уже настроенного внешнего прокси.')}><InputNumber min={0} max={65535} precision={0} style={{width:'100%'}} /></FormField>
+      <FormField name={field('publicPort')} label={label('External connection port','Внешний порт подключения')} tooltip={label('Public HTTPS entry port when managed HTTPS is enabled. 0 = direct inbound port in manual mode.', 'Публичный порт HTTPS при управляемом HTTPS. 0 — прямой порт инбаунда в ручном режиме.')}><InputNumber min={0} max={65535} precision={0} style={{width:'100%'}} /></FormField>
       <FormField name={field('clientPort')} label={label('Native mixed proxy port', 'Локальный порт HTTP/SOCKS')}><InputNumber min={1} max={65535} precision={0} style={{width:'100%'}} /></FormField>
       <FormField name={field('yamlPort')} label={label('YAML mixed port', 'Локальный порт YAML')}><InputNumber min={1} max={65535} precision={0} style={{width:'100%'}} /></FormField>
       <Divider>{label('Core limits per registered user', 'Лимиты ядра для каждого ключа')}</Divider>

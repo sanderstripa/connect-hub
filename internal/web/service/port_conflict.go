@@ -11,6 +11,7 @@ import (
 	"github.com/mhsanaei/3x-ui/v3/internal/amneziawgnet"
 	"github.com/mhsanaei/3x-ui/v3/internal/database"
 	"github.com/mhsanaei/3x-ui/v3/internal/database/model"
+	"github.com/mhsanaei/3x-ui/v3/internal/sudoku"
 	"github.com/mhsanaei/3x-ui/v3/internal/tuic"
 	"github.com/mhsanaei/3x-ui/v3/internal/util/common"
 
@@ -283,6 +284,32 @@ func (s *InboundService) checkPortConflict(inbound *model.Inbound, ignoreId int)
 }
 
 func checkPortConflictTx(db *gorm.DB, inbound *model.Inbound, ignoreId int) (*portConflictDetail, error) {
+	if inbound.NodeID == nil {
+		var managed []model.Inbound
+		if err := db.Where("protocol = ? AND node_id IS NULL AND id <> ?", model.Sudoku, ignoreId).Find(&managed).Error; err != nil { return nil, err }
+		ports := []int{inbound.Port}
+		if inbound.Protocol == model.Sudoku {
+			settings, err := sudoku.DecodeSettings(inbound.Settings)
+			if err != nil { return nil, err }
+			ports = append(ports, settings.Options().ManagedPorts()...)
+			for _, port := range settings.Options().ManagedPorts() {
+				probe := *inbound
+				probe.Port = port
+				probe.Listen = ""
+				if conflict, err := checkPortConflictWithoutTunnels(db, &probe, ignoreId); err != nil || conflict != nil { return conflict, err }
+				if conflict, err := tunnelPortConflict(db, &probe); err != nil || conflict != nil { return conflict, err }
+			}
+		}
+		for _, other := range managed {
+			s, err := sudoku.DecodeSettings(other.Settings)
+			if err != nil { return nil, err }
+			for _, port := range s.Options().ManagedPorts() {
+				for _, candidate := range ports {
+					if candidate == port { return &portConflictDetail{InboundID:other.Id, Remark:other.Remark, Tag:other.Tag, Port:port, Transports:transportTCP}, nil }
+				}
+			}
+		}
+	}
 	if conflict, err := tunnelPortConflict(db, inbound); err != nil || conflict != nil {
 		return conflict, err
 	}

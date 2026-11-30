@@ -85,7 +85,11 @@ jobs:
       - run: go test ./internal/web -run TestEmbeddedFontsAndRangeRequests -count=1
       - run: go test ./internal/web/controller ./internal/web/service ./internal/sub -run 'TestSudoku|TestInboundClientLinks' -count=1
       - run: python3 apps/windows-installer/test/uninstall-smoke.py
+      - name: Install build dependencies for bundled Nginx
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libssl-dev make gcc
       - run: python3 hub/package.py
+      - name: Managed Sudoku HTTPS with real Nginx, trusted TLS, web fallback and core traffic
+        run: XUI_BIN_FOLDER="$PWD/dist/connect-hub/bin" CONNECT_HUB_MANAGED_HTTPS_TEST=1 go test ./internal/sudoku -run TestManagedHTTPS -count=1 -v
       - name: Real native advanced connection creation and editing
         run: python3 apps/windows-installer/test/panel-api-smoke.py "$PWD/dist/connect-hub-linux-amd64.tar.gz"
       - name: Live per-key Xray and Sudoku traffic
@@ -123,7 +127,7 @@ jobs:
         with:
           name: panel-release-binary
           path: dist
-      - name: Upgrade the published 1.0.7 panel and preserve its data
+      - name: Upgrade the published 1.0.8 panel and preserve its data
         run: python3 hub/upgrade-1.0.3-smoke.py
   publish:
     if: github.ref == 'refs/heads/main'

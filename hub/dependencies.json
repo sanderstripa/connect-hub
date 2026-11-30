@@ -33,5 +33,10 @@
     "url": "https://codeload.github.com/SUDOKU-ASCII/sudoku/tar.gz/b1d1f0e767653d2c70e2ff814a01264c7dedf1f4",
     "sha256": "46c406cdce6576aee140f53dfec1a3313f323bd35a9789145915b7de0706c8ec",
     "patchRevision": "a47140ffe8099392c4b14e23e7956f96fbf19dba"
+  },
+  "nginxSource": {
+    "repository": "https://github.com/nginx/nginx.git",
+    "tag": "release-1.30.7",
+    "revision": "2df4366ef5e380dd7d30f2ff5261ef6bc47252c8"
   }
 }

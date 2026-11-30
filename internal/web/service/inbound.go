@@ -1376,6 +1376,9 @@ func (s *InboundService) AddInbound(inbound *model.Inbound) (*model.Inbound, boo
 	if err := sudoku.NormalizeSettings(inbound); err != nil {
 		return inbound, false, err
 	}
+	if err := sudoku.PrepareManagedInbound(inbound, nil); err != nil {
+		return inbound, false, err
+	}
 	if err := normalizeTuicSettings(inbound); err != nil {
 		return inbound, false, err
 	}
@@ -1717,6 +1720,9 @@ func (s *InboundService) AddInbound(inbound *model.Inbound) (*model.Inbound, boo
 	if postCommitApply != nil {
 		postCommitApply()
 	}
+	if err := s.ensureManagedSudokuAfterSave(inbound); err != nil {
+		return inbound, false, err
+	}
 
 	// A routed mtproto inbound is not an Xray inbound itself, so the runtime
 	// push above only (re)starts the mtg sidecar. The egress SOCKS bridge lives
@@ -2001,6 +2007,7 @@ func (s *InboundService) SetInboundEnable(id int, enable bool) (bool, error) {
 	// Enabling puts this row's ports into the running config, and the guards ran
 	// only if it was saved: a restored or hand-edited row reaches it unchecked.
 	if enable && inbound.NodeID == nil {
+		if err := sudoku.PrepareManagedInbound(inbound, nil); err != nil { return false, err }
 		conflict, err := checkPortConflictTx(db, inbound, inbound.Id)
 		if err != nil {
 			return false, err
@@ -2010,8 +2017,14 @@ func (s *InboundService) SetInboundEnable(id int, enable bool) (bool, error) {
 		}
 	}
 	if err := db.Transaction(func(tx *gorm.DB) error {
-		if err := tx.Model(model.Inbound{}).Where("id = ?", id).
-			Update("enable", enable).Error; err != nil {
+		updates := map[string]any{"enable":enable}
+		if enable && sudoku.IsManagedHTTPS(inbound) {
+			updates["settings"] = inbound.Settings
+			updates["listen"] = inbound.Listen
+			updates["share_addr"] = inbound.ShareAddr
+			updates["share_addr_strategy"] = inbound.ShareAddrStrategy
+		}
+		if err := tx.Model(model.Inbound{}).Where("id = ?", id).Updates(updates).Error; err != nil {
 			return err
 		}
 		if inbound.NodeID != nil {
@@ -2022,6 +2035,9 @@ func (s *InboundService) SetInboundEnable(id int, enable bool) (bool, error) {
 		return false, err
 	}
 	inbound.Enable = enable
+	if enable && sudoku.IsManagedHTTPS(inbound) {
+		return false, s.ensureManagedSudokuAfterSave(inbound)
+	}
 
 	needRestart := false
 	rt, push, _, perr := s.nodePushPlan(inbound)
@@ -2176,6 +2192,9 @@ func (s *InboundService) UpdateInbound(inbound *model.Inbound) (*model.Inbound, 
 	// stays scoped to its own node (the payload's nodeId is unreliable, often absent).
 	inbound.NodeID = oldInbound.NodeID
 	if err := sudoku.NormalizeSettings(inbound); err != nil {
+		return inbound, false, err
+	}
+	if err := sudoku.PrepareManagedInbound(inbound, oldInbound); err != nil {
 		return inbound, false, err
 	}
 	if err := normalizeTuicSettings(inbound); err != nil {
@@ -2511,6 +2530,9 @@ func (s *InboundService) UpdateInbound(inbound *model.Inbound) (*model.Inbound, 
 	}
 	if postCommitApply != nil {
 		postCommitApply()
+	}
+	if err := s.ensureManagedSudokuAfterSave(oldInbound); err != nil {
+		return inbound, false, err
 	}
 	// After the rename is committed, point any routing rules / loopback outbounds
 	// in xrayTemplateConfig at the new tag (oldInbound.Tag now holds the resolved

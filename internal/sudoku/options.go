@@ -38,6 +38,8 @@ type AdvancedOptions struct {
 	ExternalController string   `json:"externalController"`
 	ControllerSecret   string   `json:"controllerSecret"`
 	PublicPort         int      `json:"publicPort,omitempty"`
+	ManagedHTTPS       bool     `json:"managedHTTPS,omitempty"`
+	PublicHost         string   `json:"publicHost,omitempty"`
 	ClientPort         int      `json:"clientPort"`
 	YAMLPort           int      `json:"yamlPort"`
 	DownloadMbps       float64  `json:"downloadMbps"`
@@ -98,7 +100,212 @@ func endpointPort(value string, allowEmptyHost bool) (string, int, error) {
 	return host, port, nil
 }
 
-var httpPath = regexp.MustCompile(`^[a-zA-Z0-9._~-]*$`)
+var httpPath = regexp.MustCompile(`^[a-zA-Z0-9._~-]*package sudoku
+
+import (
+	"fmt"
+	"net"
+	"regexp"
+	"strconv"
+	"strings"
+)
+
+// AdvancedOptions is per inbound. Defaults deliberately match Connect Hub 1.0.7,
+// not the upstream sample, so upgrading never alters a working tunnel.
+type UserLimits struct {
+	DownloadMbps float64 `json:"downloadMbps"`
+	UploadMbps   float64 `json:"uploadMbps"`
+	MonthlyGB    float64 `json:"monthlyGB"`
+}
+
+// AdvancedOptions is stored with the inbound, independently of shared clients.
+type AdvancedOptions struct {
+	Name               string   `json:"name"`
+	PaddingMin         int      `json:"paddingMin"`
+	PaddingMax         int      `json:"paddingMax"`
+	CustomTable        string   `json:"customTable"`
+	CustomTables       []string `json:"customTables"`
+	PureDownlink       bool     `json:"pureDownlink"`
+	Multiplex          string   `json:"multiplex"`
+	ClientMultiplex    string   `json:"clientMultiplex,omitempty"`
+	SuspiciousAction   string   `json:"suspiciousAction"`
+	FallbackAddress    string   `json:"fallbackAddress"`
+	HTTPMaskEnabled    bool     `json:"httpMaskEnabled"`
+	HTTPMaskMode       string   `json:"httpMaskMode"`
+	ClientHTTPMaskMode string   `json:"clientHTTPMaskMode,omitempty"`
+	HTTPMaskTLS        bool     `json:"httpMaskTLS"`
+	HTTPMaskHost       string   `json:"httpMaskHost"`
+	HTTPMaskPath       string   `json:"httpMaskPath"`
+	ReverseListen      string   `json:"reverseListen"`
+	ExternalController string   `json:"externalController"`
+	ControllerSecret   string   `json:"controllerSecret"`
+	PublicPort         int      `json:"publicPort,omitempty"`
+	ManagedHTTPS       bool     `json:"managedHTTPS,omitempty"`
+	PublicHost         string   `json:"publicHost,omitempty"`
+	ClientPort         int      `json:"clientPort"`
+	YAMLPort           int      `json:"yamlPort"`
+	DownloadMbps       float64  `json:"downloadMbps"`
+	UploadMbps         float64  `json:"uploadMbps"`
+	MonthlyGB          float64  `json:"monthlyGB"`
+	UserLimits         map[string]UserLimits `json:"userLimits,omitempty"`
+}
+
+func (s Settings) Options() AdvancedOptions {
+	var o AdvancedOptions
+	if s.Advanced != nil {
+		o = *s.Advanced
+	}
+	if o.Multiplex == "" {
+		o.Multiplex = "off"
+	}
+	if o.SuspiciousAction == "" {
+		o.SuspiciousAction = "fallback"
+	}
+	if o.FallbackAddress == "" && o.SuspiciousAction == "fallback" {
+		o.FallbackAddress = "127.0.0.1:1"
+	}
+	if o.HTTPMaskMode == "" {
+		o.HTTPMaskMode = "auto"
+	}
+	if o.ClientPort == 0 {
+		o.ClientPort = 1080
+	}
+	if o.YAMLPort == 0 {
+		o.YAMLPort = 7890
+	}
+	if o.CustomTables == nil {
+		o.CustomTables = []string{}
+	}
+	return o
+}
+
+func allowedChoice(v string, choices ...string) bool {
+	for _, choice := range choices {
+		if v == choice {
+			return true
+		}
+	}
+	return false
+}
+
+func validTable(v string) bool {
+	v = strings.ToLower(v)
+	return len(v) == 8 && strings.Count(v, "x") == 2 && strings.Count(v, "p") == 2 && strings.Count(v, "v") == 4
+}
+
+func endpointPort(value string, allowEmptyHost bool) (string, int, error) {
+	host, portText, err := net.SplitHostPort(value)
+	port, numErr := strconv.Atoi(portText)
+	if err != nil || numErr != nil || port < 1 || port > 65535 || (!allowEmptyHost && host == "") || strings.ContainsAny(host, " /?#@\t\r\n") {
+		return "", 0, fmt.Errorf("invalid host:port")
+	}
+	return host, port, nil
+}
+
+)
+var managedHTTPPath = regexp.MustCompile(`^[a-zA-Z0-9_-]+package sudoku
+
+import (
+	"fmt"
+	"net"
+	"regexp"
+	"strconv"
+	"strings"
+)
+
+// AdvancedOptions is per inbound. Defaults deliberately match Connect Hub 1.0.7,
+// not the upstream sample, so upgrading never alters a working tunnel.
+type UserLimits struct {
+	DownloadMbps float64 `json:"downloadMbps"`
+	UploadMbps   float64 `json:"uploadMbps"`
+	MonthlyGB    float64 `json:"monthlyGB"`
+}
+
+// AdvancedOptions is stored with the inbound, independently of shared clients.
+type AdvancedOptions struct {
+	Name               string   `json:"name"`
+	PaddingMin         int      `json:"paddingMin"`
+	PaddingMax         int      `json:"paddingMax"`
+	CustomTable        string   `json:"customTable"`
+	CustomTables       []string `json:"customTables"`
+	PureDownlink       bool     `json:"pureDownlink"`
+	Multiplex          string   `json:"multiplex"`
+	ClientMultiplex    string   `json:"clientMultiplex,omitempty"`
+	SuspiciousAction   string   `json:"suspiciousAction"`
+	FallbackAddress    string   `json:"fallbackAddress"`
+	HTTPMaskEnabled    bool     `json:"httpMaskEnabled"`
+	HTTPMaskMode       string   `json:"httpMaskMode"`
+	ClientHTTPMaskMode string   `json:"clientHTTPMaskMode,omitempty"`
+	HTTPMaskTLS        bool     `json:"httpMaskTLS"`
+	HTTPMaskHost       string   `json:"httpMaskHost"`
+	HTTPMaskPath       string   `json:"httpMaskPath"`
+	ReverseListen      string   `json:"reverseListen"`
+	ExternalController string   `json:"externalController"`
+	ControllerSecret   string   `json:"controllerSecret"`
+	PublicPort         int      `json:"publicPort,omitempty"`
+	ManagedHTTPS       bool     `json:"managedHTTPS,omitempty"`
+	PublicHost         string   `json:"publicHost,omitempty"`
+	ClientPort         int      `json:"clientPort"`
+	YAMLPort           int      `json:"yamlPort"`
+	DownloadMbps       float64  `json:"downloadMbps"`
+	UploadMbps         float64  `json:"uploadMbps"`
+	MonthlyGB          float64  `json:"monthlyGB"`
+	UserLimits         map[string]UserLimits `json:"userLimits,omitempty"`
+}
+
+func (s Settings) Options() AdvancedOptions {
+	var o AdvancedOptions
+	if s.Advanced != nil {
+		o = *s.Advanced
+	}
+	if o.Multiplex == "" {
+		o.Multiplex = "off"
+	}
+	if o.SuspiciousAction == "" {
+		o.SuspiciousAction = "fallback"
+	}
+	if o.FallbackAddress == "" && o.SuspiciousAction == "fallback" {
+		o.FallbackAddress = "127.0.0.1:1"
+	}
+	if o.HTTPMaskMode == "" {
+		o.HTTPMaskMode = "auto"
+	}
+	if o.ClientPort == 0 {
+		o.ClientPort = 1080
+	}
+	if o.YAMLPort == 0 {
+		o.YAMLPort = 7890
+	}
+	if o.CustomTables == nil {
+		o.CustomTables = []string{}
+	}
+	return o
+}
+
+func allowedChoice(v string, choices ...string) bool {
+	for _, choice := range choices {
+		if v == choice {
+			return true
+		}
+	}
+	return false
+}
+
+func validTable(v string) bool {
+	v = strings.ToLower(v)
+	return len(v) == 8 && strings.Count(v, "x") == 2 && strings.Count(v, "p") == 2 && strings.Count(v, "v") == 4
+}
+
+func endpointPort(value string, allowEmptyHost bool) (string, int, error) {
+	host, portText, err := net.SplitHostPort(value)
+	port, numErr := strconv.Atoi(portText)
+	if err != nil || numErr != nil || port < 1 || port > 65535 || (!allowEmptyHost && host == "") || strings.ContainsAny(host, " /?#@\t\r\n") {
+		return "", 0, fmt.Errorf("invalid host:port")
+	}
+	return host, port, nil
+}
+
+)
 
 func (o AdvancedOptions) LimitsFor(id string) UserLimits {
 	if limits, exists := o.UserLimits[id]; exists {
@@ -120,6 +327,17 @@ func (o AdvancedOptions) ExportHTTPMaskMode() string {
 func (o AdvancedOptions) ExportPort(port int) int {
 	if o.PublicPort > 0 { return o.PublicPort }
 	return port
+}
+
+func (o AdvancedOptions) ExportHost(host string) string {
+	if o.ManagedHTTPS && o.PublicHost != "" { return o.PublicHost }
+	return host
+}
+
+func (o AdvancedOptions) ManagedPorts() []int {
+	if !o.ManagedHTTPS { return nil }
+	_, fallback, _ := endpointPort(o.FallbackAddress, false)
+	return []int{o.PublicPort, fallback}
 }
 
 func (o *AdvancedOptions) Validate(mainPort int) error {
@@ -156,6 +374,14 @@ func (o *AdvancedOptions) Validate(mainPort int) error {
 		return fmt.Errorf("invalid Sudoku HTTPMask host or path prefix")
 	}
 	ports := map[int]bool{mainPort: true}
+	if o.ManagedHTTPS {
+		host, fallback, err := endpointPort(o.FallbackAddress, false)
+		if err != nil || mainPort < 1 || mainPort > 65535 || host != "127.0.0.1" || fallback == mainPort || o.PublicPort <= 0 || o.PublicPort == mainPort || o.PublicPort == fallback || !o.HTTPMaskEnabled || !o.HTTPMaskTLS || !managedHTTPPath.MatchString(o.HTTPMaskPath) || o.SuspiciousAction != "fallback" || o.HTTPMaskMode == "legacy" || o.ExportHTTPMaskMode() == "legacy" {
+			return fmt.Errorf("managed Sudoku HTTPS requires distinct ports, loopback fallback, HTTPMask tunnel and TLS")
+		}
+		ports[o.PublicPort] = true
+		ports[fallback] = true
+	}
 	for _, endpoint := range []string{o.ReverseListen, o.ExternalController} {
 		if endpoint == "" {
 			continue

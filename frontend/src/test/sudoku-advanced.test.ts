@@ -26,8 +26,11 @@ test('recommended settings generate four unique valid tables and a fresh path wi
   const next = recommendedSudokuSettings();
   const parsed = SudokuInboundSettingsSchema.parse(first);
   expect(parsed.table).toBe('up_ascii_down_entropy');
-  expect(parsed.advanced).toMatchObject({paddingMin:2,paddingMax:7,multiplex:'auto',clientMultiplex:'on',httpMaskEnabled:true,httpMaskMode:'auto',clientHTTPMaskMode:'stream',httpMaskTLS:false,publicPort:0,suspiciousAction:'silent'});
+  expect(parsed.advanced).toMatchObject({paddingMin:2,paddingMax:7,multiplex:'auto',clientMultiplex:'on',httpMaskEnabled:true,httpMaskMode:'auto',clientHTTPMaskMode:'stream',httpMaskTLS:true,managedHTTPS:true,suspiciousAction:'fallback'});
   expect(new Set(first.advanced.customTables).size).toBe(4);
+  expect(new Set([first.corePort, first.advanced.publicPort, Number(first.advanced.fallbackAddress.split(':')[1])]).size).toBe(3);
+  expect(first.advanced.publicPort).toBeGreaterThanOrEqual(20000);
+  expect(first.advanced.fallbackAddress).toMatch(/^127\.0\.0\.1:\d+$/);
   expect(first.advanced.httpMaskPath).toMatch(/^[a-z0-9]{10}$/);
   expect(next.advanced.httpMaskPath).not.toBe(first.advanced.httpMaskPath);
 });

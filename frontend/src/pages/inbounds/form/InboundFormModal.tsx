@@ -915,6 +915,8 @@ export default function InboundFormModal({
         setV('settings.aead', preset.aead);
         setV('settings.table', preset.table);
         setV('settings.advanced', preset.advanced);
+        setV('listen', '127.0.0.1');
+        setV('port', preset.corePort);
       } : undefined} registeredClients={(() => {
         if (!dbInbound) return [];
         const existing = rawInboundToFormValues(dbInbound);

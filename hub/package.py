@@ -36,6 +36,9 @@ binary_path=stage/'bin'/f'sudoku-linux-{arch}'
 runpy.run_path(str(root/'hub/build-sudoku.py'))['build'](binary_path)
 binary_path.chmod(0o755)
 (stage/'bin'/'sudoku.sha256').write_text(hashlib.sha256(binary_path.read_bytes()).hexdigest())
+nginx=stage/'bin'/f'nginx-linux-{arch}'
+runpy.run_path(str(root/'hub/build-nginx.py'))['build'](nginx,stage,lock['nginxSource'])
+(stage/'bin'/'nginx.sha256').write_text(hashlib.sha256(nginx.read_bytes()).hexdigest())
 source=lock['sudokuSource']
 data=urllib.request.urlopen(source['url'],timeout=120).read()
 if hashlib.sha256(data).hexdigest()!=source['sha256']:raise SystemExit('Sudoku source checksum mismatch')

@@ -1571,7 +1571,7 @@ export function genLink(input: GenLinkInput): string {
       const compact = {
         i: inbound.id,
         c: client.id,
-        h: address.replace(/^\[|\]$/g, ''),
+        h: (o?.managedHTTPS && o.publicHost ? o.publicHost : address).replace(/^\[|\]$/g, ''),
         p: o?.publicPort || (port ?? inbound.port),
         k: client.sudokuKey ?? '',
         a: inbound.settings.table.replace(/^prefer_/, ''),

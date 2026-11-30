@@ -22,9 +22,21 @@ function uniqueTables(): string[] {
   return [...tables];
 }
 
+function uniquePorts(): number[] {
+  const values = new Set<number>();
+  const sample = new Uint16Array(1);
+  while (values.size < 3) {
+    crypto.getRandomValues(sample);
+    if (sample[0] < 40000) values.add(20000 + sample[0]);
+  }
+  return [...values];
+}
+
 export function recommendedSudokuSettings() {
+  const [corePort, publicPort, fallbackPort] = uniquePorts();
   const alphabet = 'abcdefghijklmnopqrstuvwxyz0123456789';
   return {
+    corePort,
     aead: 'chacha20-poly1305' as const,
     table: 'up_ascii_down_entropy' as const,
     advanced: {
@@ -39,10 +51,11 @@ export function recommendedSudokuSettings() {
       httpMaskMode: 'auto' as const,
       clientHTTPMaskMode: 'stream' as const,
       httpMaskPath: Array.from({length: 10}, () => alphabet[randomBelow(alphabet.length)]).join(''),
-      // A direct inbound has no automatic HTTPS or fallback web service.
-      // Do not export HTTPS until the operator supplies a real external proxy.
-      httpMaskTLS: false,
-      suspiciousAction: 'silent' as const,
+      managedHTTPS: true,
+      httpMaskTLS: true,
+      publicPort,
+      fallbackAddress: '127.0.0.1:' + fallbackPort,
+      suspiciousAction: 'fallback' as const,
     },
   };
 }

@@ -14,6 +14,7 @@ func ExportClient(host string, port int, settings Settings, secret string) map[s
 	host = strings.Trim(host, "[]")
 	o := settings.Options()
 	port = o.ExportPort(port)
+	host = o.ExportHost(host)
 	compact := map[string]any{"h": host, "p": port, "k": secret, "a": strings.TrimPrefix(settings.Table, "prefer_"), "e": settings.AEAD, "m": o.ClientPort, "x": !o.PureDownlink, "hd": !o.HTTPMaskEnabled, "hm": o.ExportHTTPMaskMode(), "hx": o.ExportMultiplex(), "hy": o.HTTPMaskPath}
 	if o.Name != "" { compact["n"] = o.Name }
 	if o.CustomTable != "" { compact["t"] = o.CustomTable }

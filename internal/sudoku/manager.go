@@ -47,6 +47,7 @@ type child struct {
 	counters    map[string][2]int64
 	sampleTimes map[string]time.Time
 	startedAt   time.Time
+	entry       *managedEntry
 }
 type Manager struct {
 	mu       sync.Mutex
@@ -69,7 +70,7 @@ func (m *Manager) Running(id int) bool {
 	case <-c.done:
 		return false
 	default:
-		return true
+		return c.entry == nil || c.entry.running()
 	}
 }
 
@@ -132,7 +133,9 @@ func ServerConfig(inst Instance) (map[string]any, error) {
 	if len(users) == 0 {
 		users = append(users, map[string]any{"key": "0000000000000000", "blocked": true})
 	}
-	cfg := map[string]any{"mode": "server", "transport": "tcp", "listen_address": inst.Listen, "local_port": inst.Port, "key": inst.Settings.PublicKey, "aead": inst.Settings.AEAD, "ascii": inst.Settings.Table, "users": users,
+	listen := inst.Listen
+	if o.ManagedHTTPS { listen = "127.0.0.1" }
+	cfg := map[string]any{"mode": "server", "transport": "tcp", "listen_address": listen, "local_port": inst.Port, "key": inst.Settings.PublicKey, "aead": inst.Settings.AEAD, "ascii": inst.Settings.Table, "users": users,
 		"padding_min": o.PaddingMin, "padding_max": o.PaddingMax, "enable_pure_downlink": o.PureDownlink,
 		"multiplex": o.Multiplex, "suspicious_action": o.SuspiciousAction, "fallback_address": o.FallbackAddress,
 		"httpmask": o.HTTPMask(false), "reverse": map[string]string{"listen": o.ReverseListen}, "custom_tables": o.CustomTables}
@@ -152,20 +155,31 @@ func (m *Manager) Ensure(inst Instance) error {
 }
 func (m *Manager) ensure(inst Instance) error {
 	cfg, err := ServerConfig(inst)
-	if err != nil {
-		return err
+	if err != nil { return err }
+	options := inst.Settings.Options()
+	var cert *managedCertificate
+	if options.ManagedHTTPS {
+		cert, err = loadManagedCertificate(options.PublicHost)
+		if err != nil { return err }
+		cfg["listen_address"] = "127.0.0.1"
 	}
 	raw, err := json.Marshal(cfg)
 	if err != nil {
 		return err
 	}
-	hash := sha256.Sum256(raw)
+	fingerprintData := raw
+	if cert != nil {
+		entrySettings, err := json.Marshal([]any{options.PublicPort, options.PublicHost, options.HTTPMaskPath})
+		if err != nil { return err }
+		fingerprintData = append(append(append([]byte{}, raw...), entrySettings...), cert.chain...)
+	}
+	hash := sha256.Sum256(fingerprintData)
 	fingerprint := hex.EncodeToString(hash[:])
 	if old := m.children[inst.ID]; old != nil {
 		select {
 		case <-old.done:
 		default:
-			if old.fingerprint == fingerprint {
+			if old.fingerprint == fingerprint && (old.entry == nil || old.entry.running()) {
 				return nil
 			}
 		}
@@ -207,15 +221,21 @@ func (m *Manager) ensure(inst Instance) error {
 			return fmt.Errorf("invalid Sudoku counters: %w", err)
 		}
 	}
+	var entry *managedEntry
+	if cert != nil {
+		entry, err = startManagedEntry(inst, *cert)
+		if err != nil { return err }
+	}
 	cmd := exec.Command(binary, "-c", path)
 	cmd.Dir = dir
 	cmd.Env = hub.SudokuEnvironment(dir)
 	cmd.Stdout = io.Discard
 	cmd.Stderr = io.Discard
 	if err = cmd.Start(); err != nil {
+		if entry != nil { entry.close() }
 		return err
 	}
-	c := &child{cmd: cmd, done: make(chan struct{}), fingerprint: fingerprint, instance: inst, dir: dir, counters: map[string][2]int64{}, sampleTimes: map[string]time.Time{}, startedAt: time.Now()}
+	c := &child{cmd: cmd, done: make(chan struct{}), fingerprint: fingerprint, instance: inst, dir: dir, counters: map[string][2]int64{}, sampleTimes: map[string]time.Time{}, startedAt: time.Now(), entry: entry}
 	for hash, value := range baseline {
 		c.counters[hash] = [2]int64{value.RX, value.TX}
 	}
@@ -226,9 +246,13 @@ func (m *Manager) ensure(inst Instance) error {
 	go func() { _ = cmd.Wait(); close(c.done) }()
 	select {
 	case <-c.done:
+		if entry != nil { entry.close() }
 		delete(m.children, inst.ID)
 		return fmt.Errorf("Sudoku inbound %d failed to start", inst.ID)
 	case <-time.After(100 * time.Millisecond):
+		if entry != nil {
+			if err := waitManagedCore(inst.Port, c.done); err != nil { m.stop(inst.ID); return err }
+		}
 		return nil
 	}
 }
@@ -240,6 +264,7 @@ func (m *Manager) stop(id int) {
 	}
 	deltas, _, _ := collect(c)
 	m.pending = append(m.pending, deltas...)
+	if c.entry != nil { c.entry.close() }
 	_ = c.cmd.Process.Kill()
 	<-c.done
 	delete(m.children, id)

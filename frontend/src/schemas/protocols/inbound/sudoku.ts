@@ -37,6 +37,8 @@ export const SudokuAdvancedSchema = z.object({
   externalController: z.string().default(''),
   controllerSecret: z.string().default(''),
   publicPort: z.number().int().min(0).max(65535).default(0),
+  managedHTTPS: z.boolean().default(false),
+  publicHost: z.string().default(''),
   clientPort: port.default(1080),
   yamlPort: port.default(7890),
   downloadMbps: z.number().min(0).default(0),

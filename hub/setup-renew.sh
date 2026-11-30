@@ -25,10 +25,10 @@ EOF
 cat > /etc/systemd/system/connect-hub-cert-renew.timer <<'EOF'
 # Managed by Connect Hub
 [Unit]
-Description=Check Connect Hub certificate renewal twice daily
+Description=Check Connect Hub certificate renewal every six hours
 [Timer]
 OnActiveSec=10min
-OnUnitActiveSec=12h
+OnUnitActiveSec=6h
 RandomizedDelaySec=15min
 Persistent=true
 [Install]
