@@ -140,6 +140,9 @@ type AllSetting struct {
 	ExternalTrafficInformEnable bool   `json:"externalTrafficInformEnable" form:"externalTrafficInformEnable"`
 	ExternalTrafficInformURI    string `json:"externalTrafficInformURI" form:"externalTrafficInformURI"`
 	RestartXrayOnClientDisable  bool   `json:"restartXrayOnClientDisable" form:"restartXrayOnClientDisable"`
+	RestartOnClientDepleted *bool `json:"restartXrayOnClientDepleted,omitempty" form:"restartXrayOnClientDepleted"`
+	NodeTrafficFetchTimeout int `json:"nodeTrafficFetchTimeout" form:"nodeTrafficFetchTimeout" example:"4"`
+	TrafficInformInterval int `json:"externalTrafficInformInterval" form:"externalTrafficInformInterval" example:"5"`
 	SubEncrypt                  bool   `json:"subEncrypt" form:"subEncrypt"`
 	SubURI                      string `json:"subURI" form:"subURI"`
 	SubJsonPath                 string `json:"subJsonPath" form:"subJsonPath"`

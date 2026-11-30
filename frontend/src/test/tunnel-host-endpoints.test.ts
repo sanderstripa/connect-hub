@@ -139,7 +139,7 @@ describe('clients page tunnel configs follow Hosts', () => {
     expect(cfg).toContain('skip-cert-verify: true');
   });
 
-  it('skips a Host excluded from Clash in the TUIC Clash config', () => {
+  it('does not expose the inbound when all Hosts are excluded from Clash', () => {
     const inbound = { id: 7, remark: 'tuic', protocol: 'tuic', port: 8443 } as InboundOption;
     const hosts: HostRecord[] = [
       {

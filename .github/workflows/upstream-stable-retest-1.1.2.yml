@@ -1,0 +1,27 @@
+name: Upstream stable candidate regression
+on:
+  push:
+    branches: ['audit/1.1.2-upstream-stable-lab']
+permissions:
+  contents: read
+jobs:
+  frontend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - run: npm ci
+        working-directory: frontend
+      - run: npm run typecheck && npm run lint && npm test -- --project unit --project components && npm run build
+        working-directory: frontend
+  go-compile:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - run: mkdir -p internal/web/dist && printf '<html></html>' > internal/web/dist/index.html
+      - run: go test ./internal/... ./tools/... -run '^__DO_NOT_RUN_TESTS__$' -count=1

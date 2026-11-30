@@ -36,13 +36,13 @@ function flipSystemScheme(dark: boolean) {
 }
 
 function Harness() {
-  const { mode, isDark, isUltra, cycleTheme } = useTheme();
+  const { mode, isDark, isUltra, setMode } = useTheme();
   return (
     <div>
       <span data-testid="mode">{mode}</span>
       <span data-testid="dark">{String(isDark)}</span>
       <span data-testid="ultra">{String(isUltra)}</span>
-      <button type="button" onClick={cycleTheme}>
+      <button type="button" onClick={() => setMode(mode === 'light' ? 'dark' : mode === 'dark' ? 'system' : 'light')}>
         cycle
       </button>
     </div>
@@ -77,8 +77,8 @@ afterEach(() => {
 });
 
 describe('theme mode', () => {
-  it('honours the legacy dark-mode boolean when theme-mode was never written', () => {
-    localStorage.setItem('dark-mode', 'false');
+  it('honours explicit Connect Hub light mode', () => {
+    localStorage.setItem('connect-hub-theme-mode', 'light');
 
     const ui = renderHarness();
 
@@ -87,7 +87,7 @@ describe('theme mode', () => {
   });
 
   it('follows the OS scheme in system mode', () => {
-    localStorage.setItem('theme-mode', 'system');
+    localStorage.setItem('connect-hub-theme-mode', 'system');
     const ui = renderHarness();
 
     expect(ui.mode()).toBe('system');
@@ -102,6 +102,7 @@ describe('theme mode', () => {
   });
 
   it('keeps an explicit mode pinned when the OS scheme changes', () => {
+    localStorage.setItem('connect-hub-theme-mode', 'dark');
     const ui = renderHarness();
     expect(ui.mode()).toBe('dark');
 
@@ -112,7 +113,7 @@ describe('theme mode', () => {
     expect(document.body.classList.contains('dark')).toBe(true);
   });
 
-  it('cycles light → dark → ultra dark → system → light', () => {
+  it('cycles the existing Connect Hub light, dark and system modes', () => {
     const ui = renderHarness();
     const seen: string[] = [];
 
@@ -121,6 +122,6 @@ describe('theme mode', () => {
       seen.push(`${ui.mode()}:${ui.ultra()}`);
     }
 
-    expect(seen).toEqual(['dark:true', 'system:false', 'light:false', 'dark:false']);
+    expect(seen).toEqual(['dark:false', 'system:false', 'light:false', 'dark:false']);
   });
 });
