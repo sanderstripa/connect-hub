@@ -53,30 +53,30 @@ export default function DashboardGrid({ widgets }: { widgets: Record<WidgetId, W
     setDragging(null);
     setTarget(null);
   }
-  function targetAt(event: PointerEvent<HTMLButtonElement>, id: WidgetId) {
+  function targetAt(event: PointerEvent<HTMLElement>, id: WidgetId) {
     const hit = document.elementFromPoint(event.clientX, event.clientY)?.closest<HTMLElement>('[data-widget]');
     const next = hit?.dataset.widget as WidgetId | undefined;
     return next && layout.includes(next) && group(id) === group(next) ? next : null;
   }
-  function start(event: PointerEvent<HTMLButtonElement>, id: WidgetId) {
+  function start(event: PointerEvent<HTMLElement>, id: WidgetId) {
     if (!draft || !event.isPrimary || event.button !== 0) return;
     event.currentTarget.setPointerCapture(event.pointerId);
     drag.current = { id, pointer: event.pointerId };
     setDragging(id);
   }
-  function move(event: PointerEvent<HTMLButtonElement>) {
+  function move(event: PointerEvent<HTMLElement>) {
     const current = drag.current;
     if (!current || current.pointer !== event.pointerId) return;
     setTarget(targetAt(event, current.id));
   }
-  function finish(event: PointerEvent<HTMLButtonElement>) {
+  function finish(event: PointerEvent<HTMLElement>) {
     const current = drag.current;
     if (!current || current.pointer !== event.pointerId) return;
     const next = targetAt(event, current.id);
     if (next) setDraft(value => value ? swapDashboardWidgets(value, current.id, next) : value);
     clearDrag();
   }
-  function keyboard(event: KeyboardEvent<HTMLButtonElement>, id: WidgetId) {
+  function keyboard(event: KeyboardEvent<HTMLElement>, id: WidgetId) {
     if (!draft) return;
     const index = layout.indexOf(id);
     const rtl = getComputedStyle(event.currentTarget).direction === 'rtl';
