@@ -65,6 +65,7 @@ func migrationModels() []any {
 		&model.ChainProxy{},
 		&model.ChainSelector{},
 		&model.TuicTrafficReceipt{},
+		&model.XrayTrafficReceipt{},
 		&model.ClientTrafficWindow{},
 		&model.ClientChangeLog{},
 	}
