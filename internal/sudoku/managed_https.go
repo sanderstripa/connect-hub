@@ -23,6 +23,7 @@ import (
 	"github.com/mhsanaei/3x-ui/v3/internal/config"
 	"github.com/mhsanaei/3x-ui/v3/internal/database"
 	"github.com/mhsanaei/3x-ui/v3/internal/database/model"
+	"github.com/mhsanaei/3x-ui/v3/internal/web/network"
 )
 
 type managedCertificate struct { chain, key []byte; host string; roots *x509.CertPool }
@@ -221,7 +222,7 @@ func startManagedEntry(inst Instance, cert managedCertificate) (*managedEntry,er
 		w.Header().Set("X-Content-Type-Options","nosniff")
 		_,_ = io.WriteString(w,"<!doctype html><html><head><title>Welcome</title></head><body><h1>Welcome</h1></body></html>")
 	})}
-	go func(){ _ = e.fallback.Serve(l) }()
+	go network.ServeHTTP(e.fallback, l, "Sudoku fallback")
 	e.cmd = exec.Command(binary,args...)
 	e.cmd.Stdout = io.Discard; e.cmd.Stderr = os.Stderr
 	if err = e.cmd.Start(); err != nil { return nil,err }
