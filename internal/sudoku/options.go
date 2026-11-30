@@ -25,16 +25,19 @@ type AdvancedOptions struct {
 	CustomTables       []string `json:"customTables"`
 	PureDownlink       bool     `json:"pureDownlink"`
 	Multiplex          string   `json:"multiplex"`
+	ClientMultiplex    string   `json:"clientMultiplex,omitempty"`
 	SuspiciousAction   string   `json:"suspiciousAction"`
 	FallbackAddress    string   `json:"fallbackAddress"`
 	HTTPMaskEnabled    bool     `json:"httpMaskEnabled"`
 	HTTPMaskMode       string   `json:"httpMaskMode"`
+	ClientHTTPMaskMode string   `json:"clientHTTPMaskMode,omitempty"`
 	HTTPMaskTLS        bool     `json:"httpMaskTLS"`
 	HTTPMaskHost       string   `json:"httpMaskHost"`
 	HTTPMaskPath       string   `json:"httpMaskPath"`
 	ReverseListen      string   `json:"reverseListen"`
 	ExternalController string   `json:"externalController"`
 	ControllerSecret   string   `json:"controllerSecret"`
+	PublicPort         int      `json:"publicPort,omitempty"`
 	ClientPort         int      `json:"clientPort"`
 	YAMLPort           int      `json:"yamlPort"`
 	DownloadMbps       float64  `json:"downloadMbps"`
@@ -104,7 +107,25 @@ func (o AdvancedOptions) LimitsFor(id string) UserLimits {
 	return UserLimits{o.DownloadMbps, o.UploadMbps, o.MonthlyGB}
 }
 
+func (o AdvancedOptions) ExportMultiplex() string {
+	if o.ClientMultiplex != "" { return o.ClientMultiplex }
+	return o.Multiplex
+}
+
+func (o AdvancedOptions) ExportHTTPMaskMode() string {
+	if o.ClientHTTPMaskMode != "" { return o.ClientHTTPMaskMode }
+	return o.HTTPMaskMode
+}
+
+func (o AdvancedOptions) ExportPort(port int) int {
+	if o.PublicPort > 0 { return o.PublicPort }
+	return port
+}
+
 func (o *AdvancedOptions) Validate(mainPort int) error {
+	if !allowedChoice(o.ClientMultiplex, "", "off", "auto", "on") || !allowedChoice(o.ClientHTTPMaskMode, "", "legacy", "stream", "poll", "auto", "ws") || o.PublicPort < 0 || o.PublicPort > 65535 {
+		return fmt.Errorf("invalid Sudoku client mode or public port")
+	}
 	if o.PaddingMin < 0 || o.PaddingMax > 100 || o.PaddingMin > o.PaddingMax {
 		return fmt.Errorf("Sudoku padding must satisfy 0 <= min <= max <= 100")
 	}
@@ -167,7 +188,9 @@ func (o *AdvancedOptions) Validate(mainPort int) error {
 }
 
 func (o AdvancedOptions) HTTPMask(client bool) map[string]any {
-	return map[string]any{"disable": !o.HTTPMaskEnabled, "mode": o.HTTPMaskMode,
+	mode := o.HTTPMaskMode
+	if client { mode = o.ExportHTTPMaskMode() }
+	return map[string]any{"disable": !o.HTTPMaskEnabled, "mode": mode,
 		"tls": client && o.HTTPMaskTLS, "host": func() string { if client { return o.HTTPMaskHost }; return "" }(),
 		"path_root": o.HTTPMaskPath}
 }

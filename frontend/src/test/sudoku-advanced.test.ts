@@ -1,4 +1,5 @@
 import { expect, test } from 'vitest';
+import { recommendedSudokuSettings } from '@/lib/xray/sudoku-preset';
 import { defaultSudokuAdvanced, SudokuAdvancedSchema, SudokuInboundSettingsSchema } from '@/schemas/protocols/inbound/sudoku';
 
 test('legacy Sudoku settings keep the previous tunnel behavior', () => {
@@ -18,4 +19,15 @@ test('individual key overrides preserve explicit unlimited values', () => {
   const value = SudokuAdvancedSchema.parse({downloadMbps:10,userLimits:{device:{downloadMbps:0,uploadMbps:2,monthlyGB:0}}});
   expect(value.userLimits.device).toEqual({downloadMbps:0,uploadMbps:2,monthlyGB:0});
   expect(SudokuAdvancedSchema.safeParse({userLimits:{device:{downloadMbps:-1}}}).success).toBe(false);
+});
+
+test('recommended settings generate four unique valid tables and a fresh path with separate modes', () => {
+  const first = recommendedSudokuSettings();
+  const next = recommendedSudokuSettings();
+  const parsed = SudokuInboundSettingsSchema.parse(first);
+  expect(parsed.table).toBe('up_ascii_down_entropy');
+  expect(parsed.advanced).toMatchObject({paddingMin:2,paddingMax:7,multiplex:'auto',clientMultiplex:'on',httpMaskEnabled:true,httpMaskMode:'auto',clientHTTPMaskMode:'stream',httpMaskTLS:false,publicPort:0,suspiciousAction:'silent'});
+  expect(new Set(first.advanced.customTables).size).toBe(4);
+  expect(first.advanced.httpMaskPath).toMatch(/^[a-z0-9]{10}$/);
+  expect(next.advanced.httpMaskPath).not.toBe(first.advanced.httpMaskPath);
 });

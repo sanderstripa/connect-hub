@@ -36,6 +36,17 @@ def run(request,csrf,core,td,passed,result):
     assert config['key']==laptop_cfg['key'] and config['httpmask']['mode']=='ws' and not config['httpmask']['disable'] and config['httpmask']['path_root']=='office' and config['enable_pure_downlink'] and config['padding_min']==5
     check(config)
     check(tablet_cfg)
+    settings['table']='up_ascii_down_entropy'
+    settings['advanced']={'paddingMin':2,'paddingMax':7,'multiplex':'auto','clientMultiplex':'on','httpMaskEnabled':True,'httpMaskMode':'auto','clientHTTPMaskMode':'stream','httpMaskPath':'presettest','suspiciousAction':'silent','customTables':['xxppvvvv','ppxxvvvv','xpxvvpvv','vvxxppvv']}
+    update['settings']=json.dumps(settings)
+    api('panel/api/inbounds/update/'+str(office['id']),update)
+    export=request('panel/hub/api/sudoku/inbounds/'+a+'/devices/'+laptop+'/export',{},csrf,json_body=True)
+    assert export['success'],export
+    config=export['obj']['config']
+    assert config['multiplex']=='on' and config['httpmask']['mode']=='stream' and len(config['custom_tables'])==4 and config['padding_min']==2
+    check(config)
+    check(tablet_cfg)
+    settings['table']='prefer_ascii'
     settings.pop('advanced')
     update['settings']=json.dumps(settings)
     api('panel/api/inbounds/update/'+str(office['id']),update)

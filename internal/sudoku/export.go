@@ -13,14 +13,15 @@ import (
 func ExportClient(host string, port int, settings Settings, secret string) map[string]any {
 	host = strings.Trim(host, "[]")
 	o := settings.Options()
-	compact := map[string]any{"h": host, "p": port, "k": secret, "a": strings.TrimPrefix(settings.Table, "prefer_"), "e": settings.AEAD, "m": o.ClientPort, "x": !o.PureDownlink, "hd": !o.HTTPMaskEnabled, "hm": o.HTTPMaskMode, "hx": o.Multiplex, "hy": o.HTTPMaskPath}
+	port = o.ExportPort(port)
+	compact := map[string]any{"h": host, "p": port, "k": secret, "a": strings.TrimPrefix(settings.Table, "prefer_"), "e": settings.AEAD, "m": o.ClientPort, "x": !o.PureDownlink, "hd": !o.HTTPMaskEnabled, "hm": o.ExportHTTPMaskMode(), "hx": o.ExportMultiplex(), "hy": o.HTTPMaskPath}
 	if o.Name != "" { compact["n"] = o.Name }
 	if o.CustomTable != "" { compact["t"] = o.CustomTable }
 	if len(o.CustomTables) > 0 { compact["ts"] = o.CustomTables }
 	if o.HTTPMaskTLS { compact["ht"] = true }
 	if o.HTTPMaskHost != "" { compact["hh"] = o.HTTPMaskHost }
 	raw, _ := json.Marshal(compact)
-	config := map[string]any{"mode": "client", "transport": "tcp", "local_port": o.ClientPort, "server_address": net.JoinHostPort(host, strconv.Itoa(port)), "key": secret, "aead": settings.AEAD, "ascii": settings.Table, "multiplex": o.Multiplex, "enable_pure_downlink": o.PureDownlink, "padding_min": o.PaddingMin, "padding_max": o.PaddingMax, "httpmask": o.HTTPMask(true), "rule_urls": []string{"global"}}
+	config := map[string]any{"mode": "client", "transport": "tcp", "local_port": o.ClientPort, "server_address": net.JoinHostPort(host, strconv.Itoa(port)), "key": secret, "aead": settings.AEAD, "ascii": settings.Table, "multiplex": o.ExportMultiplex(), "enable_pure_downlink": o.PureDownlink, "padding_min": o.PaddingMin, "padding_max": o.PaddingMax, "httpmask": o.HTTPMask(true), "rule_urls": []string{"global"}}
 	if o.Name != "" { config["name"] = o.Name }
 	if o.CustomTable != "" { config["custom_table"] = o.CustomTable }
 	if len(o.CustomTables) > 0 { config["custom_tables"] = o.CustomTables }

@@ -1,6 +1,9 @@
-import { Alert, Collapse, Divider, Input, InputNumber, Select, Switch } from 'antd';
+import { useState } from 'react';
+import { Alert, Collapse, Divider, Input, InputNumber, Segmented, Select, Switch } from 'antd';
 import { useTranslation } from 'react-i18next';
 import { FormField } from '@/components/form/rhf';
+import { selectTagRender } from '@/components/form/SelectTag';
+import { recommendedSudokuSettings } from '@/lib/xray/sudoku-preset';
 
 import type { SudokuUserLimits } from '@/schemas/protocols/inbound/sudoku';
 
@@ -40,7 +43,8 @@ function UserLimitEditor({ clients, value = {}, onChange }: { clients: Registere
   }))} />;
 }
 
-export default function SudokuFields({ registeredClients = [] }: { registeredClients?: RegisteredClient[] }) {
+export default function SudokuFields({ registeredClients = [], onApplyRecommended }: { registeredClients?: RegisteredClient[]; onApplyRecommended?: (preset: ReturnType<typeof recommendedSudokuSettings>) => void }) {
+  const [mode, setMode] = useState<'manual' | 'recommended'>('manual');
   const { t, i18n } = useTranslation();
   const ru = i18n.language.startsWith('ru');
   const label = (english: string, russian: string) => ru ? russian : english;
@@ -48,6 +52,14 @@ export default function SudokuFields({ registeredClients = [] }: { registeredCli
   const choices = (values: string[]) => values.map(value => ({ value, label: value }));
   return (
     <>
+      {onApplyRecommended && <>
+        <div style={{marginBottom:8}}>{label('Configuration mode', 'Режим настройки')}</div>
+        <Segmented block value={mode} options={[{label:label('Recommended','Рекомендованная'),value:'recommended'},{label:label('Manual','Ручная'),value:'manual'}]} onChange={value => {
+          if (value === 'recommended') onApplyRecommended(recommendedSudokuSettings());
+          setMode(value);
+        }} />
+        {mode === 'recommended' && <Alert type="info" showIcon title={label('Recommended direct connection. All fields are editable. HTTPS and a web fallback require an existing external service; they are not provisioned automatically.', 'Рекомендуемое прямое подключение. Все поля можно изменить. HTTPS и веб-fallback требуют настроенной внешней службы; автоматически они не разворачиваются.')} />}
+      </>}
       <FormField name={['settings', 'aead']} label={t('pages.inbounds.form.sudokuEncryption')}>
         <Select options={choices(['chacha20-poly1305', 'aes-128-gcm', 'none'])} />
       </FormField>
@@ -60,15 +72,17 @@ export default function SudokuFields({ registeredClients = [] }: { registeredCli
       <FormField name={field('paddingMin')} label={label('Minimum padding (%)', 'Минимальный padding (%)')}><InputNumber min={0} max={100} precision={0} style={{width:'100%'}} /></FormField>
       <FormField name={field('paddingMax')} label={label('Maximum padding (%)', 'Максимальный padding (%)')}><InputNumber min={0} max={100} precision={0} style={{width:'100%'}} /></FormField>
       <FormField name={field('customTable')} label={label('Custom table', 'Пользовательская таблица')} tooltip="2 × x, 2 × p, 4 × v"><Input placeholder="xpxvvpvv" /></FormField>
-      <FormField name={field('customTables')} label={label('Table rotation', 'Ротация таблиц')} tooltip={label('Enter each pattern separately; applies to entropy directions.', 'Вводите каждый шаблон отдельно; применяется к направлениям entropy.')}><Select mode="tags" tokenSeparators={[',',' ']} options={[]} /></FormField>
+      <FormField name={field('customTables')} label={label('Table rotation', 'Ротация таблиц')} tooltip={label('Enter each pattern separately; applies to entropy directions.', 'Вводите каждый шаблон отдельно; применяется к направлениям entropy.')}><Select mode="tags" tagRender={selectTagRender} tokenSeparators={[',',' ']} options={[]} /></FormField>
       <FormField name={field('pureDownlink')} label={label('Pure Sudoku downlink', 'Чистый Sudoku downlink')} valueProp="checked"><Switch /></FormField>
-      <FormField name={field('multiplex')} label="Multiplex"><Select options={choices(['off','auto','on'])} /></FormField>
+      <FormField name={field('multiplex')} label={label('Server multiplex','Multiplex сервера')}><Select options={choices(['off','auto','on'])} /></FormField>
+      <FormField name={field('clientMultiplex')} label={label('Client multiplex','Multiplex клиента')}><Select options={[{value:'',label:label('Same as server','Как на сервере')},...choices(['off','auto','on'])]} /></FormField>
       <Divider>{label('Fallback', 'Резервное направление')}</Divider>
       <FormField name={field('suspiciousAction')} label={label('Suspicious traffic action', 'Действие при подозрительном трафике')}><Select options={choices(['fallback','silent'])} /></FormField>
       <FormField name={field('fallbackAddress')} label={label('Fallback address', 'Адрес fallback')}><Input placeholder="127.0.0.1:1" /></FormField>
       <Divider>HTTPMask</Divider>
       <FormField name={field('httpMaskEnabled')} label={label('Enable HTTPMask', 'Включить HTTPMask')} valueProp="checked"><Switch /></FormField>
-      <FormField name={field('httpMaskMode')} label={label('HTTPMask mode', 'Режим HTTPMask')}><Select options={choices(['legacy','stream','poll','auto','ws'])} /></FormField>
+      <FormField name={field('httpMaskMode')} label={label('Server HTTPMask mode', 'Режим HTTPMask сервера')}><Select options={choices(['legacy','stream','poll','auto','ws'])} /></FormField>
+      <FormField name={field('clientHTTPMaskMode')} label={label('Client HTTPMask mode', 'Режим HTTPMask клиента')}><Select options={[{value:'',label:label('Same as server','Как на сервере')},...choices(['legacy','stream','poll','auto','ws'])]} /></FormField>
       <FormField name={field('httpMaskTLS')} label={label('TLS (client profile)', 'TLS (профиль клиента)')} valueProp="checked"><Switch /></FormField>
       <FormField name={field('httpMaskHost')} label="HTTP Host / SNI"><Input placeholder="example.org" /></FormField>
       <FormField name={field('httpMaskPath')} label={label('Path prefix', 'Префикс пути')}><Input placeholder="sudoku" /></FormField>
@@ -77,6 +91,7 @@ export default function SudokuFields({ registeredClients = [] }: { registeredCli
       <FormField name={field('externalController')} label={label('External API listen address', 'Адрес и порт внешнего API')}><Input placeholder="127.0.0.1:9090" /></FormField>
       <FormField name={field('controllerSecret')} label={label('External API secret', 'Токен внешнего API')} tooltip={label('At least 16 characters for non-loopback addresses.', 'Не менее 16 символов для адресов, отличных от loopback.')}><Input.Password autoComplete="new-password" /></FormField>
       <Divider>{label('Client profile ports', 'Порты клиентских профилей')}</Divider>
+      <FormField name={field('publicPort')} label={label('External connection port','Внешний порт подключения')} tooltip={label('0 = inbound port; set an explicit port only for an existing external reverse proxy.', '0 — порт инбаунда; укажите другой порт только для уже настроенного внешнего прокси.')}><InputNumber min={0} max={65535} precision={0} style={{width:'100%'}} /></FormField>
       <FormField name={field('clientPort')} label={label('Native mixed proxy port', 'Локальный порт HTTP/SOCKS')}><InputNumber min={1} max={65535} precision={0} style={{width:'100%'}} /></FormField>
       <FormField name={field('yamlPort')} label={label('YAML mixed port', 'Локальный порт YAML')}><InputNumber min={1} max={65535} precision={0} style={{width:'100%'}} /></FormField>
       <Divider>{label('Core limits per registered user', 'Лимиты ядра для каждого ключа')}</Divider>

@@ -911,7 +911,11 @@ export default function InboundFormModal({
       {protocol === Protocols.HTTP && <HttpFields />}
       {protocol === Protocols.MIXED && <MixedFields mixedUdpOn={mixedUdpOn} />}
 
-      {protocol === Protocols.SUDOKU && <SudokuFields registeredClients={(() => {
+      {protocol === Protocols.SUDOKU && <SudokuFields onApplyRecommended={mode === 'add' ? preset => {
+        setV('settings.aead', preset.aead);
+        setV('settings.table', preset.table);
+        setV('settings.advanced', preset.advanced);
+      } : undefined} registeredClients={(() => {
         if (!dbInbound) return [];
         const existing = rawInboundToFormValues(dbInbound);
         return existing.protocol === 'sudoku'

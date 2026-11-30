@@ -111,3 +111,12 @@ func TestPerDeviceSudokuLimitsOverrideInboundDefaults(t *testing.T) {
 	users := cfg["users"].([]map[string]any)
 	if users[0]["bandwidth"].([]float64)[0] != 2 || users[0]["data"] != nil || users[1]["bandwidth"].([]float64)[0] != 30 || users[1]["data"] != float64(25) { t.Fatal("per-device settings were not independent") }
 }
+
+func TestSeparateClientModesAndPublicPort(t *testing.T) {
+	s := Settings{AEAD:"chacha20-poly1305",Table:"up_ascii_down_entropy",Advanced:&AdvancedOptions{Multiplex:"auto",ClientMultiplex:"on",HTTPMaskEnabled:true,HTTPMaskMode:"auto",ClientHTTPMaskMode:"stream",PublicPort:9443,PaddingMin:2,PaddingMax:7}}
+	cfg,err := ServerConfig(Instance{Port:19443,Settings:s})
+	if err != nil { t.Fatal(err) }
+	if cfg["local_port"] != 19443 || cfg["multiplex"] != "auto" || cfg["httpmask"].(map[string]any)["mode"] != "auto" { t.Fatal("server settings changed") }
+	client := ExportClient("example.org",19443,s,"device")["config"].(map[string]any)
+	if client["server_address"] != "example.org:9443" || client["multiplex"] != "on" || client["httpmask"].(map[string]any)["mode"] != "stream" { t.Fatal("client settings mismatch") }
+}
