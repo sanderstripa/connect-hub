@@ -283,7 +283,42 @@ func TestRestartKeepsTheCoreWhenAnotherProcessHoldsANewInboundsPort(t *testing.T
 	if err := os.WriteFile(xray.GetBinaryPath(), []byte(fakeXrayCore("26.10.21", true)), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	useFreeXrayAPIPort(t)
+	// The fake core does not listen. Choose a free API port so hot apply cannot
+	// accidentally reach another process during this test.
+	apiListener, err := net.Listen("tcp4", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	apiPort := apiListener.Addr().(*net.TCPAddr).Port
+	if err := apiListener.Close(); err != nil {
+		t.Fatal(err)
+	}
+	settings := &SettingService{}
+	template, err := settings.GetXrayConfigTemplate()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var config xray.Config
+	if err := json.Unmarshal([]byte(template), &config); err != nil {
+		t.Fatal(err)
+	}
+	found := false
+	for i := range config.InboundConfigs {
+		if config.InboundConfigs[i].Tag == "api" {
+			config.InboundConfigs[i].Port = apiPort
+			found = true
+		}
+	}
+	if !found {
+		t.Fatal("missing API inbound in template")
+	}
+	updated, err := json.Marshal(config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := settings.saveSetting("xrayTemplateConfig", string(updated)); err != nil {
+		t.Fatal(err)
+	}
 	before := startFakeCore(t)
 
 	// Held the way the core listens on an empty or 0.0.0.0 listen, so every OS refuses a second bind.
