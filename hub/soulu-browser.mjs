@@ -434,8 +434,14 @@ try{
   assert.equal(bg,themeTokens().bg);
   await page.screenshot({path:path.join(cfg.output,'concept-3-'+name+'.png'),fullPage:true});
  }
- // Exercise the same origin across sign-out, the login entry and sign-in.
+ // The preceding anonymous-route check intentionally signed out. Sign back in before testing appearance.
  await page.setViewportSize({width:1440,height:900});
+ await page.locator('input[autocomplete=username]').fill(cfg.user);
+ await page.locator('input[autocomplete=current-password]').fill(cfg.password);
+ await page.locator('button[type=submit]').click();
+ await page.waitForURL('**/panel/');
+ await page.locator('.app-header').waitFor();
+ // Exercise the same origin across sign-out, the login entry and sign-in.
  await page.goto(cfg.url+'panel/settings');
  await page.getByRole('link',{name:'Appearance',exact:true}).click();
  await page.getByRole('radio',{name:'Dark',exact:true}).check();
@@ -452,6 +458,18 @@ try{
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
   }
  }
+ // Verify that mobile users can actually change the theme through the settings drawer.
+ await page.setViewportSize({width:390,height:900});
+ await page.goto(cfg.url+'panel/settings');
+ await page.getByRole('button',{name:'Navigation',exact:true}).click();
+ const appearanceDrawer=page.getByRole('dialog');
+ await appearanceDrawer.getByRole('menuitem',{name:'Appearance',exact:true}).click();
+ await page.waitForURL('**/settings#appearance');
+ await appearanceDrawer.waitFor({state:'hidden'});
+ await page.getByRole('radio',{name:'Light',exact:true}).check();
+ await page.locator('html[data-mode="light"]').waitFor({state:'attached'});
+ await page.getByRole('radio',{name:'Dark',exact:true}).check();
+ await page.locator('html[data-mode="dark"]').waitFor({state:'attached'});
  await page.getByRole('button',{name:'Log Out',exact:true}).click();
  await page.locator('.login-card').waitFor();
  assert.equal(await page.locator('html').getAttribute('data-mode'),'dark');

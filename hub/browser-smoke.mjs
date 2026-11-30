@@ -9,10 +9,18 @@ try {
  page.on('requestfailed',r=>{if(/\.woff2/.test(r.url()))console.log('Font request:',r.url(),r.failure()?.errorText);});
  await page.goto(cfg.url);
  await page.locator('input[autocomplete="username"]').waitFor();
+ await page.locator('html[data-mode="light"]').waitFor({state:'attached'});
  await checkBrand(page,cfg.output,'login');
- await page.locator('#login-theme-cycle').click();
+ // Login follows the saved panel preference; there is no separate login theme button.
+ await page.evaluate(()=>localStorage.setItem('connect-hub-theme-mode','dark'));
+ await page.reload();
+ await page.locator('input[autocomplete="username"]').waitFor();
+ await page.locator('html[data-mode="dark"]').waitFor({state:'attached'});
  await checkBrand(page,cfg.output,'login');
- await page.locator('#login-theme-cycle').click();
+ await page.evaluate(()=>localStorage.setItem('connect-hub-theme-mode','light'));
+ await page.reload();
+ await page.locator('input[autocomplete="username"]').waitFor();
+ await page.locator('html[data-mode="light"]').waitFor({state:'attached'});
  await page.locator('input[autocomplete="username"]').fill(cfg.user);
  await page.locator('input[autocomplete="current-password"]').fill(cfg.password);
  await page.locator('button[type="submit"]').click();await page.waitForURL('**/panel/');
