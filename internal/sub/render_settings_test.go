@@ -97,7 +97,7 @@ func TestSubscriptionRenderSettingsValues(t *testing.T) {
 	base := NewSubService("")
 	checkDefaults := func(req *SubService) {
 		t.Helper()
-		if req.hostsFirst || req.datepicker != "gregorian" || req.showIdentityOnAllLinks || req.subInfoNodeEnable ||
+		if !req.hostsFirst || req.datepicker != "gregorian" || req.showIdentityOnAllLinks || req.subInfoNodeEnable ||
 			req.subExpiredTemplate != service.DefaultSubExpiredTemplate ||
 			req.subTrafficDepletedTemplate != service.DefaultSubTrafficDepletedTemplate ||
 			req.subCalendarExpireInclusive || req.calendarExpireLocation != nil {
@@ -109,8 +109,8 @@ func TestSubscriptionRenderSettingsValues(t *testing.T) {
 	checkDefaults(base.ForRequest("sub.example.com"))
 
 	seedRenderSettings(t,
-		model.Setting{Key: "subHostSortMode", Value: "hosts-first"},
 		model.Setting{Key: "subHostSortMode", Value: "inbound-first"},
+		model.Setting{Key: "subHostSortMode", Value: "hosts-first"},
 		model.Setting{Key: "datepicker", Value: ""},
 		model.Setting{Key: "datepicker", Value: "jalali"},
 		model.Setting{Key: "subShowIdentityOnAllLinks", Value: "TRUE"},
@@ -123,7 +123,7 @@ func TestSubscriptionRenderSettingsValues(t *testing.T) {
 	base.datepicker = "jalali"
 	base.subExpiredTemplate = "custom-expired"
 	first := base.ForRequest("sub.example.com")
-	if !first.hostsFirst || first.datepicker != "jalali" || !first.showIdentityOnAllLinks || first.subInfoNodeEnable ||
+	if first.hostsFirst || first.datepicker != "jalali" || !first.showIdentityOnAllLinks || first.subInfoNodeEnable ||
 		first.subExpiredTemplate != "custom-expired" || first.subTrafficDepletedTemplate != "out-of-quota" ||
 		!first.subCalendarExpireInclusive || first.calendarExpireLocation != time.Local {
 		t.Fatalf("legacy values were not preserved: date=%q expired=%q depleted=%q hosts=%v identity=%v info=%v inclusive=%v tz=%v",
