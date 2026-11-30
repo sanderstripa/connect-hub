@@ -38,6 +38,7 @@ var salamanderWarningSeen sync.Map
 // SubService provides business logic for generating subscription links and managing subscription data.
 type SubService struct {
 	address                 string
+	configuredPublicHost    string
 	remarkTemplate          string
 	datepicker              string
 	wireguardDevice         string
@@ -152,9 +153,11 @@ func (s *SubService) ForWireguardDevice(id string) *SubService {
 // SubService instance. HTTP handlers should call ForRequest instead so the
 // controller's shared base service is never mutated by concurrent requests.
 func (s *SubService) PrepareForRequest(host string) {
+	settings := s.settingService.GetSubscriptionRenderSettings()
+	s.configuredPublicHost = settings.PublicHost
 	if !isRoutableHost(host) {
-		if d := s.configuredPublicHost(); d != "" {
-			host = d
+		if s.configuredPublicHost != "" {
+			host = s.configuredPublicHost
 		} else if isLoopbackHost(host) {
 			host = "localhost"
 		}
@@ -178,15 +181,11 @@ func (s *SubService) PrepareForRequest(host string) {
 	s.clientGroupIndexLoaded = false
 	s.rendered = 0
 	s.wireguardDeviceSelected = false
-	mode, _ := s.settingService.GetSubHostSortMode()
-	s.hostsFirst = mode == "hosts-first"
+	s.hostsFirst = settings.HostSortMode == "hosts-first"
 	s.loadNodes()
-	s.loadRemarkSettings()
-	s.subCalendarExpireInclusive, _ = s.settingService.GetSubCalendarExpireInclusive()
-	s.calendarExpireLocation = nil
-	if s.subCalendarExpireInclusive {
-		s.calendarExpireLocation, _ = s.settingService.GetTimeLocation()
-	}
+	s.loadRemarkSettings(settings)
+	s.subCalendarExpireInclusive = settings.CalendarExpireInclusive
+	s.calendarExpireLocation = settings.CalendarExpireLocation
 }
 
 // primeLinkClients caches clients (first occurrence per email, matching the
@@ -346,11 +345,8 @@ func (s *SubService) amneziaWGServerForLink(inbound *model.Inbound) *amneziawg.S
 	return parsed.Server
 }
 
-// loadRemarkSettings populates the per-request remark formatting state so
-// every subscription format — raw, JSON, Clash — renders remarks the same way
-// (the date formatter reads datepicker). Loading it only in getSubs left
-// JSON/Clash with the zero value.
-func (s *SubService) loadRemarkSettings() {
+// loadRemarkSettings keeps the base remark fallbacks when settings are empty or unreadable.
+func (s *SubService) loadRemarkSettings(settings service.SubscriptionRenderSettings) {
 	if s.datepicker == "" {
 		s.datepicker = "gregorian"
 	}
@@ -360,31 +356,21 @@ func (s *SubService) loadRemarkSettings() {
 	if s.subTrafficDepletedTemplate == "" {
 		s.subTrafficDepletedTemplate = service.DefaultSubTrafficDepletedTemplate
 	}
-	if datepicker, err := s.settingService.GetDatepicker(); err == nil && datepicker != "" {
-		s.datepicker = datepicker
+	if settings.Datepicker != "" {
+		s.datepicker = settings.Datepicker
 	}
-	if enabled, err := s.settingService.GetSubShowIdentityOnAllLinks(); err == nil && enabled {
-		s.showIdentityOnAllLinks = enabled
+	if settings.ShowIdentityOnAllLinks {
+		s.showIdentityOnAllLinks = true
 	}
-	if enabled, err := s.settingService.GetSubInfoNodeEnable(); err == nil && enabled {
-		s.subInfoNodeEnable = enabled
+	if settings.InfoNodeEnabled {
+		s.subInfoNodeEnable = true
 	}
-	if tmpl, err := s.settingService.GetSubExpiredTemplate(); err == nil && tmpl != "" {
-		s.subExpiredTemplate = tmpl
+	if settings.ExpiredTemplate != "" {
+		s.subExpiredTemplate = settings.ExpiredTemplate
 	}
-	if tmpl, err := s.settingService.GetSubTrafficDepletedTemplate(); err == nil && tmpl != "" {
-		s.subTrafficDepletedTemplate = tmpl
+	if settings.TrafficDepletedTemplate != "" {
+		s.subTrafficDepletedTemplate = settings.TrafficDepletedTemplate
 	}
-}
-
-func (s *SubService) configuredPublicHost() string {
-	if d, err := s.settingService.GetSubDomain(); err == nil && d != "" {
-		return d
-	}
-	if d, err := s.settingService.GetWebDomain(); err == nil && d != "" {
-		return d
-	}
-	return ""
 }
 
 func isRoutableHost(host string) bool {
@@ -1946,8 +1932,8 @@ func (s *SubService) resolveInboundAddress(inbound *model.Inbound) string {
 			return c
 		}
 	}
-	if d := s.configuredPublicHost(); d != "" {
-		return d
+	if s.configuredPublicHost != "" {
+		return s.configuredPublicHost
 	}
 	return s.address
 }
