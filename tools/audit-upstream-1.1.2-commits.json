@@ -1,0 +1,1186 @@
+[
+  {
+    "sha": "4167597a152a70d8016094a14e64ffd826511e05",
+    "subject": "fix(database): replace the stored session secret once on upgrade"
+  },
+  {
+    "sha": "1fa8cc785dd3d7e348ccd4676ac115ebae09a538",
+    "subject": "fix(outbound): keep imported links to remote-server settings"
+  },
+  {
+    "sha": "2d72d9c7158c9c70df4a3b430e725f488fe75a48",
+    "subject": "fix(xray): check outbounds the way the core's handlers will"
+  },
+  {
+    "sha": "f1444bec3fd95e93626f43e8d3a8cb20efc9a9cc",
+    "subject": "fix(outbound): store subscription refreshes without trusting the row read"
+  },
+  {
+    "sha": "db20e491e6d86376f093e234bfe2aacdb39d234e",
+    "subject": "fix(net): stop per-request clients parking connections to remote hosts"
+  },
+  {
+    "sha": "61ee20275071d6d099a2fef52da0824441ed82f5",
+    "subject": "fix(xray): bound what the in-process config loader is asked to expand"
+  },
+  {
+    "sha": "3cdb7e2b49e153d06feaccbae00793ddacb0be33",
+    "subject": "fix(traffic): keep client accounting independent of outbound counters"
+  },
+  {
+    "sha": "534afe13abd4960c396d1755defb84ed56fd2306",
+    "subject": "fix(sub): treat external subscription providers as untrusted input"
+  },
+  {
+    "sha": "8359a0f72e03c909251dabf2220fbcde52c07fd6",
+    "subject": "fix(sub): keep every Clash scalar on its own line"
+  },
+  {
+    "sha": "661a16904551db2d7a97809773ecdc62605c71ed",
+    "subject": "fix(sub): bound what a remote routing profile renders to"
+  },
+  {
+    "sha": "8e8541a5d84166f50c861db44fdb59011c6997ab",
+    "subject": "fix(web): count login attempts per address and while they are checked"
+  },
+  {
+    "sha": "2e14a2a51a275246abb63b9a4faffadb6fa72714",
+    "subject": "fix(web): refuse oversized login usernames before recording them"
+  },
+  {
+    "sha": "ce532e8df719197e9cb183b6a5810303e5505c27",
+    "subject": "fix(web): start a fresh session at login"
+  },
+  {
+    "sha": "b1108a9e815f5b61419beba50981ebb8797ca63e",
+    "subject": "fix(web): match the WebSocket origin on scheme and port, not only host"
+  },
+  {
+    "sha": "cea69a4117bb55ad0d386922829fc23654412eca",
+    "subject": "fix(api): accept config envelopes only on requests that carry a body"
+  },
+  {
+    "sha": "e3736564a3e9f035f015852bab03ba4f165f9706",
+    "subject": "perf(wirecodec): decode a config envelope into one buffer"
+  },
+  {
+    "sha": "f1e1b0fb0ca84f2463c5f019751f212d79cdbae8",
+    "subject": "fix(i18n): publish the translation bundle only once it is complete"
+  },
+  {
+    "sha": "08482154c2d63955a4abbcff2a9e24de5f996f8c",
+    "subject": "fix(node): keep master requests on the node they were sent to"
+  },
+  {
+    "sha": "5a1ea427855640e30168446291c8dacfd0538ed3",
+    "subject": "fix(node): bound what a node's answers can cost the master"
+  },
+  {
+    "sha": "9cf8c87e8da3697117e35a95415664071556cd67",
+    "subject": "fix(netsafe): give a guarded dial one time budget for every address"
+  },
+  {
+    "sha": "87f3f54ea6626331429b5d62f29e53499cd93aa5",
+    "subject": "fix(node): bound the panel GUIDs a peer reports"
+  },
+  {
+    "sha": "d4b80b5d80f9473afd0abdfd90d1b91bfd2e76a6",
+    "subject": "fix(node): merge each node inbound once and sweep what the node dropped"
+  },
+  {
+    "sha": "fd3fa869820366da14f12665d5f2b5130e0eeff0",
+    "subject": "fix(node): drop a swept inbound's bookkeeping from the node runtime"
+  },
+  {
+    "sha": "8ca321138ba9cfb5138bd5d6eb5b07989914a8ca",
+    "subject": "fix(traffic): keep lifecycle statements under SQLite's variable limit"
+  },
+  {
+    "sha": "a2030569493ac37fdb55c8ebfef49b8879a5ea8f",
+    "subject": "fix(node): rewrite a node's settings blob without decoding all of it"
+  },
+  {
+    "sha": "f67111a08a20b64d0217d912613e4c80400ee4a8",
+    "subject": "fix(traffic): keep enforcing limits when one inbound's settings are broken"
+  },
+  {
+    "sha": "469758837a768db19e1d5c325a37c1fbd377ad5b",
+    "subject": "fix(node): reconcile the local core after node disables without forcing it"
+  },
+  {
+    "sha": "d005d89a8bd686460411e3e363eb2cc0495c94ac",
+    "subject": "fix(node): settle each queued node reset on its own"
+  },
+  {
+    "sha": "4d27313c5e7e482ceb61b0541680841442012fb7",
+    "subject": "fix(node): give each node one push budget per traffic sync"
+  },
+  {
+    "sha": "a69f2dee13937c184456347cd8c112baf8497f74",
+    "subject": "fix(node): keep a node's online and IP reports to its own clients"
+  },
+  {
+    "sha": "44a502a407d63894f62a4814f282d40cc3270ce8",
+    "subject": "fix(clients): probe inbound settings with a short literal pattern"
+  },
+  {
+    "sha": "fe5d704d6728cbd285f17c5f79901eec58c62ae4",
+    "subject": "fix(api): cap the client traffic list a master pushes by entry count"
+  },
+  {
+    "sha": "47e9ef1a071835b69c9bde361e2a8201d642ac3e",
+    "subject": "fix(sub): convert far expiry dates to Jalali in constant time"
+  },
+  {
+    "sha": "351a01ff0cd67166c863873e5150664879eff6a0",
+    "subject": "fix(clients): bound the auto-renew interval at a century"
+  },
+  {
+    "sha": "d69b924bafaf415049c44ee5dc704442c982f187",
+    "subject": "fix(wireguard): step over wide address claims when allocating"
+  },
+  {
+    "sha": "dcdc56c64bc4c8046343d47177721f541c3efe3d",
+    "subject": "fix(traffic): stop adding capped counters in SQL"
+  },
+  {
+    "sha": "425a2bbf08da0605ca49bf03f1690c72a7a67320",
+    "subject": "fix(amneziawg): bound what a handshake allocates and the tunnel MTU"
+  },
+  {
+    "sha": "5cf2ab4f693dc9645b021e13c2c643a5e407383d",
+    "subject": "fix(tuic): bound the timeout settings at a day"
+  },
+  {
+    "sha": "838923058b26d806b5f65f0eae9b2a0e811f5dcd",
+    "subject": "fix(tuic): end a UDP response relay with its association"
+  },
+  {
+    "sha": "e51a32b04560593dc55c28e7bf937ea16d8a4e5c",
+    "subject": "fix(tuic): bound one client's connections and UDP relays"
+  },
+  {
+    "sha": "6d90dcfe0c8f670452525dd444b98cda258b2fa3",
+    "subject": "fix(tuic): bound what unauthenticated connections cost"
+  },
+  {
+    "sha": "53ee53ed9c8b3147ec8fbfaddc25c079532c70c7",
+    "subject": "fix(amneziawg): take a forwarded TCP connection's source from the request"
+  },
+  {
+    "sha": "0ea11e16437a268e23eabd42aeb402594d1b3a70",
+    "subject": "fix(amneziawg): keep a port forward accepting after a failed accept"
+  },
+  {
+    "sha": "ac896a9f955a23d84b5aad8da4765a87f61ae547",
+    "subject": "fix(amneziawg): drop a removed client's flows before its address is reused"
+  },
+  {
+    "sha": "f988e9677f6ed3d6ca95bcd1c4bdb42620551c05",
+    "subject": "fix(amneziawg): cap port-forward relays and UDP sessions"
+  },
+  {
+    "sha": "e1950b757583605fbe21fb193f3521763474bd87",
+    "subject": "fix(amneziawg): bound the egress relay's UDP sessions as a whole"
+  },
+  {
+    "sha": "f66e369e41dfa58b76e79ca17e0d58c7cc4d58e6",
+    "subject": "fix(node): keep pushed inbounds off the node host's own resources"
+  },
+  {
+    "sha": "79078439417c1fb431a0a4142a58e9016854547f",
+    "subject": "fix(node): let a node change only the clients it alone hosts"
+  },
+  {
+    "sha": "376ab34c0fe0c4fa780cd9fe35c323b756230096",
+    "subject": "fix(clients): purge depleted clients by their exact usage key"
+  },
+  {
+    "sha": "d114845e445bf906b4f697ce3dd28e9b9f7eb447",
+    "subject": "fix(clients): store client group names trimmed"
+  },
+  {
+    "sha": "daf5b16eda21c398eaf7dbccba1f0a234e10bfc1",
+    "subject": "fix(wireguard): hold /0 allowedIPs to the overlap guard"
+  },
+  {
+    "sha": "d3df3e9ea7734ee9c3cfefe96a727c199adb3860",
+    "subject": "fix(frontend): keep node-reported values one URL path segment"
+  },
+  {
+    "sha": "05abd00bf654ed1d27ba2726f90ea266896443fd",
+    "subject": "fix(sub): encode the link host and the VLESS id in share links"
+  },
+  {
+    "sha": "5e6ffebdf2f828df63d2b1f2898a953a6a138278",
+    "subject": "fix(amneziawg): give each peer a share of the forwarder and UDP relay"
+  },
+  {
+    "sha": "1810996db6f2e406d430f36cb991da0945136c94",
+    "subject": "fix(amneziawg): stop the TUN handoff from parking a peer's receiver"
+  },
+  {
+    "sha": "bc2c64d901c28b994bc337a4390c18b7cc99876a",
+    "subject": "fix(amneziawg): bound the egress relay's pending tunnel DNS lookups"
+  },
+  {
+    "sha": "c0bd5720853827d1dbf4d2a7ee71634d5ad8333d",
+    "subject": "fix(sub): look up a socket child's fallback front on the child's own host"
+  },
+  {
+    "sha": "07bbf4788a9e221f5cd6d8b0db745e2faa5e1598",
+    "subject": "fix(node): remove a client a pushed inbound disables from the running core"
+  },
+  {
+    "sha": "c3a32c8343b2a4180489b5ffa7f3e01dd21102d1",
+    "subject": "fix(shadowsocks): keep a 2022 inbound with no enabled client locked"
+  },
+  {
+    "sha": "776ca554bdfa53a5803fba805a1056869b11d827",
+    "subject": "fix(server): keep only the requested tail while reading the access log"
+  },
+  {
+    "sha": "152c84efa2daada5907d1ae8d3af7e2f215bbf0f",
+    "subject": "fix(inbounds): delete an inbound's dependent rows on every delete path"
+  },
+  {
+    "sha": "68e06a174bab41ffc36398c68863e1e329ba7901",
+    "subject": "fix(job): withhold fail2ban bans for addresses a datagram alone reports"
+  },
+  {
+    "sha": "c92c7718bf34a0880b7cd89f63de001a93a1bc15",
+    "subject": "fix(xray): refuse xhttp downloadSettings the core's dialer cannot use"
+  },
+  {
+    "sha": "bebe1b911d460a22922457a1d2e701de61f53adc",
+    "subject": "fix(ldap): keep expired and over-quota clients off on directory sync"
+  },
+  {
+    "sha": "c2250dbe57c1a59e500084b2fe744edfbd8e7f88",
+    "subject": "fix(sub): keep the salamander warning state one entry per inbound"
+  },
+  {
+    "sha": "6a0c983c8969bcb0af5b56883c0b322dcb1e8bdc",
+    "subject": "fix(node): keep only the latest refused claims for the log-once state"
+  },
+  {
+    "sha": "2b9adaa6ffb9b23151eb0a479f903dc8a472712b",
+    "subject": "fix(clients): set a client's Telegram user on every inbound it is on"
+  },
+  {
+    "sha": "9a95153f0e80bd4afb34cd76ff6908b4d87b6a14",
+    "subject": "fix(hwid): track devices only for subscriptions a client owns"
+  },
+  {
+    "sha": "1c748adadfd05aca2febfdbaadb3730bff249ac9",
+    "subject": "fix(sub): resolve a blank subId to no subscription"
+  },
+  {
+    "sha": "3526a65f5dd58c2ad09f711366cc30dd9ebaf2ed",
+    "subject": "fix(web): bound the panel's open connections and share asset gzip"
+  },
+  {
+    "sha": "f9f21fd8a43cb6816cd13166882501e27cce3bd2",
+    "subject": "fix(node): bound the host groups a node's inbounds may adopt"
+  },
+  {
+    "sha": "fc8efc07456281f50c08c55b1e40ee71d6a0ab30",
+    "subject": "fix(node): bound what one node inbound adds to a subscription"
+  },
+  {
+    "sha": "2467b9d542ac9a3ab370d59d71e4439a3d9904b7",
+    "subject": "fix(sub): bound what one subscription response renders"
+  },
+  {
+    "sha": "6dbd219a147a461a5921cac8b0ff767bf5cdeee8",
+    "subject": "fix(database): keep disabled clients disabled in the ClientsTable seeder"
+  },
+  {
+    "sha": "30f17ef5a334fb501c81953710654b93982a3e05",
+    "subject": "fix(amneziawg): keep port forwards per inbound and off future relay ports"
+  },
+  {
+    "sha": "67820dc20da32402486b9a4cae3a0ba9cc151039",
+    "subject": "fix(clients): keep a hand-disabled client off through auto-renew"
+  },
+  {
+    "sha": "7f64a67ba53f44778cf1517de764c9acec3ebdad",
+    "subject": "fix(clients): re-enable only quota-disabled clients on a traffic reset"
+  },
+  {
+    "sha": "2024d349287e5c32ad6c5da6482168517a459dc6",
+    "subject": "fix(geodata): index a split category's attributes in one pass"
+  },
+  {
+    "sha": "bd360533568dd23b98705c694dd66f9234584fae",
+    "subject": "fix(clients): match non-ASCII capitals in the shared-email checks"
+  },
+  {
+    "sha": "f8ceede46f8f0177c4eae2b5989ca90e49743fdd",
+    "subject": "fix(hwid): keep a subscription's device limit while its client is disabled"
+  },
+  {
+    "sha": "0972ac31eb12ed9d36d1ea988823612ce2600cc4",
+    "subject": "fix(clients): collapse repeated inbound ids before fanning a client out"
+  },
+  {
+    "sha": "a9191cb468f3248ea9b1d77521f6d8216a204319",
+    "subject": "fix(amneziawg): let an emptied forwardedPorts withdraw a client's forwards"
+  },
+  {
+    "sha": "fac90093982047443f34d8f4e181a91a9cca7f5e",
+    "subject": "fix(tgbot): escape template parameters once in I18nBot"
+  },
+  {
+    "sha": "1507fd4edf4cadea4b3500baa8a813ac6cc9ee2a",
+    "subject": "fix(hwid): re-check the device limit where an unlimited fetch registers"
+  },
+  {
+    "sha": "878d37c2fc01c15c1f844d82ff0524a6cee08b2d",
+    "subject": "fix(panel): bound the sponsor logo cache and evict logos that left the list"
+  },
+  {
+    "sha": "dda44c1e72d43d2554d7f7a68080a3834b980f02",
+    "subject": "perf(sub): resolve legacy socket fallback fronts once per request"
+  },
+  {
+    "sha": "7163c6e521b17ff371aee05368a09c80ded8bc52",
+    "subject": "perf(sub): decode TUIC and AmneziaWG settings once per request"
+  },
+  {
+    "sha": "efaa73db3a5417844fbfe1d5997d0a5c0222a15b",
+    "subject": "perf(tgbot): stop loading the whole inbound per client in usage listings"
+  },
+  {
+    "sha": "ecd817658cba3dc35cb31c70816d92f96d93bb87",
+    "subject": "fix(amneziawg): attribute an equal-prefix source to the peer the device picks"
+  },
+  {
+    "sha": "082d7ac091a22cd8df99235a5232ccf7a3a76698",
+    "subject": "fix(xray): block private-range egress in per-peer AmneziaWG IPv6 outbounds"
+  },
+  {
+    "sha": "5c6cbb5680b8f393e6fe9aee7e7026cf0963dd64",
+    "subject": "chore(deps): update follow-redirects to 1.16.2"
+  },
+  {
+    "sha": "9c0bf6938c742e05a0bf3ff39f8bc705cbd2c681",
+    "subject": "test(sub): leave the decode-once allocation bound room for the race detector"
+  },
+  {
+    "sha": "0394996a3039407f3bfc6a1b0710aff141431f46",
+    "subject": "fix(node): keep summing usage across panels for a client the node shares by email"
+  },
+  {
+    "sha": "255c658468e48660d8c421c76bf141d0cf2b9d16",
+    "subject": "fix(sub): escape a VLESS id the way the panel's own links do"
+  },
+  {
+    "sha": "4cddcff12b483a229fc07eb7b4735349c76d9613",
+    "subject": "fix(sub): fetch operator-chosen private and proxied external subscriptions again"
+  },
+  {
+    "sha": "828855cdb5aadad36574a13c0b1666f3dc8cff97",
+    "subject": "fix(node): apply the client gate to emails with non-ASCII capitals"
+  },
+  {
+    "sha": "1d373cf67eeeca253cfc30be8ea0ef7781eaf5c5",
+    "subject": "fix(node): let a node take back a client orphaned before the upgrade"
+  },
+  {
+    "sha": "93d1e63554ca79e0801b9b8a5a19c309e9ee6716",
+    "subject": "fix(node): count only values against the node-answer value cap"
+  },
+  {
+    "sha": "f99c6c664d9083b614695ff3dc4510603a2dec7b",
+    "subject": "fix(sub): resolve legacy socket fallback fronts on PostgreSQL too"
+  },
+  {
+    "sha": "06cb1742a11f7bdb6314229ea1a56f1575251805",
+    "subject": "fix(server): bound the public-IP lookup and accept only an address"
+  },
+  {
+    "sha": "8bbfda051002b65615c91fbbb451127c4cb8cbfe",
+    "subject": "fix(email): cap what one SMTP session reads from the server"
+  },
+  {
+    "sha": "4d8e2b48ffb510c69f262dde39dc19b6e3fb8626",
+    "subject": "perf(sub): make balancer member retagging linear"
+  },
+  {
+    "sha": "cc3aff24340925a31bfe13de3e616307436af009",
+    "subject": "fix(discord): escape Markdown in alert text the panel did not write"
+  },
+  {
+    "sha": "2e41f908db9462c9111d2d2cefc7a252ee3f7884",
+    "subject": "fix(limit-ip): do not re-add a client the database stopped serving"
+  },
+  {
+    "sha": "5a6d40e3ff76c83a006d39ef7a02373e66f9547a",
+    "subject": "fix(inbounds): keep disabled clients out of the core when adding an inbound"
+  },
+  {
+    "sha": "3471cecbdaa41c8e68119cbfbf99c5e15c8fcce0",
+    "subject": "fix(mtproto): leave clients mtg cannot parse out of the generated config"
+  },
+  {
+    "sha": "8b525b5be621dc7773e55feee3e6afc7e52d8d5f",
+    "subject": "fix(node): clear a client's orphan mark when it is attached again"
+  },
+  {
+    "sha": "6c74fccbf797a6df850ed146b6ca199a415c44bc",
+    "subject": "fix(amneziawg): only delete IPv6 aliases this panel added itself"
+  },
+  {
+    "sha": "72fb4d93582bb3cac222c4a21819822a47b04ca3",
+    "subject": "fix(frontend): keep node-reported text out of i18next's nesting parser"
+  },
+  {
+    "sha": "d63583caafbe00cb1b64db376821df4251b15373",
+    "subject": "fix(tgbot): keep a login alert's username on one line"
+  },
+  {
+    "sha": "e02f51320a5432de9521127d322ae31016784b4e",
+    "subject": "fix(tgbot): release the invite claim lock even when a claim panics"
+  },
+  {
+    "sha": "54339661a62d9c77acaa1558e5abb3ae03992045",
+    "subject": "fix(server): keep the access log view when one line is over 64 KiB"
+  },
+  {
+    "sha": "846dfe3d74c1900e3972f9fa081cc88d6d1aecd2",
+    "subject": "fix(notifications): throttle failed-login alerts where they are published"
+  },
+  {
+    "sha": "8f3dd70db42b81dc94dd1649bd83503b68080db0",
+    "subject": "fix(geodata): refuse a database whose category index is too large to browse"
+  },
+  {
+    "sha": "99f386820d9dbd37ef4f2402dc27443ef749e00a",
+    "subject": "fix(tgbot): treat messages sent on behalf of a chat as strangers"
+  },
+  {
+    "sha": "4dfd008edb1893dd72965ab8f15b6b8fcb83403f",
+    "subject": "test(sub): assert linear allocation growth instead of an absolute budget"
+  },
+  {
+    "sha": "9938d0b7a6adbc694e1ffc95a1255db58b754d80",
+    "subject": "chore(deps): update frontend dependencies"
+  },
+  {
+    "sha": "72c9092d4ab95e7ba4abb41dc9d38cb1fbe05ec9",
+    "subject": "feat(xray): update xray-core to v26.10.31"
+  },
+  {
+    "sha": "e789583b6352d5f281aa2facdf355f935cde53db",
+    "subject": "fix(xray): keep legacy-private unencrypted outbounds on cores before 26.10.29"
+  },
+  {
+    "sha": "7982794291661342eb58e7394be12fc84aed06fa",
+    "subject": "fix(xray): refuse geodata settings xray-core 26.10.29 refuses at startup"
+  },
+  {
+    "sha": "ba27b74be88db54c8b3c99826259965cb4a06941",
+    "subject": "feat(xray): keep the XHTTP server's h2Params"
+  },
+  {
+    "sha": "87749c1ee450965aeade3a7aa1a8328e042cf493",
+    "subject": "feat(xray): accept the TUN WFP leak ports of xray-core 26.10.31"
+  },
+  {
+    "sha": "62d27d54d59b077751b57e57f5ebe986c352feab",
+    "subject": "feat(xray): support the XDRIVE s3 storage service"
+  },
+  {
+    "sha": "757444d50549d8cb1b85c235a52de639c35f7bdd",
+    "subject": "fix(tgbot): let a screen-art reset outlast a probe still in flight"
+  },
+  {
+    "sha": "6f37433d43101e36f6f37ed68f804e12df17fa6c",
+    "subject": "fix(amneziawgnet): stop tests binding fixed ports in the ephemeral range"
+  },
+  {
+    "sha": "d94a63d8bcc9fc34305ad37b2121698068d7da11",
+    "subject": "Merge pull request #7040 from MHSanaei/fix/hardening-2026-11"
+  },
+  {
+    "sha": "cbf596d889b8cddea77c0cc6714bf930495782f1",
+    "subject": "chore(deps): bump docs and frontend dependencies"
+  },
+  {
+    "sha": "1bdb517b88b582288cebdac5197b7f9d2133a5e5",
+    "subject": "fix(a11y): silence live stats and make Select tags removable for screen readers"
+  },
+  {
+    "sha": "14f2bb5e2c67bc8bd8a72045376b6492b6a1bf8e",
+    "subject": "fix(link): accept padded URL-safe base64 in vmess links (#6975)"
+  },
+  {
+    "sha": "05199dda00035c3c95b60f005e68447ab08fe249",
+    "subject": "fix(routing): show the Balancer label on mobile rule cards (#6960)"
+  },
+  {
+    "sha": "34a762f7c8d18ae2c8026f4311f1cdc9e08aa648",
+    "subject": "fix(sub): preserve external Hysteria2 Clash options (#6944)"
+  },
+  {
+    "sha": "ce44d2e772b54acde203acaad487b5714bd04dbf",
+    "subject": "fix(ldap): keep trusted baseline after rejected fetch (#6936)"
+  },
+  {
+    "sha": "4cc742bf6fc54e25c8f940819815bb732a98145c",
+    "subject": "fix(tgbot): restore current ban log delivery and skip empty files (#6991)"
+  },
+  {
+    "sha": "4180899f152951c13243753a0a4c92d476d64ea0",
+    "subject": "fix(link): decode share link remarks once (#6977)"
+  },
+  {
+    "sha": "d2450e103c2b543a78f909705e573bfc7ebb1867",
+    "subject": "fix(server): honor keepHostSettings for SQLite imports into PostgreSQL (#6995)"
+  },
+  {
+    "sha": "4d583cebf3b4826fd66f5fa6dc45462278dbace8",
+    "subject": "fix(tgbot): recover menus when cached artwork is rejected (#6968)"
+  },
+  {
+    "sha": "6d9e836d615631bce208b62c02317013fb840339",
+    "subject": "fix(update): keep Xray-core running until update downloads finish (#7002)"
+  },
+  {
+    "sha": "77b56a21787505a1b22692cdc1ba15a6d916952f",
+    "subject": "fix(url): keep capitalized mailto: and tel: links as they are (#7052)"
+  },
+  {
+    "sha": "a712bf14135fc31a14fa9b426d9a7072e74fbe29",
+    "subject": "fix(tgbot): let clients page their screens and see usage per account (#7033)"
+  },
+  {
+    "sha": "81059edc91f40f3f5ed99ae4e3f7b2a8e303ff81",
+    "subject": "fix(sync): preserve shared client lifecycle across nodes (#7038)"
+  },
+  {
+    "sha": "43af7ada969e9f755af900100e40d12763679a24",
+    "subject": "fix(sub): restore TUIC links in subscriptions after v3.11.0 (#6963)"
+  },
+  {
+    "sha": "121123eaaab5bbca3ab4c74604b702087054958a",
+    "subject": "fix: keep panel restarts from hanging on the CPU job and Telegram (#7029)"
+  },
+  {
+    "sha": "09799ff734dd577691f7425685749966a6a896e6",
+    "subject": "fix(scripts): preserve custom webBasePath during updates (#6964)"
+  },
+  {
+    "sha": "54a509fd67bd1e94adb13e02676f625c68a984da",
+    "subject": "fix(hosts): say how a host remark reaches the config name (#7044)"
+  },
+  {
+    "sha": "1796352600957164329d02b814a0481cbbde233f",
+    "subject": "fix(ui): avoid scrollbar flashes when lazy dialogs load (#6981)"
+  },
+  {
+    "sha": "eae4725d99e7274f1b78b78fc1b56179e03ba2ce",
+    "subject": "fix(traffic): restore quota-disabled inbounds when their traffic is reset (#6962)"
+  },
+  {
+    "sha": "129e4f5292124784211c88ab700a709760889e76",
+    "subject": "fix(link): keep IPv6 brackets in imported wireguard endpoints (#6976)"
+  },
+  {
+    "sha": "728c2fb94f5f3c67d330353fa86d47a69df3bee9",
+    "subject": "fix(install): handle yes responses and validate panel ports (#6992)"
+  },
+  {
+    "sha": "e093854f5b49937321adcd3e0f84a965291144b5",
+    "subject": "fix(tgbot): send fresh screens for typed commands (#6999)"
+  },
+  {
+    "sha": "fee7b1621d652b98cf1f13342ab5635419c5245d",
+    "subject": "fix(amneziawg): validate peer subnets before enabling kernel mode (#6965)"
+  },
+  {
+    "sha": "19f2f21d817e35229b36d13850fc3f0922522b59",
+    "subject": "fix(inbounds): reject incompatible VLESS fallbacks and prevent Xray crashes (#7003)"
+  },
+  {
+    "sha": "83ea59fb693fee1815d867dff4d33028ddaf12a9",
+    "subject": "fix(tgbot): restore the admin's client link and QR buttons (#6986)"
+  },
+  {
+    "sha": "2541080c91dba5cb8f1b9f9b54aead30a3d3cfa5",
+    "subject": "chore(deps): bump github.com/go-playground/validator/v10 (#7074)"
+  },
+  {
+    "sha": "cd176faf4e1a1df4c45d5ccddac73edd2cb1f602",
+    "subject": "fix(clients): reject dot names and recover legacy clients (#7062)"
+  },
+  {
+    "sha": "e4935be8617688126ad5478143b6d58a528676b6",
+    "subject": "fix(api): preserve omitted client fields in partial updates (#7042)"
+  },
+  {
+    "sha": "dbb6212988f86e32580d31789ec285ac86786096",
+    "subject": "fix(clients): restore depleted clients on renewal and prioritize operator writes (#6987)"
+  },
+  {
+    "sha": "f4030c889c2ea3f6aab492774b7b9d70eb311ad0",
+    "subject": "fix(frontend): make inbound forms accessible to screen readers (#7025)"
+  },
+  {
+    "sha": "b54325dcc9d1dd640d5d11482e0a121c698c54a3",
+    "subject": "fix(i18n): replace raw translation keys on panel screens (#7057)"
+  },
+  {
+    "sha": "510bee2f30130e0859667316d844eeebfab08315",
+    "subject": "fix(traffic): serialize inline traffic writes with the writer"
+  },
+  {
+    "sha": "e535df03745c5ad003ae48e812024eb5fdc2124d",
+    "subject": "fix(test): pin Havana repeated-midnight cases to a past transition"
+  },
+  {
+    "sha": "192dc93c164fb212a54c315bca49b268d827c4dd",
+    "subject": "feat(xray): update xray-core to v26.11.9"
+  },
+  {
+    "sha": "a748f799c709fd878858cb46e1ede4ba8155909a",
+    "subject": "fix(xray): adopt freedom finalRules delay and logLevel"
+  },
+  {
+    "sha": "bf2d0ada8b854830e98cdc1d9fe60657092a1fdd",
+    "subject": "feat(xray): offer the new TUN autoSystemWfpBlockLeak values"
+  },
+  {
+    "sha": "bfe826c18fba788bac83b33ae22f01f870079a1a",
+    "subject": "fix(xray): read and write log.logLevel in the Xray basics tab"
+  },
+  {
+    "sha": "1d5a14bb62cbdda0c5c489603da0f3bfad86242b",
+    "subject": "chore(deps): update go dependencies"
+  },
+  {
+    "sha": "0abbe1a4af06c41e483aa9830529492c66d93a18",
+    "subject": "chore(deps): update frontend dependencies"
+  },
+  {
+    "sha": "35921b95a2175bebfeb6f8f6951f89879d8d2348",
+    "subject": "fix(xray): show the Google Drive defaults in the XDRIVE tuning fields"
+  },
+  {
+    "sha": "8cccc1c9bf051a871d8b758f4061f181e476e526",
+    "subject": "feat(xray): explain what mux concurrency means on xray-core 26.11.9"
+  },
+  {
+    "sha": "efe768521d45c5a26d284b6c75a512b2e257efac",
+    "subject": "fix(memory): derive the Go soft limit from the panel's own cgroup (#7102)"
+  },
+  {
+    "sha": "7da8fd23beecadc789a71b512a82ff94ee60c596",
+    "subject": "fix(groups): preserve group traffic totals on global client reset (#7094)"
+  },
+  {
+    "sha": "8438981ef124a8bf2151327fc09807422f02940d",
+    "subject": "fix(hosts): let the Host form clear its SNI (#7095)"
+  },
+  {
+    "sha": "7367ff75cd5ca8aa2ae12c363d3705e5b22584be",
+    "subject": "fix(2fa): accept display forms of the TOTP secret and never panic on a bad one (#7113)"
+  },
+  {
+    "sha": "243b5c9da78884066fa8d50bbace36803dd46baa",
+    "subject": "fix(sub): send the serverDescription tail only to clients that read it (#7108)"
+  },
+  {
+    "sha": "3a28d130a7424715230e905f0db3bff86302cf35",
+    "subject": "fix(tgbot): keep backup files in the chat and the menu below them (#7092)"
+  },
+  {
+    "sha": "21aa66262911a3a8e0492c263a81a00d406078f5",
+    "subject": "docs(nodes): note that updating an mTLS node needs a node-admin token (#6957)"
+  },
+  {
+    "sha": "166d5633cc3f95a45bb99cf59ebff8706b6ce153",
+    "subject": "feat(frontend): confirm before stopping Xray and offer Start when it is stopped (#7104)"
+  },
+  {
+    "sha": "51f7ba47f78d6c48d637dceb9b1bb7febe474cbe",
+    "subject": "feat(xray): drag to reorder DNS servers (#6959)"
+  },
+  {
+    "sha": "2fab6c3d5032f214220dd9a2e09e356eadbf415a",
+    "subject": "perf(amneziawg): reuse relay buffers and bound the bridge connect time (#7043)"
+  },
+  {
+    "sha": "5297fd3c8495d80fab97ae511553fa545c69e913",
+    "subject": "perf(logging): aggregate disabled-client logs in Xray config generation (#7055)"
+  },
+  {
+    "sha": "a2bc42c3a13d34e8bd49925fb4cc384a7542711f",
+    "subject": "chore(deps): update go, frontend and docs dependencies"
+  },
+  {
+    "sha": "70b152fe77af93ea3e0b6244a586182016d568e2",
+    "subject": "fix(sub): enable remote DNS resolution in Clash WireGuard proxies (#7154)"
+  },
+  {
+    "sha": "1e4282bd230f4af9eb3f80b27b6dfadd733e29d6",
+    "subject": "fix(domain): compare panel and subscription domains case-insensitively (#7181)"
+  },
+  {
+    "sha": "83535c74e6d11ed6a057fc8b4dc1d31db31baf71",
+    "subject": "fix(amneziawg): check forwarded ports against the port the panel listens on (#7090)"
+  },
+  {
+    "sha": "f0d48afe6f2faed917dfac976a2f54048f878efb",
+    "subject": "fix(hosts): apply a changed Port field to every address in the form (#7178)"
+  },
+  {
+    "sha": "5414381bf1edb5feeeecc56e43dd1397b1ada855",
+    "subject": "fix(sub): carry finalmask in WireGuard share links and JSON outbounds (#7188)"
+  },
+  {
+    "sha": "477fbdf96ecb2b2c1340db70c85edc7103558c45",
+    "subject": "fix(kcp): allow MTU below 576 for xdns finalmask (#7132)"
+  },
+  {
+    "sha": "ca5d578416ba562c37388b05a496892e289d4d98",
+    "subject": "fix(amneziawg): persist the kernel module load across reboots (#7194)"
+  },
+  {
+    "sha": "aadaca3d1880bc7ded1f799b349480f09aab2400",
+    "subject": "fix(settings): preserve notification intervals in Custom mode (#7082)"
+  },
+  {
+    "sha": "e38ad52d3cf4dface722808f5fe787377dae3307",
+    "subject": "fix(amneziawg): stop TCP downloads freezing for seconds after a burst of loss (#7180)"
+  },
+  {
+    "sha": "5b0cbe64739e8442b0ee8095c9610247cf63bd25",
+    "subject": "fix(backup): give up on a pg_dump that does not finish within an hour (#7089)"
+  },
+  {
+    "sha": "04be3da8fc9bb6ba9f7f178400f667a499ef500c",
+    "subject": "fix(clients): sync client_traffics lifecycle when updating a client with no inbounds (#7173)"
+  },
+  {
+    "sha": "5ebc8adb194c3f74392d43af3e0521c1e513b1cd",
+    "subject": "fix(sub): render nothing when every host of an inbound is excluded from a format (#7096)"
+  },
+  {
+    "sha": "d2d4a3270d9ce78e0f345a0c4726a83a16fdbb1f",
+    "subject": "fix(clients): re-add WireGuard peers with their keys instead of restarting Xray (#7088)"
+  },
+  {
+    "sha": "0444c1f4f7e075df3c7244843832d9bc466f70d8",
+    "subject": "fix(outbounds): enforce tagPrefix on refresh and deduplicate outbound tags (#7111)"
+  },
+  {
+    "sha": "d04dbbe834bfc21f530f136702a5598fb372783c",
+    "subject": "fix(outbound): let the probe resolve with the panel dns config (#7144)"
+  },
+  {
+    "sha": "7db85005b4135dfd5df991f11c5ad973c71e2742",
+    "subject": "fix(sub): let balancers select inbounds that are hidden from the subscription (#7098)"
+  },
+  {
+    "sha": "3f7e77e6f8a5bcd89f119d22c228e32b31402118",
+    "subject": "fix(sub): give Shadowrocket a base64url userinfo for Shadowsocks 2022 links (#7148)"
+  },
+  {
+    "sha": "f0de77f20d53cd2a3affaf9fa53fcde1e403b7d8",
+    "subject": "chore(deps): update gorilla/websocket for GO-2026-6278"
+  },
+  {
+    "sha": "efee93efc4862051af2583ab76cf972769ddae5b",
+    "subject": "fix(ci): let the PR review run on pull requests from forks"
+  },
+  {
+    "sha": "bfb3e2f52f7f4f3e08f1a1f189c6f3a8d0d40140",
+    "subject": "fix(clients): keep the mobile search/filter bar in view while scrolling (#7085)"
+  },
+  {
+    "sha": "da8008fce8d8062ca343537e2bd105296feadc20",
+    "subject": "docs(readme): add 3x-ui-exporter to Community Tools (#7066)"
+  },
+  {
+    "sha": "811701cdf4f68f3c984497e66ec996968f98cd11",
+    "subject": "fix(ci): stop actionlint failing on the review workflow's allow_fork_prs"
+  },
+  {
+    "sha": "9d6b79c821dfb5baddf0a93d04a19b776d205280",
+    "subject": "feat(clients): tint rows and cards of depleting and ended clients (#7084)"
+  },
+  {
+    "sha": "84d04c2d9201b259ddf612b0c03463d0793d6685",
+    "subject": "feat(xray): warn when a Dialer Proxy tag matches no outbound (#7099)"
+  },
+  {
+    "sha": "5b71e534d29d4f5228a7dbab9e5c86f74a505c00",
+    "subject": "feat(clients): let the admin choose which table columns to show (#7080)"
+  },
+  {
+    "sha": "b39ac90f1e96bf93ca75c89fc885cde5541952b6",
+    "subject": "feat(settings): configurable public IP refresh, IPv6 detection and override (#7189)"
+  },
+  {
+    "sha": "3a27c1c169505906e89a08f7a3e998e784edd2af",
+    "subject": "feat(sub): serve Clash/Mihomo YAML to the Rabbit-Hole client (#7063)"
+  },
+  {
+    "sha": "4b36cc1635fb62154756a99b3f0bbd1a7ec22484",
+    "subject": "perf(traffic): find globally depleted clients with one set query (#7021)"
+  },
+  {
+    "sha": "809b7c55018d4f3e0febebd139a19f5fd8745d70",
+    "subject": "feat(sub): allow switching the inline QR code format on the subscription page (#7157)"
+  },
+  {
+    "sha": "2bfcda96f4bf8633e9a8b61216641c775b759f71",
+    "subject": "feat(frontend): add a follow-system theme mode (#7026)"
+  },
+  {
+    "sha": "e7bef4813d1f79bf768f49df40a2179cfb05cc5d",
+    "subject": "feat(outbound): import AmneziaWG vpn:// links and subscriptions as outbounds (#7097)"
+  },
+  {
+    "sha": "ccdda6f72840f1bdde2064fa9a037dd34eaf9196",
+    "subject": "docs(config): add a routing guide for Happ, Clash/Mihomo and Incy (#7183)"
+  },
+  {
+    "sha": "5d76c0a1c6dc6a3e3db2e088d1e9022f19089784",
+    "subject": "fix(traffic): preserve client usage on scheduled inbound resets (#7136)"
+  },
+  {
+    "sha": "a07ed97aa107ba245dba0d9932c7758006291315",
+    "subject": "feat(scripts): allow a random or custom Web Base Path from the menu (#6994)"
+  },
+  {
+    "sha": "e409ed724420f835a4ae2b09a842e48ca7c3097e",
+    "subject": "feat(nodes): add remote Xray and panel restart actions (#6970)"
+  },
+  {
+    "sha": "447b2d036aaf12d58a3e781a88a9d8e4737a3fc2",
+    "subject": "feat(clients): append external links in bulk adjustments (#6948)"
+  },
+  {
+    "sha": "e0c01942ec247134ce9802cda6b2b54ee364211f",
+    "subject": "feat(monitoring): allow selecting the network interface for traffic statistics (#6972)"
+  },
+  {
+    "sha": "e65b5cbd65ad9578a70c4014bf90058b70aa9026",
+    "subject": "feat(nodes): show per-client live speed for clients served by nodes (#7100)"
+  },
+  {
+    "sha": "5b34ae6309f37e4ccc39a7f4847b87d43ec8ec3a",
+    "subject": "fix(test): end the silent node's reset delivery with its test"
+  },
+  {
+    "sha": "dd46ab8e8b205c23676f65e8e8c21f9fc5c62ee9",
+    "subject": "fix(test): keep the network traffic test from starting a real IP lookup"
+  },
+  {
+    "sha": "f9e15a6b9b3389e8840206d02b80b2fac1c10dc4",
+    "subject": "feat(sub): opt-in per-client rate limit for the subscription server (#6966)"
+  },
+  {
+    "sha": "6f162d03a16b66b24540ec8acdb916175994de26",
+    "subject": "feat(xhttp): configure a separate download endpoint and preserve it in subscriptions (#7187)"
+  },
+  {
+    "sha": "77719154f66e0d9023b0f9ede4dc6fb9c00a3e21",
+    "subject": "feat(sub): optionally replace configs rejected by HWID limits (#7106)"
+  },
+  {
+    "sha": "6bc7e81c90952423c6b45d9de9758892b889e56a",
+    "subject": "feat(clients): add per-subscription HWID device bans (#7133)"
+  },
+  {
+    "sha": "d15b72a11a091a3172cd39d8e4879b30bbb9a678",
+    "subject": "feat(tgbot): add Get one, a links header and setup guides to the screen bot (#6952)"
+  },
+  {
+    "sha": "3cb5bb7187850a3959435dcee9c156b89f113522",
+    "subject": "feat(wechat): add WeCom and webhook notifications (#7086)"
+  },
+  {
+    "sha": "f25cecfb4020fd4dc284b62dc928c7652dcdee37",
+    "subject": "feat(wireguard): support multiple devices per client (#7143)"
+  },
+  {
+    "sha": "eccf2e71bdc6f1a98f95eca47397c76b0220d962",
+    "subject": "fix(wireguard): change one peer without disturbing the others"
+  },
+  {
+    "sha": "c1cf280055246581a33bb5be7e40b8e4eff63bd7",
+    "subject": "fix(wireguard): apply a device change at once"
+  },
+  {
+    "sha": "3f2a2195a8f0d94a9a86229824bfed5f53b3bb13",
+    "subject": "fix(wireguard): apply a peer change pushed to a node at once"
+  },
+  {
+    "sha": "ac31455d9976c8dba2010ad3a2fcc0c28b88fb43",
+    "subject": "feat(mcp): add a built-in MCP server at /panel/api/mcp (#6956)"
+  },
+  {
+    "sha": "142a1ab28eb6c47fe287e860ebe0150b007f6256",
+    "subject": "feat(inbounds): replace a dead REALITY target with a tested spare (#6967)"
+  },
+  {
+    "sha": "05e8f172685e82d50c46c67ffd04183fa10c813e",
+    "subject": "feat(dashboard): choose the time range of the overview charts (#7139)"
+  },
+  {
+    "sha": "6aefb145691823e173658aad3f1359539c75233a",
+    "subject": "fix(xray): keep the config snapshot true after a runtime inbound change"
+  },
+  {
+    "sha": "de7ef54739aa6818d7a5966d489e6bf0bbe18f23",
+    "subject": "fix(tuic): keep a UDP association when the peer stops one response stream"
+  },
+  {
+    "sha": "a36858f36c45ca538633944e3bbb33772a30bdcd",
+    "subject": "chore(ci): run the real-core tests in CI"
+  },
+  {
+    "sha": "ee760de2c8b85942a9e38cbab9df8c20e70b08c9",
+    "subject": "feat(clients): show a client's usage and change history in the editor (#7031)"
+  },
+  {
+    "sha": "8fb6418c778f0d29440d6b08b1b1f37fd23c019d",
+    "subject": "perf(iplimit): stop scanning after the first limited client (#7200)"
+  },
+  {
+    "sha": "c12a4f72c7c0dfe109d6c6a4774832a0295b2c4c",
+    "subject": "perf(subscription): batch render settings per request (#7203)"
+  },
+  {
+    "sha": "64ca67706fa31be7662430eb1c4610ebbbde5409",
+    "subject": "fix(sub): show the MTProto inbound's remark in the sub page Configs tab (#7206)"
+  },
+  {
+    "sha": "efb6c6d5796c427cb547fecc4f2a607c36ae7009",
+    "subject": "perf(traffic): skip unchanged client lifecycle writes (#7204)"
+  },
+  {
+    "sha": "40132196980664bd7adbd78dc1cac5e00df23c29",
+    "subject": "fix(settings): wait for the panel to answer before reloading after a restart (#7205)"
+  },
+  {
+    "sha": "e95d17a7dbece52c3dbfb9515d23c3e4b935135e",
+    "subject": "feat(groups): assign host rules from client groups (#7064)"
+  },
+  {
+    "sha": "2450e64258681d3f810f5d944309c4721bbb0925",
+    "subject": "docs(api): mark keepTraffic optional on the client delete endpoints"
+  },
+  {
+    "sha": "ff7d31984f1b8d46145c30a896810230d365cc14",
+    "subject": "fix(sub): drop the deprecated Freedom noises key from the JSON subscription"
+  },
+  {
+    "sha": "99e7c5a827a94292e16a1d55d4a8a5a9da8fc5a2",
+    "subject": "perf(sub): read the configured public host once per subscription request"
+  },
+  {
+    "sha": "606d988839a1a77bb869960a853cfe34db78bda6",
+    "subject": "fix(settings): build the post-restart URL from the panel's own listener"
+  },
+  {
+    "sha": "d0dc4550c2330f53a4b6804756578bdb366d465f",
+    "subject": "fix(settings): do not wait 90 s for a restart target on another origin"
+  },
+  {
+    "sha": "e1d30ce5dc76eebbb48fcf051f3ac2a2e3aefb15",
+    "subject": "fix(traffic): keep counting past the SQL bind-variable limit"
+  },
+  {
+    "sha": "c7c7584ab182bb132f3eb39e246412e315ff463b",
+    "subject": "fix(inbounds): stop sending one UPDATE per client on an inbound save"
+  },
+  {
+    "sha": "018fbe204d721991daabb7a188e1d86e6886df23",
+    "subject": "fix(inbounds): refuse a null settings payload instead of panicking"
+  },
+  {
+    "sha": "e7717fb18510e0c889267b9a91f9b8a8271a4d47",
+    "subject": "perf(inbounds): decode an inbound's settings once per save"
+  },
+  {
+    "sha": "22ffae302fcbb1ea0b93ec6e44d24c7b8d04441e",
+    "subject": "fix(inbounds): keep the running handler when its replacement cannot be added"
+  },
+  {
+    "sha": "ed44254b0a7b69600a501c9510eead659ebf3089",
+    "subject": "perf(clients): bound orphan cleanup during inbound adds (#7228)"
+  },
+  {
+    "sha": "dad258e487c1bd288ce0c96e95cd809da4f77d96",
+    "subject": "test(controller): drain pending panel restart callbacks"
+  },
+  {
+    "sha": "88bda304d8b8e6275308945151466d0a139d7d3c",
+    "subject": "fix(traffic): retry unacknowledged Xray samples (#7230)"
+  },
+  {
+    "sha": "0d9fe154ee5eb7298b4dc0f501235687250d0758",
+    "subject": "perf(nodes): list nodes without the dashboard statistics in background jobs (#7235)"
+  },
+  {
+    "sha": "f68264965f4c3c4914def294208a1c9c5ef435ca",
+    "subject": "fix(amneziawg): bump the kernel module pin to v3.1.20261113 (#7210)"
+  },
+  {
+    "sha": "eb99820dd85feba2fc9ab8f84e5420fd39ecf835",
+    "subject": "fix(nodes): roll back failed client reconciliation (#7229)"
+  },
+  {
+    "sha": "e071f220e99380ac42e664cdfcd83a8800a80660",
+    "subject": "feat(sub): report why a subscription balancer emits nothing (#7209)"
+  },
+  {
+    "sha": "44a9dc7ff5d2666c228f2cd65304344f425e3100",
+    "subject": "chore(deps): bump antd, react-query and swagger-ui-react in /frontend (#7254)"
+  },
+  {
+    "sha": "33cfa52770a6cfb92e6ba91325b5fbcf64b523e8",
+    "subject": "fix(nodes): propagate inbound lookup failures (#7250)"
+  },
+  {
+    "sha": "9088b8a768c64d171b12637e1b6fdb550e63bac6",
+    "subject": "fix(traffic): count the first managed Xray sample (#7246)"
+  },
+  {
+    "sha": "75dc6dc61c4d1a8eabd89287a4d5e43ff625cd7c",
+    "subject": "fix(inbounds): scale bulk client attachment selection (#7243)"
+  },
+  {
+    "sha": "428dfe7709e731692d4de02ce3a52ea28f87d0c6",
+    "subject": "fix(iplimit): persist Fail2ban enforcement consent (#7239)"
+  },
+  {
+    "sha": "2db45393cf6d41b9b336eb2f6b862b97b161db01",
+    "subject": "fix(iplimit): install the iptables tools the ban action needs"
+  },
+  {
+    "sha": "408fd682f520d294293d77a36034022c146760cb",
+    "subject": "fix(node): count a restarted node counter once while its client is frozen"
+  },
+  {
+    "sha": "6d9a23feb51c77b23b0ff7f5a0bc33c8f87b5986",
+    "subject": "style(tests): clear the editor diagnostics in the service tests"
+  },
+  {
+    "sha": "3e1fc3c24fc035634ae024b6fb4b92427cbbdc7d",
+    "subject": "fix(mtproto): stop relaying strangers to the fronting CDN, count fronted traffic"
+  },
+  {
+    "sha": "22fe0c4cd99e0a408506f4656d12d0a153270fc5",
+    "subject": "feat(mtproto): record client IPs and enforce the IP limit for MTProto clients"
+  },
+  {
+    "sha": "32615e1d7643d7a5b3981354dcd2ad96bedf69f5",
+    "subject": "fix(mtproto): stop claiming mtg auto-detects the public IP for ad-tags"
+  },
+  {
+    "sha": "c23e1cb23152db34e4596e5ac16e96614221dea5",
+    "subject": "feat(nodes): show how many clients are online on the node itself"
+  },
+  {
+    "sha": "af917bc0af4e12430a494b59a8938288af935d3b",
+    "subject": "fix(clients): keep the client form footer inside a phone screen"
+  },
+  {
+    "sha": "8849518f501f168f6c026c3d533fb35c96a30ed8",
+    "subject": "fix(inbounds): refuse an inbound on a socket the panel itself listens on"
+  },
+  {
+    "sha": "2cfeec3b99fd99ee8e04d61b24cb5f336bf795f0",
+    "subject": "feat(cli): name the inbounds a settings reset leaves on the panel's ports"
+  },
+  {
+    "sha": "c9a2e0c23714bc33f6f146b1225e01d886422263",
+    "subject": "fix(i18n): relabel Russian 2FA code field for password managers (#7259)"
+  },
+  {
+    "sha": "075fcb40014a3a7c2e2953ad4f3091ed8a151181",
+    "subject": "docs(amneziawg): explain boot loading and kernel upgrades (#7247)"
+  },
+  {
+    "sha": "47565b71d3dfa2728f525ac993b20f09d21b1c63",
+    "subject": "fix(traffic): require a URI for external traffic notifications (#7263)"
+  },
+  {
+    "sha": "ea80681eb2ed2dc8a82909181212bfe4989f9a7f",
+    "subject": "perf(traffic): size live client deltas by active rows (#7265)"
+  },
+  {
+    "sha": "783e0c54383c84250b05526f9cbc57bdb5595172",
+    "subject": "feat(xray): report managed core lifecycle outcomes (#7264)"
+  },
+  {
+    "sha": "8205a5be6a70d965e702765d4dd88dc609045d80",
+    "subject": "chore(repo): untrack the node_modules link that #7263 carried in"
+  },
+  {
+    "sha": "b13c6d9be9ccf97ac706929bdb1c639de7379f8b",
+    "subject": "perf(clients): persist reconciled timestamps in one write (#7242)"
+  },
+  {
+    "sha": "5d2d068484c30453e22aeaaf124cf728e95fb0c6",
+    "subject": "feat(traffic): make the external traffic inform interval configurable (#7266)"
+  },
+  {
+    "sha": "4954b032f10e252a2189a17e6eb28d3c696fda99",
+    "subject": "feat(nodes): show live network throughput (#7249)"
+  },
+  {
+    "sha": "b1cec64b18fe2da6408bdd4665d517790522bbce",
+    "subject": "perf(nodes): target orphan recovery during client reconciliation (#7240)"
+  },
+  {
+    "sha": "be2a2e9e716d9b19b9a9d388e663e6ac41fe12ff",
+    "subject": "perf(nodes): scope expiry repair to activated clients (#7241)"
+  },
+  {
+    "sha": "a9d22498c2784fae2450429ea2d61aec0bc4bb26",
+    "subject": "feat(traffic): separate depletion restarts from client disables (#7267)"
+  },
+  {
+    "sha": "1ec55aed30cda887063d27ad85c2e4ec4b57bc7b",
+    "subject": "perf(node-sync): avoid redundant full inbound snapshots (#7014)"
+  },
+  {
+    "sha": "c7f5850e5fac13f0dcac34aec80dd2b50b268342",
+    "subject": "test(node): cover counter resets on PostgreSQL (#7272)"
+  },
+  {
+    "sha": "1526e118df6a390f15a9704e34127de5effb083a",
+    "subject": "test(xray): judge only the log lines the rejected hot apply adds"
+  },
+  {
+    "sha": "d4ce11954d7460372d54275e619542e532d17f05",
+    "subject": "fix(clients): end a removed client's sessions without waiting on a config diff"
+  },
+  {
+    "sha": "07e41c8287f0b736221e7489b8a6b92e09c2c874",
+    "subject": "fix(xray): keep the running core when another process holds a new inbound's port"
+  },
+  {
+    "sha": "772270c7e6307170fc8ac7f5476a45f4ce5bab87",
+    "subject": "fix(xray): refuse a config whose new socket the core cannot bind at all"
+  },
+  {
+    "sha": "99b3363c2815669450e5376afe04b62649ed0911",
+    "subject": "chore(deps): mark go.uber.org/atomic as indirect"
+  },
+  {
+    "sha": "645a114d035d879ecb40b4f6ccc0fcca02ee1741",
+    "subject": "chore(deps): update go, frontend, docs and toolchain dependencies"
+  },
+  {
+    "sha": "0ed4e0355cf1fe94a396d60cb637745a2ded28ec",
+    "subject": "v3.12.0"
+  }
+]
