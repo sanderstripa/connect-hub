@@ -26,6 +26,8 @@ const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
   assert.equal(await page.locator('body').getAttribute('data-theme'),'light');
   assert.equal(await page.locator('body').evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(220, 222, 228)');
   await page.screenshot({path:path.join(output,'portable-exe-welcome-light.png')});
+  // Theme colors transition for 150ms. Wait for the final palette color, not an intermediate animation frame.
+  await page.waitForFunction(()=>getComputedStyle(document.querySelector('#connect')).color==='rgb(255, 255, 255)');
   const primary=await page.locator('#connect').evaluate(el=>({color:getComputedStyle(el).color,weight:getComputedStyle(el).fontWeight}));assert.equal(primary.color,'rgb(255, 255, 255)');assert.equal(primary.weight,'500');
   const build=await page.evaluate(()=>window.installer.version());assert.equal(build.ok,true);assert.equal(build.value.version,require('../package.json').version);
   if(process.env.CONNECT_HUB_EXPECTED_REVISION){assert.equal(build.value.revision,process.env.CONNECT_HUB_EXPECTED_REVISION);assert.equal(build.value.dirty,false);}
