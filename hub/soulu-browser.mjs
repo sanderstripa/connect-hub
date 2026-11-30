@@ -435,7 +435,9 @@ try{
   await page.screenshot({path:path.join(cfg.output,'concept-3-'+name+'.png'),fullPage:true});
  }
  // Exercise the same origin across sign-out, the login entry and sign-in.
- await page.goto(cfg.url+'panel/settings#appearance');
+ await page.setViewportSize({width:1440,height:900});
+ await page.goto(cfg.url+'panel/settings');
+ await page.getByRole('link',{name:'Appearance',exact:true}).click();
  await page.getByRole('radio',{name:'Dark',exact:true}).check();
  await page.locator('html[data-mode="dark"]').waitFor({state:'attached'});
  assert.equal(await page.locator('meta[name="theme-color"]').getAttribute('content'), '#0B0C0E');
@@ -459,7 +461,9 @@ try{
  await page.locator('button[type=submit]').click();
  await page.waitForURL('**/panel/');
  assert.equal(await page.locator('html').getAttribute('data-mode'),'dark');
- await page.goto(cfg.url+'panel/settings#appearance');
+ await page.setViewportSize({width:1440,height:900});
+ await page.goto(cfg.url+'panel/settings');
+ await page.getByRole('link',{name:'Appearance',exact:true}).click();
  await page.emulateMedia({colorScheme:'light'});
  await page.getByRole('radio',{name:'System',exact:true}).check();
  await page.locator('html[data-mode="light"]').waitFor({state:'attached'});
