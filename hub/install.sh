@@ -240,6 +240,8 @@ RestrictSUIDSGID=yes
 RestrictNamespaces=yes
 RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK
 CapabilityBoundingSet=CAP_CHOWN CAP_DAC_OVERRIDE CAP_FOWNER CAP_KILL CAP_SETGID CAP_SETUID CAP_NET_ADMIN CAP_NET_BIND_SERVICE CAP_NET_RAW
+# Preserve the already bounded identity-switch capabilities across exec with NoNewPrivileges.
+AmbientCapabilities=CAP_SETUID CAP_SETGID
 SystemCallArchitectures=native
 KillMode=control-group
 TimeoutStopSec=30

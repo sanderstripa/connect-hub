@@ -67,6 +67,32 @@ func validateManagedCertificate(chain, key []byte, host string, roots *x509.Cert
 	return &managedCertificate{chain:chain,key:key,host:host,roots:roots},nil
 }
 
+// The native unit deliberately retains only the already-bounded identity
+// switching capabilities. Never fall back to root Nginx workers.
+func checkManagedWorkerCapabilities() error {
+	if runtime.GOOS != "linux" || os.Geteuid() != 0 {
+		return nil
+	}
+	status, err := os.ReadFile("/proc/self/status")
+	if err != nil {
+		return fmt.Errorf("cannot verify managed Nginx worker privileges: %w", err)
+	}
+	for _, line := range strings.Split(string(status), "\n") {
+		if !strings.HasPrefix(line, "CapEff:") {
+			continue
+		}
+		mask, err := strconv.ParseUint(strings.TrimSpace(strings.TrimPrefix(line, "CapEff:")), 16, 64)
+		if err != nil {
+			return fmt.Errorf("cannot parse managed Nginx worker privileges: %w", err)
+		}
+		if mask & 0xc0 != 0xc0 {
+			return fmt.Errorf("managed Sudoku Nginx needs effective CAP_SETUID and CAP_SETGID to start unprivileged workers; reinstall/update the managed Connect Hub service")
+		}
+		return nil
+	}
+	return fmt.Errorf("cannot verify managed Nginx worker privileges: CapEff is missing")
+}
+
 func nginxBinary() (string,error) {
 	path := filepath.Join(config.GetBinFolderPath(),"nginx-linux-"+runtime.GOARCH)
 	expected,err := os.ReadFile(filepath.Join(config.GetBinFolderPath(),"nginx.sha256"))
@@ -99,6 +125,7 @@ func PrepareManagedInbound(ib,old *model.Inbound) error {
 	if !o.ManagedHTTPS { return nil }
 	if ib.NodeID != nil { return fmt.Errorf("managed Sudoku HTTPS is local-server only") }
 	if err := o.Validate(ib.Port); err != nil { return err }
+	if err := checkManagedWorkerCapabilities(); err != nil { return err }
 	if _,err := nginxBinary(); err != nil { return err }
 	cert,err := loadManagedCertificate(o.PublicHost); if err != nil { return err }
 	o.PublicHost = cert.host
@@ -200,6 +227,7 @@ http {
 }
 
 func startManagedEntry(inst Instance, cert managedCertificate) (*managedEntry,error) {
+	if err := checkManagedWorkerCapabilities(); err != nil { return nil,err }
 	binary,err := nginxBinary(); if err != nil { return nil,err }
 	o := inst.Settings.Options()
 	dir,err := os.MkdirTemp("","connect-hub-sudoku-nginx-"); if err != nil { return nil,err }
@@ -231,13 +259,15 @@ func startManagedEntry(inst Instance, cert managedCertificate) (*managedEntry,er
 	addr := "127.0.0.1"
 	if ip := net.ParseIP(cert.host); ip != nil && ip.To4() == nil { addr = "::1" }
 	endpoint := net.JoinHostPort(addr,strconv.Itoa(o.PublicPort))
+	var lastErr error
 	for deadline := time.Now().Add(5*time.Second); time.Now().Before(deadline); {
 		if !e.running() { return nil,fmt.Errorf("managed Sudoku Nginx exited") }
 		conn,err := tls.DialWithDialer(&net.Dialer{Timeout:500*time.Millisecond},"tcp",endpoint,&tls.Config{ServerName:cert.host,RootCAs:cert.roots,MinVersion:tls.VersionTLS12})
 		if err == nil { conn.Close(); ok = true; return e,nil }
+		lastErr = err
 		time.Sleep(75*time.Millisecond)
 	}
-	return nil,fmt.Errorf("managed Sudoku HTTPS listener failed readiness or certificate verification")
+	return nil,fmt.Errorf("managed Sudoku HTTPS listener failed readiness or certificate verification: %w", lastErr)
 }
 
 func waitManagedCore(port int,done <-chan struct{}) error {

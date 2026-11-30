@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Verify the packaged 1.0.8 → candidate upgrade on a fresh hosted runner."""
+"""Verify the packaged 1.0.9 → candidate upgrade on a fresh hosted runner."""
 import hashlib
 import http.cookiejar
 import json
@@ -15,9 +15,9 @@ import urllib.parse
 import urllib.request
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-PREVIOUS_SHA256 = 'a7a3389bfd66025a82d82c51ee877aef9abfa928ce3c5e4a67007e577bbba79d'
+PREVIOUS_SHA256 = 'efa15d570884e5e52056f965a607eb0034a8619c906f1ce4cfaac7d8756c1259'
 PREVIOUS_URL = ('https://github.com/sanderstripa/connect-hub/releases/download/'
-                'v1.0.8/connect-hub-linux-amd64.tar.gz')
+                'v1.0.9/connect-hub-linux-amd64.tar.gz')
 ACCESS = '/etc/connect-hub/initial-access.txt'
 BIN = '/opt/connect-hub/current/connect-hub'
 
@@ -82,7 +82,7 @@ def main():
 
         try:
             install(previous_install, previous, PREVIOUS_SHA256)
-            assert sudo(BIN, '-v').strip() == '1.0.8'
+            assert sudo(BIN, '-v').strip() == '1.0.9'
             before = sudo('cat', ACCESS)
             credentials = dict(line.split('=', 1) for line in before.splitlines())
             api = login(credentials)
@@ -116,6 +116,10 @@ process.stdout.write(JSON.stringify(inbound));
                     hashlib.sha256(candidate.read_bytes()).hexdigest(), '--update')
             expected = (ROOT / 'internal/config/version').read_text().strip()
             assert sudo(BIN, '-v').strip() == expected
+            pid = sudo('systemctl', 'show', 'connect-hub', '-p', 'MainPID', '--value').strip()
+            status = dict(line.split(':', 1) for line in sudo('cat', f'/proc/{pid}/status').splitlines() if ':' in line)
+            assert int(status['CapEff'].strip(), 16) & 0xc0 == 0xc0, 'identity-switch capabilities missing from running panel'
+            assert status['NoNewPrivs'].strip() == '1', 'NoNewPrivileges must remain enabled'
             assert sudo('cat', ACCESS) == before
             after = inbound(login(credentials))
             assert (after['id'], after['remark'], after['protocol'], after['enable']) == (
@@ -123,7 +127,7 @@ process.stdout.write(JSON.stringify(inbound));
             )
             assert client(after)['sudokuKey'] == saved_key
             assert sudo('find', '/opt/connect-hub/backups', '-name', 'connect-hub.db').strip()
-            print(f'PASS: installed 1.0.8 → {expected} retains login, access settings, inbound and key')
+            print(f'PASS: installed 1.0.9 → {expected} retains login, access settings, inbound and key')
         finally:
             subprocess.run(['sudo', 'systemctl', 'stop', 'connect-hub'], check=False)
 

@@ -107,6 +107,29 @@ func TestManagedHTTPSRealCore(t *testing.T) {
 	binary:=filepath.Join(config.GetBinFolderPath(),"sudoku-linux-"+runtime.GOARCH)
 	entry,err:=startManagedEntry(inst,*cert);if err!=nil{t.Fatal(err)}
 	t.Cleanup(entry.close)
+	if runtime.GOOS == "linux" && os.Geteuid() == 0 {
+		childrenPath := fmt.Sprintf("/proc/%d/task/%d/children", entry.cmd.Process.Pid, entry.cmd.Process.Pid)
+		children, err := os.ReadFile(childrenPath)
+		if err != nil { t.Fatal(err) }
+		workers := strings.Fields(string(children))
+		if len(workers) == 0 { t.Fatal("no Nginx worker process") }
+		for _, pid := range workers {
+			status, err := os.ReadFile(filepath.Join("/proc", pid, "status"))
+			if err != nil { t.Fatal(err) }
+			var nonRoot, noEffectiveCaps bool
+			for _, line := range strings.Split(string(status), "\n") {
+				if strings.HasPrefix(line, "Uid:") {
+					ids := strings.Fields(line)
+					nonRoot = len(ids) == 5 && ids[1] != "0" && ids[2] != "0" && ids[3] != "0" && ids[4] != "0"
+				}
+				if strings.HasPrefix(line, "CapEff:") {
+					mask, err := strconv.ParseUint(strings.TrimSpace(strings.TrimPrefix(line, "CapEff:")), 16, 64)
+					noEffectiveCaps = err == nil && mask == 0
+				}
+			}
+			if !nonRoot || !noEffectiveCaps { t.Fatal("Nginx worker is not running unprivileged") }
+		}
+	}
 	managedTestCore(t,binary,server,caPath)
 	clientConfig:=ExportClient("127.0.0.1",ib.Port,s,s.Clients[0].SudokuKey)["config"].(map[string]any)
 	managedTestCore(t,binary,clientConfig,caPath)
