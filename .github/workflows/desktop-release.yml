@@ -6,6 +6,7 @@ on:
       - 'apps/windows-installer/**'
       - 'frontend/**'
       - 'internal/web/**'
+      - 'internal/sudoku/**'
       - 'hub/**'
       - 'internal/config/version'
       - '.github/workflows/desktop-release.yml'
