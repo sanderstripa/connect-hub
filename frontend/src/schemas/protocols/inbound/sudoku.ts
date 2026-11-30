@@ -5,6 +5,45 @@ export const SudokuClientSchema = MtprotoClientSchema.omit({ adTag: true, secret
   id: z.string().default(''),
   sudokuKey:z.string().default(''),
 });
+const port = z.number().int().min(1).max(65535);
+const table = z.string().refine(value => !value || (/^[xpv]{8}$/i.test(value) &&
+  (value.match(/x/gi)?.length ?? 0) === 2 &&
+  (value.match(/p/gi)?.length ?? 0) === 2 &&
+  (value.match(/v/gi)?.length ?? 0) === 4), 'Expected 2 x, 2 p, 4 v');
+export const SudokuUserLimitsSchema = z.object({
+  downloadMbps: z.number().min(0).default(0),
+  uploadMbps: z.number().min(0).default(0),
+  monthlyGB: z.number().min(0).default(0),
+});
+export type SudokuUserLimits = z.infer<typeof SudokuUserLimitsSchema>;
+export const SudokuAdvancedSchema = z.object({
+  name: z.string().default(''),
+  paddingMin: z.number().int().min(0).max(100).default(0),
+  paddingMax: z.number().int().min(0).max(100).default(0),
+  customTable: table.default(''),
+  customTables: z.array(table).max(32).default([]),
+  pureDownlink: z.boolean().default(false),
+  multiplex: z.enum(['off', 'auto', 'on']).default('off'),
+  suspiciousAction: z.enum(['fallback', 'silent']).default('fallback'),
+  fallbackAddress: z.string().default('127.0.0.1:1'),
+  httpMaskEnabled: z.boolean().default(false),
+  httpMaskMode: z.enum(['legacy', 'stream', 'poll', 'auto', 'ws']).default('auto'),
+  httpMaskTLS: z.boolean().default(false),
+  httpMaskHost: z.string().default(''),
+  httpMaskPath: z.string().regex(/^[a-zA-Z0-9._~-]*$/).default(''),
+  reverseListen: z.string().default(''),
+  externalController: z.string().default(''),
+  controllerSecret: z.string().default(''),
+  clientPort: port.default(1080),
+  yamlPort: port.default(7890),
+  downloadMbps: z.number().min(0).default(0),
+  uploadMbps: z.number().min(0).default(0),
+  monthlyGB: z.number().min(0).default(0),
+  userLimits: z.record(z.string(), SudokuUserLimitsSchema).default({}),
+}).refine(value => value.paddingMax >= value.paddingMin, {
+  path: ['paddingMax'], message: 'Maximum padding must be greater than or equal to minimum padding',
+});
+export const defaultSudokuAdvanced = () => SudokuAdvancedSchema.parse({});
 export const SudokuInboundSettingsSchema = z.object({
   masterKey: z.string().default(''),
   publicKey: z.string().default(''),
@@ -13,6 +52,7 @@ export const SudokuInboundSettingsSchema = z.object({
     .enum(['prefer_ascii', 'prefer_entropy', 'up_ascii_down_entropy', 'up_entropy_down_ascii'])
     .default('prefer_ascii'),
   clients: z.array(SudokuClientSchema).default([]),
+  advanced: SudokuAdvancedSchema.optional(),
   legacyId: z.string().optional(),
   legacyDevices: z.record(z.string(), z.string()).optional(),
   revokedKeyHashes: z.array(z.string()).optional(),

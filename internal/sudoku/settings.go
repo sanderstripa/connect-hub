@@ -25,6 +25,7 @@ type Settings struct {
 	LegacyID         string            `json:"legacyId,omitempty"`
 	LegacyDevices    map[string]string `json:"legacyDevices,omitempty"`
 	RevokedKeyHashes []string          `json:"revokedKeyHashes,omitempty"`
+	Advanced         *AdvancedOptions  `json:"advanced,omitempty"`
 }
 
 func DecodeSettings(raw string) (Settings, error) {
@@ -72,6 +73,13 @@ func NormalizeSettings(inbound *model.Inbound) error {
 	}
 	if s.Table != "prefer_ascii" && s.Table != "prefer_entropy" && s.Table != "up_ascii_down_entropy" && s.Table != "up_entropy_down_ascii" {
 		return fmt.Errorf("unsupported Sudoku table mode")
+	}
+	if s.Advanced != nil {
+		options := s.Options()
+		if err := options.Validate(inbound.Port); err != nil {
+			return err
+		}
+		s.Advanced = &options
 	}
 	if s.MasterKey == "" {
 		pair, keyErr := sudokukey.GenerateMasterKey()

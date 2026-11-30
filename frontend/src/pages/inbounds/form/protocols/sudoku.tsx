@@ -1,29 +1,89 @@
-import { Select } from 'antd';
+import { Alert, Collapse, Divider, Input, InputNumber, Select, Switch } from 'antd';
 import { useTranslation } from 'react-i18next';
 import { FormField } from '@/components/form/rhf';
 
-export default function SudokuFields() {
-  const { t } = useTranslation();
+import type { SudokuUserLimits } from '@/schemas/protocols/inbound/sudoku';
+
+type RegisteredClient = { id: string; email: string };
+type Limits = Record<string, SudokuUserLimits>;
+
+function UserLimitEditor({ clients, value = {}, onChange }: { clients: RegisteredClient[]; value?: Limits; onChange?: (value: Limits) => void }) {
+  const { i18n } = useTranslation();
+  const ru = i18n.language.startsWith('ru');
+  const label = (english: string, russian: string) => ru ? russian : english;
+  const empty = { downloadMbps: 0, uploadMbps: 0, monthlyGB: 0 };
+  const labels = [
+    ['downloadMbps', label('Download (Mbps)', 'Скачивание (Мбит/с)')],
+    ['uploadMbps', label('Upload (Mbps)', 'Загрузка (Мбит/с)')],
+    ['monthlyGB', label('Monthly wire traffic (GB)', 'Месячный трафик (ГБ)')],
+  ] as const;
+  return <Collapse items={clients.map(client => ({
+    key: client.id,
+    label: client.email,
+    children: <>
+      <div style={{display:'flex', alignItems:'center', gap:8, marginBottom:12}}>
+        <Switch aria-label={label('Individual limits', 'Индивидуальные лимиты')} checked={!!value[client.id]} onChange={checked => {
+          const next = {...value};
+          if (checked) next[client.id] = {...empty};
+          else delete next[client.id];
+          onChange?.(next);
+        }} />
+        {label('Override defaults (0 = unlimited)', 'Свои лимиты (0 — без ограничения)')}
+      </div>
+      {value[client.id] && labels.map(([key, title]) => (
+        <div key={key} style={{marginBottom:8}}>
+          <div>{title}</div>
+          <InputNumber aria-label={title} min={0} style={{width:'100%'}} value={value[client.id][key]} onChange={number => onChange?.({...value, [client.id]: {...value[client.id], [key]: number ?? 0}})} />
+        </div>
+      ))}
+    </>,
+  }))} />;
+}
+
+export default function SudokuFields({ registeredClients = [] }: { registeredClients?: RegisteredClient[] }) {
+  const { t, i18n } = useTranslation();
+  const ru = i18n.language.startsWith('ru');
+  const label = (english: string, russian: string) => ru ? russian : english;
+  const field = (name: string) => ['settings', 'advanced', name];
+  const choices = (values: string[]) => values.map(value => ({ value, label: value }));
   return (
     <>
       <FormField name={['settings', 'aead']} label={t('pages.inbounds.form.sudokuEncryption')}>
-        <Select
-          options={['chacha20-poly1305', 'aes-128-gcm', 'none'].map((value) => ({
-            value,
-            label: value,
-          }))}
-        />
+        <Select options={choices(['chacha20-poly1305', 'aes-128-gcm', 'none'])} />
       </FormField>
       <FormField name={['settings', 'table']} label={t('pages.inbounds.form.sudokuTable')}>
-        <Select
-          options={[
-            'prefer_ascii',
-            'prefer_entropy',
-            'up_ascii_down_entropy',
-            'up_entropy_down_ascii',
-          ].map((value) => ({ value, label: value }))}
-        />
+        <Select options={choices(['prefer_ascii', 'prefer_entropy', 'up_ascii_down_entropy', 'up_entropy_down_ascii'])} />
       </FormField>
+      <Alert type="info" showIcon title={label('Protocol changes may require importing updated client links. TLS requires an HTTPS entry; these fields do not install a certificate or reverse proxy.', 'После изменения параметров протокола может потребоваться импорт новых ссылок. TLS требует готовой HTTPS-точки входа; эти настройки не устанавливают сертификат или внешний прокси.')} />
+      <Divider>{label('Encoding and multiplex', 'Кодирование и мультиплексирование')}</Divider>
+      <FormField name={field('name')} label={label('Node name', 'Название узла')}><Input /></FormField>
+      <FormField name={field('paddingMin')} label={label('Minimum padding (%)', 'Минимальный padding (%)')}><InputNumber min={0} max={100} precision={0} style={{width:'100%'}} /></FormField>
+      <FormField name={field('paddingMax')} label={label('Maximum padding (%)', 'Максимальный padding (%)')}><InputNumber min={0} max={100} precision={0} style={{width:'100%'}} /></FormField>
+      <FormField name={field('customTable')} label={label('Custom table', 'Пользовательская таблица')} tooltip="2 × x, 2 × p, 4 × v"><Input placeholder="xpxvvpvv" /></FormField>
+      <FormField name={field('customTables')} label={label('Table rotation', 'Ротация таблиц')} tooltip={label('Enter each pattern separately; applies to entropy directions.', 'Вводите каждый шаблон отдельно; применяется к направлениям entropy.')}><Select mode="tags" tokenSeparators={[',',' ']} options={[]} /></FormField>
+      <FormField name={field('pureDownlink')} label={label('Pure Sudoku downlink', 'Чистый Sudoku downlink')} valueProp="checked"><Switch /></FormField>
+      <FormField name={field('multiplex')} label="Multiplex"><Select options={choices(['off','auto','on'])} /></FormField>
+      <Divider>{label('Fallback', 'Резервное направление')}</Divider>
+      <FormField name={field('suspiciousAction')} label={label('Suspicious traffic action', 'Действие при подозрительном трафике')}><Select options={choices(['fallback','silent'])} /></FormField>
+      <FormField name={field('fallbackAddress')} label={label('Fallback address', 'Адрес fallback')}><Input placeholder="127.0.0.1:1" /></FormField>
+      <Divider>HTTPMask</Divider>
+      <FormField name={field('httpMaskEnabled')} label={label('Enable HTTPMask', 'Включить HTTPMask')} valueProp="checked"><Switch /></FormField>
+      <FormField name={field('httpMaskMode')} label={label('HTTPMask mode', 'Режим HTTPMask')}><Select options={choices(['legacy','stream','poll','auto','ws'])} /></FormField>
+      <FormField name={field('httpMaskTLS')} label={label('TLS (client profile)', 'TLS (профиль клиента)')} valueProp="checked"><Switch /></FormField>
+      <FormField name={field('httpMaskHost')} label="HTTP Host / SNI"><Input placeholder="example.org" /></FormField>
+      <FormField name={field('httpMaskPath')} label={label('Path prefix', 'Префикс пути')}><Input placeholder="sudoku" /></FormField>
+      <Divider>{label('Additional listeners', 'Дополнительные порты')}</Divider>
+      <FormField name={field('reverseListen')} label={label('Reverse proxy listen address', 'Адрес и порт reverse-прокси')} tooltip={label('Empty disables the server entry; routes are configured on the client.', 'Пустое поле отключает вход reverse-прокси; маршруты задаются клиентом.')}><Input placeholder="127.0.0.1:8081" /></FormField>
+      <FormField name={field('externalController')} label={label('External API listen address', 'Адрес и порт внешнего API')}><Input placeholder="127.0.0.1:9090" /></FormField>
+      <FormField name={field('controllerSecret')} label={label('External API secret', 'Токен внешнего API')} tooltip={label('At least 16 characters for non-loopback addresses.', 'Не менее 16 символов для адресов, отличных от loopback.')}><Input.Password autoComplete="new-password" /></FormField>
+      <Divider>{label('Client profile ports', 'Порты клиентских профилей')}</Divider>
+      <FormField name={field('clientPort')} label={label('Native mixed proxy port', 'Локальный порт HTTP/SOCKS')}><InputNumber min={1} max={65535} precision={0} style={{width:'100%'}} /></FormField>
+      <FormField name={field('yamlPort')} label={label('YAML mixed port', 'Локальный порт YAML')}><InputNumber min={1} max={65535} precision={0} style={{width:'100%'}} /></FormField>
+      <Divider>{label('Core limits per registered user', 'Лимиты ядра для каждого ключа')}</Divider>
+      <FormField name={field('downloadMbps')} label={label('Download (Mbps)', 'Скачивание (Мбит/с)')} tooltip={label('0 = unlimited; applies to each registered user.', '0 — без ограничения; применяется к каждому ключу.')}><InputNumber min={0} style={{width:'100%'}} /></FormField>
+      <FormField name={field('uploadMbps')} label={label('Upload (Mbps)', 'Загрузка (Мбит/с)')}><InputNumber min={0} style={{width:'100%'}} /></FormField>
+      <FormField name={field('monthlyGB')} label={label('Monthly wire traffic (GB)', 'Месячный трафик ядра (ГБ)')} tooltip={label('Independent of the panel quota; resets each calendar month.', 'Независимо от лимита панели; сбрасывается каждый календарный месяц.')}><InputNumber min={0} style={{width:'100%'}} /></FormField>
+      {registeredClients.length > 0 && <FormField name={field('userLimits')} label={label('Individual key limits', 'Индивидуальные лимиты ключей')}><UserLimitEditor clients={registeredClients} /></FormField>}
     </>
   );
 }

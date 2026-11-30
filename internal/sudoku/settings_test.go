@@ -2,6 +2,8 @@ package sudoku
 
 import (
 	"encoding/json"
+	"encoding/base64"
+	"strings"
 	"testing"
 
 	"github.com/mhsanaei/3x-ui/v3/internal/database/model"
@@ -63,4 +65,49 @@ func TestSharedClientEditPreservesEachInboundsOwnKey(t *testing.T) {
 	if edited.SudokuKey != b.Clients[0].SudokuKey {
 		t.Fatal("shared edit replaced the destination inbound key")
 	}
+}
+
+func TestAdvancedOptionsReachRuntimeAndExportsWithoutLeakingServerSecrets(t *testing.T) {
+	ib := &model.Inbound{Protocol: model.Sudoku, Port: 18443, Settings: `{"clients":[{"email":"phone","enable":true}],"advanced":{"name":"Office","paddingMin":5,"paddingMax":15,"customTable":"xpxvvpvv","pureDownlink":true,"multiplex":"on","suspiciousAction":"silent","httpMaskEnabled":true,"httpMaskMode":"ws","httpMaskTLS":true,"httpMaskHost":"example.org","httpMaskPath":"office","reverseListen":"127.0.0.1:18444","externalController":"127.0.0.1:18445","controllerSecret":"server-only-secret","clientPort":1081,"yamlPort":7891,"downloadMbps":20,"uploadMbps":5,"monthlyGB":10}}`}
+	if err := NormalizeSettings(ib); err != nil { t.Fatal(err) }
+	s, _ := DecodeSettings(ib.Settings)
+	cfg, err := ServerConfig(Instance{Port: ib.Port, Settings:s})
+	if err != nil { t.Fatal(err) }
+	if cfg["padding_min"] != 5 || cfg["multiplex"] != "on" || cfg["enable_pure_downlink"] != true || cfg["external_controller"] != "127.0.0.1:18445" { t.Fatal("advanced runtime settings lost") }
+	mask := cfg["httpmask"].(map[string]any)
+	if mask["disable"] != false || mask["mode"] != "ws" || mask["tls"] != false { t.Fatal("invalid server HTTPMask") }
+	user := cfg["users"].([]map[string]any)[0]
+	if user["data"] != float64(10) || user["bandwidth"].([]float64)[0] != 20 { t.Fatal("missing user limits") }
+	export := ExportClient("example.org", ib.Port, s, s.Clients[0].SudokuKey)
+	raw, _ := base64.RawURLEncoding.DecodeString(strings.TrimPrefix(export["uri"].(string), "sudoku://"))
+	var link map[string]any
+	if err := json.Unmarshal(raw, &link); err != nil { t.Fatal(err) }
+	if link["hm"] != "ws" || link["ht"] != true || link["x"] != false || link["m"] != float64(1081) || link["t"] != "xpxvvpvv" { t.Fatal("link does not match server") }
+	encoded, _ := json.Marshal(export)
+	if strings.Contains(string(encoded), s.MasterKey) || strings.Contains(string(encoded), "server-only-secret") { t.Fatal("server secret leaked") }
+}
+
+func TestAdvancedOptionsValidateAndPreserveLegacyDefaults(t *testing.T) {
+	o := (Settings{}).Options()
+	if o.HTTPMaskEnabled || o.PureDownlink || o.Multiplex != "off" || o.ClientPort != 1080 || o.YAMLPort != 7890 || o.FallbackAddress != "127.0.0.1:1" { t.Fatal("legacy behavior changed") }
+	for _, patch := range []func(*AdvancedOptions){
+		func(o *AdvancedOptions){ o.PaddingMin = 20; o.PaddingMax = 10 },
+		func(o *AdvancedOptions){ o.CustomTable = "xxxxxxxx" },
+		func(o *AdvancedOptions){ o.ReverseListen = ":18443" },
+		func(o *AdvancedOptions){ o.ExternalController = "0.0.0.0:9090" },
+	} {
+		bad := o; patch(&bad)
+		if bad.Validate(18443) == nil { t.Fatal("invalid configuration accepted") }
+	}
+}
+
+func TestPerDeviceSudokuLimitsOverrideInboundDefaults(t *testing.T) {
+	ib := &model.Inbound{Protocol: model.Sudoku, Port: 18443, Settings: `{"clients":[{"email":"phone","enable":true},{"email":"laptop","enable":true}],"advanced":{"downloadMbps":30,"uploadMbps":10,"monthlyGB":25}}`}
+	if err := NormalizeSettings(ib); err != nil { t.Fatal(err) }
+	s, _ := DecodeSettings(ib.Settings)
+	s.Advanced.UserLimits = map[string]UserLimits{s.Clients[0].ID: {DownloadMbps: 2, UploadMbps: 1, MonthlyGB: 0}}
+	cfg, err := ServerConfig(Instance{Port: ib.Port, Settings:s})
+	if err != nil { t.Fatal(err) }
+	users := cfg["users"].([]map[string]any)
+	if users[0]["bandwidth"].([]float64)[0] != 2 || users[0]["data"] != nil || users[1]["bandwidth"].([]float64)[0] != 30 || users[1]["data"] != float64(25) { t.Fatal("per-device settings were not independent") }
 }

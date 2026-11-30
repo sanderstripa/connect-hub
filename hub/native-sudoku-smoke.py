@@ -25,6 +25,22 @@ def run(request,csrf,core,td,passed,result):
     assert any(line.split()[3]==f"127.0.0.1:{office['port']}" for line in listeners.splitlines()),'standard listen field was ignored'
     check(laptop_cfg)
     passed('standard positive-ID inbound list, client links, inbound edit and listen-address binding work for Sudoku')
+    # Exercise a non-default configuration against the real compatible client.
+    # Preserve all existing keys, and restore the old options before later tests.
+    settings['advanced']={'paddingMin':5,'paddingMax':15,'httpMaskEnabled':True,'httpMaskMode':'ws','httpMaskPath':'office','pureDownlink':True}
+    update['settings']=json.dumps(settings)
+    api('panel/api/inbounds/update/'+str(office['id']),update)
+    export=request('panel/hub/api/sudoku/inbounds/'+a+'/devices/'+laptop+'/export',{},csrf,json_body=True)
+    assert export['success'],export
+    config=export['obj']['config']
+    assert config['key']==laptop_cfg['key'] and config['httpmask']['mode']=='ws' and not config['httpmask']['disable'] and config['httpmask']['path_root']=='office' and config['enable_pure_downlink'] and config['padding_min']==5
+    check(config)
+    check(tablet_cfg)
+    settings.pop('advanced')
+    update['settings']=json.dumps(settings)
+    api('panel/api/inbounds/update/'+str(office['id']),update)
+    check(laptop_cfg)
+    passed('advanced Sudoku options survive API edits, export matching settings and forward real traffic without rotating keys')
     for _ in range(40):
         rows=api('panel/api/inbounds/list');office=next(row for row in rows if row['id']==office['id'])
         if int(office['up'])+int(office['down'])>0:break

@@ -20,7 +20,7 @@ import {
 import type { StreamSettings } from '@/schemas/api/inbound';
 import type { Sniffing } from '@/schemas/primitives';
 import type { z } from 'zod';
-import { SudokuClientSchema } from '@/schemas/protocols/inbound/sudoku';
+import { SudokuClientSchema, defaultSudokuAdvanced } from '@/schemas/protocols/inbound/sudoku';
 import {
   dropEmptyFinalMask,
   normalizeStreamSettingsForWire,
@@ -182,7 +182,9 @@ export function rawInboundToFormValues(row: RawInboundRow): InboundFormValues {
   const settings = (
     protocol === 'tuic'
       ? { clients: rawSettings.clients, server: resolveTuicServerSettings(rawSettings) }
-      : rawSettings
+      : protocol === 'sudoku'
+        ? { ...rawSettings, advanced: { ...defaultSudokuAdvanced(), ...coerceJsonObject(rawSettings.advanced) } }
+        : rawSettings
   ) as InboundSettings['settings'];
   const rawStream = coerceJsonObject(row.streamSettings);
   const streamSettings =

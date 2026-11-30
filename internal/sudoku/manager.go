@@ -108,6 +108,10 @@ func InstanceFromInbound(ib *model.Inbound) (Instance, bool) {
 // ServerConfig never writes the master or device private keys to the runtime
 // config. Exact handshake hashes form a whitelist, including when it is empty.
 func ServerConfig(inst Instance) (map[string]any, error) {
+	o := inst.Settings.Options()
+	if err := o.Validate(inst.Port); err != nil {
+		return nil, err
+	}
 	users := []map[string]any{}
 	for _, c := range inst.Settings.Clients {
 		hash, err := UserHash(c.SudokuKey)
@@ -115,12 +119,30 @@ func ServerConfig(inst Instance) (map[string]any, error) {
 			return nil, err
 		}
 		blocked := !c.Enable || (c.ExpiryTime > 0 && c.ExpiryTime <= time.Now().UnixMilli())
-		users = append(users, map[string]any{"alias": c.Email, "key": hash, "blocked": blocked})
+		user := map[string]any{"alias": c.Email, "key": hash, "blocked": blocked}
+		limits := o.LimitsFor(c.ID)
+		if limits.DownloadMbps > 0 || limits.UploadMbps > 0 {
+			user["bandwidth"] = []float64{limits.DownloadMbps, limits.UploadMbps}
+		}
+		if limits.MonthlyGB > 0 {
+			user["data"] = limits.MonthlyGB
+		}
+		users = append(users, user)
 	}
 	if len(users) == 0 {
 		users = append(users, map[string]any{"key": "0000000000000000", "blocked": true})
 	}
-	return map[string]any{"mode": "server", "transport": "tcp", "listen_address": inst.Listen, "local_port": inst.Port, "key": inst.Settings.PublicKey, "aead": inst.Settings.AEAD, "ascii": inst.Settings.Table, "users": users, "padding_min": 0, "padding_max": 0, "enable_pure_downlink": false, "multiplex": "off", "suspicious_action": "fallback", "fallback_address": "127.0.0.1:1", "httpmask": map[string]any{"disable": true, "mode": "auto", "tls": false, "host": "", "path_root": ""}, "reverse": map[string]string{"listen": ""}, "custom_tables": []string{}}, nil
+	cfg := map[string]any{"mode": "server", "transport": "tcp", "listen_address": inst.Listen, "local_port": inst.Port, "key": inst.Settings.PublicKey, "aead": inst.Settings.AEAD, "ascii": inst.Settings.Table, "users": users,
+		"padding_min": o.PaddingMin, "padding_max": o.PaddingMax, "enable_pure_downlink": o.PureDownlink,
+		"multiplex": o.Multiplex, "suspicious_action": o.SuspiciousAction, "fallback_address": o.FallbackAddress,
+		"httpmask": o.HTTPMask(false), "reverse": map[string]string{"listen": o.ReverseListen}, "custom_tables": o.CustomTables}
+	if o.Name != "" { cfg["name"] = o.Name }
+	if o.CustomTable != "" { cfg["custom_table"] = o.CustomTable }
+	if o.ExternalController != "" {
+		cfg["external_controller"] = o.ExternalController
+		cfg["secret"] = o.ControllerSecret
+	}
+	return cfg, nil
 }
 
 func (m *Manager) Ensure(inst Instance) error {

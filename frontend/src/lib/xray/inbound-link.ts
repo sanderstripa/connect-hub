@@ -1567,6 +1567,7 @@ export function genLink(input: GenLinkInput): string {
         externalProxy,
       });
     case 'sudoku': {
+      const o = inbound.settings.advanced;
       const compact = {
         i: inbound.id,
         c: client.id,
@@ -1575,13 +1576,17 @@ export function genLink(input: GenLinkInput): string {
         k: client.sudokuKey ?? '',
         a: inbound.settings.table.replace(/^prefer_/, ''),
         e: inbound.settings.aead,
-        m: 1080,
-        x: true,
-        hd: true,
-        hm: 'auto',
-        hx: 'off',
-        hy: '',
-        n: remark ?? '',
+        m: o?.clientPort ?? 1080,
+        x: !o?.pureDownlink,
+        hd: !o?.httpMaskEnabled,
+        hm: o?.httpMaskMode || 'auto',
+        hx: o?.multiplex || 'off',
+        hy: o?.httpMaskPath ?? '',
+        ...(o?.customTable ? { t: o.customTable } : {}),
+        ...(o?.customTables?.length ? { ts: o.customTables } : {}),
+        ...(o?.httpMaskTLS ? { ht: true } : {}),
+        ...(o?.httpMaskHost ? { hh: o.httpMaskHost } : {}),
+        n: remark || o?.name || '',
       };
       return (
         'sudoku://' +

@@ -911,7 +911,13 @@ export default function InboundFormModal({
       {protocol === Protocols.HTTP && <HttpFields />}
       {protocol === Protocols.MIXED && <MixedFields mixedUdpOn={mixedUdpOn} />}
 
-      {protocol === Protocols.SUDOKU && <SudokuFields />}
+      {protocol === Protocols.SUDOKU && <SudokuFields registeredClients={(() => {
+        if (!dbInbound) return [];
+        const existing = rawInboundToFormValues(dbInbound);
+        return existing.protocol === 'sudoku'
+          ? (existing.settings.clients ?? []).filter(client => !!client.id).map(client => ({id: client.id, email: client.email}))
+          : [];
+      })()} />}
       {protocol === Protocols.MTPROTO && <MtprotoFields />}
 
       {protocol === Protocols.SHADOWSOCKS && <ShadowsocksFields isSSWith2022={isSSWith2022} />}

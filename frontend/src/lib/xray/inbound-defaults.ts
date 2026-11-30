@@ -1,4 +1,5 @@
 import { RandomUtil, Wireguard } from '@/utils';
+import { defaultSudokuAdvanced } from '@/schemas/protocols/inbound/sudoku';
 import { generateAwgObfuscation } from '@/lib/xray/amneziawg-obfuscation';
 
 import type { AmneziawgInboundSettings } from '@/schemas/protocols/inbound/amneziawg';
@@ -419,6 +420,7 @@ export function createDefaultInboundSettings(protocol: string): AnyInboundSettin
         aead: 'chacha20-poly1305',
         table: 'prefer_ascii',
         clients: [],
+        advanced: defaultSudokuAdvanced(),
       };
     case 'mtproto':
       return createDefaultMtprotoInboundSettings();
