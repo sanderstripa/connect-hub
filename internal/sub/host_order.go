@@ -88,6 +88,8 @@ func hostOrderGroupID(h *model.Host) string {
 	return fmt.Sprintf("fallback_%d", h.Id)
 }
 
+// subscriptionHostVariants returns one variant per enabled host not excluded from format, a single
+// host-less variant for an inbound with no enabled host, and none when all its hosts are excluded.
 func (s *SubService) subscriptionHostVariants(inbound *model.Inbound, format string) []subscriptionHostVariant {
 	var variants []subscriptionHostVariant
 	enabled := 0
