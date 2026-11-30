@@ -100,7 +100,7 @@ func (s *SubService) clientHostVariants(inbound *model.Inbound, client model.Cli
 	state, hosts := s.clientHostBinding(inbound, client)
 	switch state {
 	case hostBindingNone:
-		return all, false
+		return all, len(all) == 0
 	case hostBindingClosed:
 		return nil, true
 	}
@@ -112,26 +112,29 @@ func (s *SubService) clientHostVariants(inbound *model.Inbound, client model.Cli
 	return variants, len(variants) == 0
 }
 
-// hostEndpoints loads an inbound's enabled hosts for the given subscription
-// format ("raw"|"json"|"clash") and returns them as externalProxy-shaped maps so
-// the existing per-format renderers can fan out one link/proxy per host. Returns
-// nil when the inbound has no applicable host — the caller then uses the legacy
-// inbound/externalProxy path, preserving byte-identical output for zero-host
-// inbounds.
+// hostEndpoints preserves the endpoint-only helper used by legacy callers.
 func (s *SubService) hostEndpoints(inbound *model.Inbound, format string) []map[string]any {
+	eps, _ := s.hostEndpointsWithClosure(inbound, format)
+	return eps
+}
+
+// hostEndpointsWithClosure distinguishes no enabled hosts from enabled hosts
+// excluded from this format, so the latter cannot expose the bare inbound.
+func (s *SubService) hostEndpointsWithClosure(inbound *model.Inbound, format string) (eps []map[string]any, closed bool) {
 	hosts := s.hostsForInbound(inbound)
-	if len(hosts) == 0 {
-		return nil
-	}
 	defaultDest := s.resolveInboundAddress(inbound)
-	eps := make([]map[string]any, 0, len(hosts))
+	enabled := 0
 	for _, h := range hosts {
-		if h.IsDisabled || slices.Contains(h.ExcludeFromSubTypes, format) {
+		if h.IsDisabled {
+			continue
+		}
+		enabled++
+		if slices.Contains(h.ExcludeFromSubTypes, format) {
 			continue
 		}
 		eps = append(eps, s.hostEndpointMaps(h, defaultDest, inbound.Port)...)
 	}
-	return eps
+	return eps, enabled > 0 && len(eps) == 0
 }
 
 // hostEndpointMaps is one host's externalProxy entries: a CIDR address expands into RandomCount
