@@ -110,6 +110,9 @@
     "saveQr": "Guardar QR"
   },
   "menu": {
+    "integrations": "Integraciones",
+    "maintenance": "Mantenimiento",
+    "aboutHub": "Acerca de Connect Hub",
     "logs": "Registros",
     "cleanIp": "Escáner de IP limpias",
     "dnsTunnel": "Túnel DNS",

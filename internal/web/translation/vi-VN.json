@@ -110,6 +110,9 @@
     "saveQr": "Lưu QR"
   },
   "menu": {
+    "integrations": "Tích hợp",
+    "maintenance": "Bảo trì",
+    "aboutHub": "Giới thiệu Connect Hub",
     "logs": "Nhật ký",
     "cleanIp": "Quét IP sạch",
     "dnsTunnel": "Đường hầm DNS",

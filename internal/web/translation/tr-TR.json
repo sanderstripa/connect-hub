@@ -110,6 +110,9 @@
     "saveQr": "QR'ı kaydet"
   },
   "menu": {
+    "integrations": "Entegrasyonlar",
+    "maintenance": "Bakım",
+    "aboutHub": "Connect Hub hakkında",
     "logs": "Günlükler",
     "cleanIp": "Temiz IP tarayıcı",
     "dnsTunnel": "DNS tüneli",

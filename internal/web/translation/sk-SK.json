@@ -110,6 +110,9 @@
     "saveQr": "Uložiť QR kód"
   },
   "menu": {
+    "integrations": "Integrácie",
+    "maintenance": "Údržba",
+    "aboutHub": "O Connect Hub",
     "logs": "Záznamy",
     "cleanIp": "Skener čistých IP",
     "dnsTunnel": "DNS tunel",

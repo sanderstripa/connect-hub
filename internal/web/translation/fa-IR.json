@@ -110,6 +110,9 @@
     "saveQr": "ذخیره QR"
   },
   "menu": {
+    "integrations": "یکپارچه‌سازی‌ها",
+    "maintenance": "نگهداری",
+    "aboutHub": "درباره Connect Hub",
     "logs": "گزارش‌ها",
     "cleanIp": "اسکنر IP تمیز",
     "dnsTunnel": "تونل DNS",

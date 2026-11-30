@@ -110,6 +110,9 @@
     "saveQr": "Simpan QR"
   },
   "menu": {
+    "integrations": "Integrasi",
+    "maintenance": "Pemeliharaan",
+    "aboutHub": "Tentang Connect Hub",
     "logs": "Log",
     "cleanIp": "Pemindai IP bersih",
     "dnsTunnel": "Tunnel DNS",

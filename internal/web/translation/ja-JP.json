@@ -110,6 +110,9 @@
     "saveQr": "QR を保存"
   },
   "menu": {
+    "integrations": "連携",
+    "maintenance": "メンテナンス",
+    "aboutHub": "Connect Hub について",
     "logs": "ログ",
     "cleanIp": "クリーン IP スキャナー",
     "dnsTunnel": "DNS トンネル",

@@ -110,6 +110,9 @@
     "saveQr": "Зберегти QR"
   },
   "menu": {
+    "integrations": "Інтеграції",
+    "maintenance": "Обслуговування",
+    "aboutHub": "Про Connect Hub",
     "logs": "Журнали",
     "cleanIp": "Сканер чистих IP",
     "dnsTunnel": "DNS-тунель",

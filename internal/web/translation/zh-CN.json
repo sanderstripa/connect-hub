@@ -110,6 +110,9 @@
     "saveQr": "保存二维码"
   },
   "menu": {
+    "integrations": "集成",
+    "maintenance": "维护",
+    "aboutHub": "关于 Connect Hub",
     "logs": "日志",
     "cleanIp": "优选 IP 扫描",
     "dnsTunnel": "DNS 隧道",

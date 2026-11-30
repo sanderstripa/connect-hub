@@ -110,6 +110,9 @@
     "saveQr": "حفظ QR"
   },
   "menu": {
+    "integrations": "التكاملات",
+    "maintenance": "الصيانة",
+    "aboutHub": "حول Connect Hub",
     "logs": "السجلات",
     "cleanIp": "ماسح عناوين IP النظيفة",
     "dnsTunnel": "نفق DNS",

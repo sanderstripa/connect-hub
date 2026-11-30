@@ -110,6 +110,9 @@
     "saveQr": "儲存 QR 碼"
   },
   "menu": {
+    "integrations": "整合",
+    "maintenance": "維護",
+    "aboutHub": "關於 Connect Hub",
     "logs": "日誌",
     "cleanIp": "優選 IP 掃描",
     "dnsTunnel": "DNS 隧道",
