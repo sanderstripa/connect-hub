@@ -19,8 +19,13 @@ const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
   assert.equal(await page.evaluate(()=>typeof window.require),'undefined');assert.equal(await page.locator('#connection').isVisible(),true);
   const font=await page.locator('h1:visible').evaluate(el=>getComputedStyle(el).fontFamily);assert.match(font,/Onest/);
   const output=path.resolve('../../dist/desktop-evidence');fs.mkdirSync(output,{recursive:true});await page.screenshot({path:path.join(output,'portable-exe-welcome.png')});
+  assert.equal(await page.locator('body').getAttribute('data-theme'),'dark');
+  assert.equal(await page.locator('body').evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(11, 12, 14)');
+  assert.equal(await page.locator('#connect').evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(233, 234, 238)');
+  await page.locator('#theme').click();
   assert.equal(await page.locator('body').getAttribute('data-theme'),'light');
   assert.equal(await page.locator('body').evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(220, 222, 228)');
+  await page.screenshot({path:path.join(output,'portable-exe-welcome-light.png')});
   const primary=await page.locator('#connect').evaluate(el=>({color:getComputedStyle(el).color,weight:getComputedStyle(el).fontWeight}));assert.equal(primary.color,'rgb(255, 255, 255)');assert.equal(primary.weight,'500');
   const build=await page.evaluate(()=>window.installer.version());assert.equal(build.ok,true);assert.equal(build.value.version,require('../package.json').version);
   if(process.env.CONNECT_HUB_EXPECTED_REVISION){assert.equal(build.value.revision,process.env.CONNECT_HUB_EXPECTED_REVISION);assert.equal(build.value.dirty,false);}

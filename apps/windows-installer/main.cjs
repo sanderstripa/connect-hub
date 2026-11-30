@@ -25,6 +25,10 @@ register('locale',()=>app.getLocale().startsWith('ru')?'ru':'en');
 register('version',()=>JSON.parse(fs.readFileSync(path.join(__dirname,'assets/BUILD.json'),'utf8')));
 register('language',value=>{language=value==='ru'?'ru':'en';});
 const rememberedPath=path.join(app.getPath('appData'),'Connect Hub Setup','server.json');
+// Persist only the allowlisted appearance preference, independently of the disposable session.
+const appearancePath=path.join(process.env.CONNECT_HUB_UI_TEST==='1'?cache:path.dirname(rememberedPath),'appearance.json');
+register('getTheme',async()=>{try{const value=JSON.parse(await fs.promises.readFile(appearancePath,'utf8'));return value.theme==='light'?'light':'dark';}catch{return 'dark';}});
+register('setTheme',async theme=>{if(theme!=='light'&&theme!=='dark')throw new Error('Invalid theme');await fs.promises.mkdir(path.dirname(appearancePath),{recursive:true});await fs.promises.writeFile(appearancePath,JSON.stringify({theme}),{mode:0o600});return theme;});
 register('rememberedServer',async()=>{
  try{const value=JSON.parse(await fs.promises.readFile(rememberedPath,'utf8'));const checked=credentials({...value,password:'validation'});return {host:checked.host,port:checked.port,username:checked.username};}catch{return null;}
 });
@@ -81,6 +85,7 @@ register('saveConnections',async()=>{
  if(!file.canceled&&file.filePath)await fs.promises.writeFile(file.filePath,rows.map(row=>row.name+'\n'+row.url+(row.shadowrocketUrl?'\nYAML · Shadowrocket\n'+row.shadowrocketUrl:'')).join('\n\n')+'\n',{mode:0o600});
 });
 register('minimize',()=>window.minimize());
+register('maximize',()=>{if(window.isMaximized())window.unmaximize();else window.maximize();});
 register('close',()=>window.close());
 app.whenReady().then(async()=>{
  protocol.handle('ch-install',request=>{
@@ -91,7 +96,7 @@ app.whenReady().then(async()=>{
   return net.fetch(pathToFileURL(target).href);
  });
  session.defaultSession.setPermissionRequestHandler((_webContents,_permission,callback)=>callback(false));
- window=new BrowserWindow({width:1100,height:860,minWidth:900,minHeight:700,frame:false,show:process.env.CONNECT_HUB_UI_TEST!=='1',backgroundColor:'#08090b',title:'Connect. Hub',icon:path.join(__dirname,'assets/icon.ico'),webPreferences:{preload:path.join(__dirname,'preload.cjs'),nodeIntegration:false,contextIsolation:true,sandbox:true,spellcheck:false,backgroundThrottling:false,offscreen:process.env.CONNECT_HUB_UI_TEST==='1'}});
+ window=new BrowserWindow({width:1100,height:860,minWidth:900,minHeight:700,frame:false,show:process.env.CONNECT_HUB_UI_TEST!=='1',backgroundColor:'#0B0C0E',title:'Connect. Hub',icon:path.join(__dirname,'assets/icon.ico'),webPreferences:{preload:path.join(__dirname,'preload.cjs'),nodeIntegration:false,contextIsolation:true,sandbox:true,spellcheck:false,backgroundThrottling:false,offscreen:process.env.CONNECT_HUB_UI_TEST==='1'}});
  window.webContents.setWindowOpenHandler(()=>({action:'deny'}));
  window.webContents.on('will-navigate',(event,url)=>{if(url!==origin)event.preventDefault();});
  window.on('close',event=>{
