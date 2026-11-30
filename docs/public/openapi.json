@@ -4734,6 +4734,12 @@
             "example": true,
             "type": "boolean"
           },
+          "heartbeatAgeMillis": {
+            "example": 1250,
+            "format": "int64",
+            "nullable": true,
+            "type": "integer"
+          },
           "id": {
             "example": 1,
             "type": "integer"
@@ -5613,6 +5619,11 @@
             "example": 3,
             "type": "integer"
           },
+          "onlineTotalCount": {
+            "description": "OnlineTotalCount also counts clients on inbounds this panel does not sync.",
+            "example": 7,
+            "type": "integer"
+          },
           "outboundTag": {
             "type": "string"
           },
@@ -5716,6 +5727,7 @@
           "netDown",
           "netUp",
           "onlineCount",
+          "onlineTotalCount",
           "outboundTag",
           "panelVersion",
           "pinnedCertSha256",
@@ -5968,6 +5980,10 @@
             "example": 5,
             "type": "integer"
           },
+          "onlineTotalCount": {
+            "example": 9,
+            "type": "integer"
+          },
           "outboundTag": {
             "example": "direct",
             "type": "string"
@@ -6062,6 +6078,7 @@
           "netDown",
           "netUp",
           "onlineCount",
+          "onlineTotalCount",
           "outboundTag",
           "panelVersion",
           "pinnedCertSha256",
@@ -13636,7 +13653,7 @@
           {
             "name": "keepTraffic",
             "in": "query",
-            "required": true,
+            "required": false,
             "description": "Pass 1 to retain the xray_client_traffic row after deletion.",
             "schema": {
               "type": "integer"
@@ -13691,7 +13708,7 @@
           {
             "name": "keepTraffic",
             "in": "query",
-            "required": true,
+            "required": false,
             "description": "Pass 1 to retain the xray_client_traffic row after deletion.",
             "schema": {
               "type": "integer"
@@ -16516,6 +16533,7 @@
                       "enable": true,
                       "guid": "node-guid",
                       "hasApiToken": true,
+                      "heartbeatAgeMillis": 1250,
                       "id": 1,
                       "inboundCount": 3,
                       "inboundSyncMode": "all",
@@ -16531,6 +16549,7 @@
                       "netDown": 1048576,
                       "netUp": 2097152,
                       "onlineCount": 5,
+                      "onlineTotalCount": 9,
                       "outboundTag": "direct",
                       "panelVersion": "v3.x.x",
                       "parentGuid": "",
@@ -16721,6 +16740,7 @@
                     "enable": true,
                     "guid": "node-guid",
                     "hasApiToken": true,
+                    "heartbeatAgeMillis": 1250,
                     "id": 1,
                     "inboundCount": 3,
                     "inboundSyncMode": "all",
@@ -16736,6 +16756,7 @@
                     "netDown": 1048576,
                     "netUp": 2097152,
                     "onlineCount": 5,
+                    "onlineTotalCount": 9,
                     "outboundTag": "direct",
                     "panelVersion": "v3.x.x",
                     "parentGuid": "",
@@ -16875,6 +16896,7 @@
                     "enable": true,
                     "guid": "node-guid",
                     "hasApiToken": true,
+                    "heartbeatAgeMillis": 1250,
                     "id": 1,
                     "inboundCount": 3,
                     "inboundSyncMode": "all",
@@ -16890,6 +16912,7 @@
                     "netDown": 1048576,
                     "netUp": 2097152,
                     "onlineCount": 5,
+                    "onlineTotalCount": 9,
                     "outboundTag": "direct",
                     "panelVersion": "v3.x.x",
                     "parentGuid": "",
@@ -24553,6 +24576,7 @@
                   "enable": true,
                   "guid": "node-guid",
                   "hasApiToken": true,
+                  "heartbeatAgeMillis": 1250,
                   "id": 1,
                   "inboundCount": 3,
                   "inboundSyncMode": "all",
@@ -24568,6 +24592,7 @@
                   "netDown": 1048576,
                   "netUp": 2097152,
                   "onlineCount": 5,
+                  "onlineTotalCount": 9,
                   "outboundTag": "direct",
                   "panelVersion": "v3.x.x",
                   "parentGuid": "",
