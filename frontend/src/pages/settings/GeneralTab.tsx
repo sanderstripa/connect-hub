@@ -28,11 +28,12 @@ interface ApiMsg<T = unknown> {
 }
 
 interface GeneralTabProps {
+  section?: 'general' | 'ldap' | 'external-traffic';
   allSetting: AllSetting;
   updateSetting: (patch: Partial<AllSetting>) => void;
 }
 
-export default function GeneralTab({ allSetting, updateSetting }: GeneralTabProps) {
+export default function GeneralTab({ allSetting, updateSetting, section }: GeneralTabProps) {
   const { t } = useTranslation();
   const { isMobile } = useMediaQuery();
 
@@ -179,7 +180,7 @@ export default function GeneralTab({ allSetting, updateSetting }: GeneralTabProp
 
   return (
     <Tabs
-      defaultActiveKey="1"
+      defaultActiveKey={section === 'ldap' ? '6' : section === 'external-traffic' ? '4' : '1'}
       items={[
         {
           key: '1',
@@ -822,7 +823,7 @@ export default function GeneralTab({ allSetting, updateSetting }: GeneralTabProp
             </>
           ),
         },
-      ]}
+      ].filter(({ key }) => !section || (section === 'ldap' ? key === '6' : section === 'external-traffic' ? key === '4' : key !== '4' && key !== '6'))}
     />
   );
 }

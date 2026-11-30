@@ -47,6 +47,9 @@ const tabSlugs = [
   'about',
   'appearance',
   'security',
+  'api',
+  'ldap',
+  'external-traffic',
   'telegram',
   'email',
   'discord',
@@ -217,8 +220,11 @@ export default function SettingsPage() {
   const categoryBody = useMemo(() => {
     switch (activeSlug) {
       case 'security':
+      case 'api':
         return (
           <SecurityTab
+            key={activeSlug}
+            section={activeSlug === 'api' ? 'api' : 'security'}
             allSetting={allSetting}
             updateSetting={updateSetting}
             saveSetting={savePayload}
@@ -246,8 +252,17 @@ export default function SettingsPage() {
         return <SubscriptionBalancersTab allSetting={allSetting} updateSetting={updateSetting} />;
       case 'subscription-chains':
         return <SubscriptionChainProxiesTab />;
+      case 'ldap':
+      case 'external-traffic':
       default:
-        return <GeneralTab allSetting={allSetting} updateSetting={updateSetting} />;
+        return (
+          <GeneralTab
+            key={activeSlug}
+            section={activeSlug === 'ldap' || activeSlug === 'external-traffic' ? activeSlug : 'general'}
+            allSetting={allSetting}
+            updateSetting={updateSetting}
+          />
+        );
     }
   }, [activeSlug, allSetting, updateSetting, savePayload, saveDisabled]);
 

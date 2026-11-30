@@ -41,6 +41,7 @@ interface ApiTokenRow {
 }
 
 interface SecurityTabProps {
+  section?: 'security' | 'api';
   allSetting: AllSetting;
   updateSetting: (patch: Partial<AllSetting>) => void;
   saveSetting: (payload: Partial<AllSetting> & Record<string, unknown>) => Promise<unknown>;
@@ -72,7 +73,7 @@ const TFA_INITIAL: TfaState = {
   onConfirm: () => {},
 };
 
-export default function SecurityTab({ allSetting, updateSetting, saveSetting }: SecurityTabProps) {
+export default function SecurityTab({ allSetting, updateSetting, saveSetting, section }: SecurityTabProps) {
   const { t } = useTranslation();
   const uid = useId();
   const { isMobile } = useMediaQuery();
@@ -305,7 +306,7 @@ export default function SecurityTab({ allSetting, updateSetting, saveSetting }: 
       {messageContextHolder}
       {modalContextHolder}
       <Tabs
-        defaultActiveKey="1"
+        defaultActiveKey={section === 'api' ? '3' : '1'}
         items={[
           {
             key: '1',
@@ -436,7 +437,7 @@ export default function SecurityTab({ allSetting, updateSetting, saveSetting }: 
               </div>
             ),
           },
-        ]}
+        ].filter(({ key }) => !section || (section === 'api' ? key === '3' : key !== '3'))}
       />
 
       <Modal
