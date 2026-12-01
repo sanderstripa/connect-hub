@@ -75,6 +75,13 @@ type envelope struct {
 	Obj     json.RawMessage `json:"obj"`
 }
 
+type remoteHTTPError struct {
+	code int
+	err  error
+}
+
+func (e *remoteHTTPError) Error() string { return e.err.Error() }
+
 // remoteAPIError is a node-panel envelope failure (HTTP 200, success=false),
 // distinct from transport/HTTP-status errors so callers can trust its message.
 type remoteAPIError struct{ msg string }
@@ -95,6 +102,15 @@ type Remote struct {
 	// seen, config pushes to this node are zstd-compressed. Old nodes never set
 	// it, so they keep receiving plain bodies (mixed-version safe).
 	supportsZstd bool
+	snapshotOnce sync.Once
+	snapshotGate chan struct{}
+	snapshotCapsEpoch uint64
+	snapshotSeenCapsEpoch uint64
+	snapshotRevision string
+	snapshotGeneration uint64
+	snapshotUnsupportedUntil time.Time
+	snapshotStructure *NodeSnapshotStructure
+	snapshotClients map[int]snapshotClientIdentity
 	// capsSeen tells a node that advertised no AmneziaWG kernel support apart
 	// from one this Remote has not heard from yet.
 	capsSeen          bool
@@ -153,6 +169,9 @@ func (r *Remote) recordCaps(h http.Header) {
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	if slices.Contains(caps, wirecodec.CapTrafficSnapshot) != slices.Contains(r.nodeCaps, wirecodec.CapTrafficSnapshot) {
+		r.snapshotCapsEpoch++
+	}
 	r.capsSeen = true
 	r.nodeCaps = caps
 	r.supportsAWGPing = slices.Contains(caps, wirecodec.CapAWGPing)
@@ -405,7 +424,9 @@ func (r *Remote) do(ctx context.Context, method, path string, body any) (*envelo
 		return nil, fmt.Errorf("%s %s: %w", method, path, err)
 	}
 	defer resp.Body.Close()
-	r.recordCaps(resp.Header)
+	if resp.StatusCode == http.StatusOK {
+		r.recordCaps(resp.Header)
+	}
 
 	// Validate status before reading a success payload: a non-OK response's
 	// body is never used beyond a short diagnostic, so don't let a node force us
@@ -415,9 +436,9 @@ func (r *Remote) do(ctx context.Context, method, path string, body any) (*envelo
 		if msg := bytes.TrimSpace(snippet); len(msg) > 0 {
 			// %q quotes/escapes the untrusted node body so control characters or
 			// newlines in it can't garble or inject into the error/log output.
-			return nil, fmt.Errorf("%s %s: HTTP %d: %q", method, path, resp.StatusCode, msg)
+			return nil, &remoteHTTPError{code: resp.StatusCode, err: fmt.Errorf("%s %s: HTTP %d: %q", method, path, resp.StatusCode, msg)}
 		}
-		return nil, fmt.Errorf("%s %s: HTTP %d", method, path, resp.StatusCode)
+		return nil, &remoteHTTPError{code: resp.StatusCode, err: fmt.Errorf("%s %s: HTTP %d", method, path, resp.StatusCode)}
 	}
 
 	// Fast-fail on an honestly-declared oversize body; the LimitReader below is
@@ -935,6 +956,7 @@ func (r *Remote) ResetInboundTraffic(ctx context.Context, ib *model.Inbound) err
 }
 
 type TrafficSnapshot struct {
+	StructuralRevision string
 	Inbounds       []*model.Inbound
 	OnlineEmails   []string
 	ManagedAliases []string
@@ -969,7 +991,7 @@ func (r *Remote) FetchHostGroups(ctx context.Context) ([]*entity.HostGroup, erro
 	return groups, nil
 }
 
-func (r *Remote) FetchTrafficSnapshot(ctx context.Context) (*TrafficSnapshot, error) {
+func (r *Remote) fetchLegacyTrafficSnapshot(ctx context.Context) (*TrafficSnapshot, error) {
 	snap := &TrafficSnapshot{LastOnlineMap: map[string]int64{}}
 
 	envList, err := r.do(ctx, http.MethodGet, "panel/api/inbounds/list", nil)
