@@ -273,10 +273,10 @@ func TestRestartKeepsTheCoreWhenAnotherProcessHoldsANewInboundsPort(t *testing.T
 	}
 	setupConflictDB(t)
 	stopped := isManuallyStopped.Swap(false)
-	pending := isNeedXrayRestart.Swap(false)
+	pending := pendingXrayRestart.Swap(nil)
 	t.Cleanup(func() {
 		isManuallyStopped.Store(stopped)
-		isNeedXrayRestart.Store(pending)
+		pendingXrayRestart.Store(pending)
 	})
 	t.Setenv("XUI_BIN_FOLDER", t.TempDir())
 	t.Setenv("XUI_LOG_FOLDER", t.TempDir())

@@ -2372,8 +2372,8 @@
     "status": "REVIEW_PROTECTED",
     "detail": "Contains dependency, documentation, release, installer or other protected paths; not applied.",
     "second_status": "PROTECTED_REVIEW",
-    "review_status": null,
-    "review_detail": null,
+    "review_status": "SOURCE_PORTED_PROTECTED_PENDING",
+    "review_detail": "Rabbit-Hole subscription detection; documentation review remains.",
     "third_status": "SOURCE_TRIAL_PROTECTED_PENDING",
     "source_diff_count": 2,
     "protected_diff_count": 2
@@ -2836,8 +2836,8 @@
     "status": "REVIEW_PROTECTED",
     "detail": "Contains dependency, documentation, release, installer or other protected paths; not applied.",
     "second_status": "PROTECTED_REVIEW",
-    "review_status": null,
-    "review_detail": null,
+    "review_status": "SOURCE_PORTED_PROTECTED_PENDING",
+    "review_detail": "Deprecated Freedom key removed; documentation/CI review remains.",
     "third_status": "SOURCE_TRIAL_PROTECTED_PENDING",
     "source_diff_count": 2,
     "protected_diff_count": 3
@@ -2934,8 +2934,8 @@
     "status": "REVIEW_CONFLICT",
     "detail": "Whole patch does not apply cleanly; no partial hunks applied.",
     "second_status": "THREE_WAY_TRIAL",
-    "review_status": "PORTED_PENDING_CI",
-    "review_detail": "Ported upstream preflight and regression, explicitly excluding Sudoku from native Xray preflight."
+    "review_status": "PORTED_TESTED",
+    "review_detail": "Preflight for native Xray handler replacement, Sudoku excluded; full CI passed on c7df955."
   },
   {
     "number": 254,
@@ -3081,8 +3081,8 @@
     "status": "REVIEW_PROTECTED",
     "detail": "Contains dependency, documentation, release, installer or other protected paths; not applied.",
     "second_status": "PROTECTED_REVIEW",
-    "review_status": null,
-    "review_detail": null,
+    "review_status": "SOURCE_PORTED_PROTECTED_PENDING",
+    "review_detail": "Database preserves limits with explicit Fail2ban consent; native installer and documentation review remain.",
     "third_status": "SOURCE_TRIAL_PROTECTED_PENDING",
     "source_diff_count": 2,
     "protected_diff_count": 10
@@ -3238,8 +3238,8 @@
     "status": "REVIEW_PROTECTED",
     "detail": "Contains dependency, documentation, release, installer or other protected paths; not applied.",
     "second_status": "PROTECTED_REVIEW",
-    "review_status": null,
-    "review_detail": null,
+    "review_status": "PORTED_TESTED",
+    "review_detail": "External traffic URI validation; source/test changes only, accidental node_modules symlink excluded.",
     "third_status": "SOURCE_TRIAL",
     "source_diff_count": 4,
     "protected_diff_count": 0
@@ -3261,8 +3261,8 @@
     "status": "REVIEW_PROTECTED",
     "detail": "Contains dependency, documentation, release, installer or other protected paths; not applied.",
     "second_status": "PROTECTED_REVIEW",
-    "review_status": null,
-    "review_detail": null,
+    "review_status": "PORTED_TESTED",
+    "review_detail": "Managed Xray lifecycle reporting, including both CLI callers and adapted bind-conflict regression.",
     "third_status": "SOURCE_TRIAL_PROTECTED_PENDING",
     "source_diff_count": 16,
     "protected_diff_count": 1
@@ -3297,8 +3297,8 @@
     "status": "REVIEW_PROTECTED",
     "detail": "Contains dependency, documentation, release, installer or other protected paths; not applied.",
     "second_status": "PROTECTED_REVIEW",
-    "review_status": null,
-    "review_detail": null,
+    "review_status": "SOURCE_PORTED_PROTECTED_PENDING",
+    "review_detail": "Configurable external traffic notification interval and asynchronous delivery; documentation review remains.",
     "third_status": "SOURCE_TRIAL_PROTECTED_PENDING",
     "source_diff_count": 31,
     "protected_diff_count": 1
@@ -3372,8 +3372,8 @@
     "status": "REVIEW_PROTECTED",
     "detail": "Contains dependency, documentation, release, installer or other protected paths; not applied.",
     "second_status": "PROTECTED_REVIEW",
-    "review_status": null,
-    "review_detail": null,
+    "review_status": "SOURCE_PORTED_PROTECTED_PENDING",
+    "review_detail": "PostgreSQL isolation regression tests; CI PostgreSQL execution still needs verification.",
     "third_status": "SOURCE_TRIAL_PROTECTED_PENDING",
     "source_diff_count": 2,
     "protected_diff_count": 1
@@ -3385,8 +3385,8 @@
     "status": "REVIEW_CONFLICT",
     "detail": "Whole patch does not apply cleanly; no partial hunks applied.",
     "second_status": "THREE_WAY_CONFLICT",
-    "review_status": null,
-    "review_detail": null,
+    "review_status": "PORTED_TESTED",
+    "review_detail": "Lifecycle log test isolates new log lines.",
     "third_status": "SOURCE_TRIAL",
     "source_diff_count": 1,
     "protected_diff_count": 0
