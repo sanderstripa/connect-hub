@@ -1,0 +1,143 @@
+name: 1.1.2 integrate eight residual source changes
+on:
+  push:
+    branches: ['audit/1.1.2-batch-35150b8']
+    paths: ['.github/workflows/audit-1.1.2-residual-integrate.yml']
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: audit-112-residual-integrate
+  cancel-in-progress: false
+jobs:
+  integrate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      CGO_ENABLED: '1'
+      CONNECT_HUB_TEST_CORE: '0'
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Fetch exact residual comparison artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: upstream-1.1.2-residual-report
+          run-id: 46589846563
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/residual
+      - name: Apply source candidates on the last fully green working revision
+        run: |
+          set -euo pipefail
+          test "$(git ls-remote origin refs/heads/audit/1.1.2 | cut -f1)" = c7df955c7d81ec1a040b975258a3e79a7da11414
+          git switch --detach c7df955c7d81ec1a040b975258a3e79a7da11414
+          test -z "$(git status --porcelain)"
+          python3 - <<'PY'
+          import json, os
+          from pathlib import Path
+          p=Path(os.environ["RUNNER_TEMP"])/"residual"
+          rows=json.loads((p/"report.json").read_text())
+          assert len(rows)==169
+          expected=[207,245,265,278,280,283,289,290]
+          assert [r["number"] for r in rows if r["third_status"].startswith("SOURCE_TRIAL")]==expected
+          assert (p/"candidate.patch").stat().st_size>0
+          PY
+          git apply --3way --index "$RUNNER_TEMP/residual/candidate.patch"
+          test -z "$(git ls-files -u)"
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path("main.go")
+          s=p.read_text()
+          assert s.count("server.RestartXray()")==2
+          s=s.replace("server.RestartXray()", "server.RestartXray(service.XrayOriginTunnelHealth)",1)
+          s=s.replace("server.RestartXray()", "server.RestartXray(service.XrayOriginSignal)",1)
+          p.write_text(s)
+          p=Path("internal/web/service/xray_bind_conflict_test.go")
+          s=p.read_text()
+          assert s.count("isNeedXrayRestart.Swap(false)")==1
+          assert s.count("isNeedXrayRestart.Store(pending)")==1
+          s=s.replace("isNeedXrayRestart.Swap(false)", "pendingXrayRestart.Swap(nil)")
+          s=s.replace("isNeedXrayRestart.Store(pending)", "pendingXrayRestart.Store(pending)")
+          p.write_text(s)
+          # Keep the new managed lifecycle API and its caller/test dependencies in sync.
+          # The upstream commit also contained documentation/installer/CI paths;
+          # those remain separately marked as pending, not silently counted as complete.
+          PY
+          git add main.go internal/web/service/xray_bind_conflict_test.go
+          git diff --cached --check
+          git diff --cached --stat
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+      - name: Format and check changed Go files
+        run: |
+          git diff --cached --name-only -z -- '*.go' | xargs -0 -r gofmt -w
+          git add -u
+          git diff --cached --check
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: npm ci --ignore-scripts
+      - name: Test combined frontend
+        working-directory: frontend
+        run: npm run typecheck && npm run lint && npm test -- --project unit --project components && npm run build
+      - name: Test combined backend
+        if: success() || failure()
+        run: go test -shuffle=on -count=1 ./...
+      - name: Preserve candidate and test diagnostics
+        if: always()
+        run: |
+          mkdir -p "$RUNNER_TEMP/next-candidate"
+          if git merge-base --is-ancestor c7df955c7d81ec1a040b975258a3e79a7da11414 HEAD; then
+            git diff --binary --full-index c7df955c7d81ec1a040b975258a3e79a7da11414 > "$RUNNER_TEMP/next-candidate/candidate.patch"
+          fi
+          cp "$RUNNER_TEMP/residual/report.json" "$RUNNER_TEMP/next-candidate/residual-report.json"
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: upstream-1.1.2-eight-candidate
+          path: ${{ runner.temp }}/next-candidate/
+      - name: Promote only after frontend and backend pass
+        run: |
+          set -euo pipefail
+          test "$(git ls-remote origin refs/heads/audit/1.1.2 | cut -f1)" = c7df955c7d81ec1a040b975258a3e79a7da11414
+          python3 - <<'PY'
+          import json, collections
+          from pathlib import Path
+          path=Path("docs/1.1.2-upstream-batch-register.json")
+          rows=json.loads(path.read_text())
+          statuses={207:("SOURCE_PORTED_PROTECTED_PENDING","Rabbit-Hole subscription detection; documentation review remains."),
+                    245:("SOURCE_PORTED_PROTECTED_PENDING","Deprecated Freedom key removed; documentation/CI review remains."),
+                    265:("SOURCE_PORTED_PROTECTED_PENDING","Database preserves limits with explicit Fail2ban consent; native installer and documentation review remain."),
+                    278:("PORTED_TESTED","External traffic URI validation; source/test changes only, accidental node_modules symlink excluded."),
+                    280:("PORTED_TESTED","Managed Xray lifecycle reporting, including both CLI callers and adapted bind-conflict regression."),
+                    283:("SOURCE_PORTED_PROTECTED_PENDING","Configurable external traffic notification interval and asynchronous delivery; documentation review remains."),
+                    289:("SOURCE_PORTED_PROTECTED_PENDING","PostgreSQL isolation regression tests; CI PostgreSQL execution still needs verification."),
+                    290:("PORTED_TESTED","Lifecycle log test isolates new log lines.")}
+          for r in rows:
+              if r["number"]==253:
+                  r["review_status"]="PORTED_TESTED"
+                  r["review_detail"]="Preflight for native Xray handler replacement, Sudoku excluded; full CI passed on c7df955."
+              if r["number"] in statuses:
+                  r["review_status"],r["review_detail"]=statuses[r["number"]]
+          path.write_text(json.dumps(rows,indent=2,ensure_ascii=True)+"\n")
+          counts=collections.Counter(r.get("review_status") or r.get("third_status") or r.get("second_status") or r["status"] for r in rows)
+          md=["# Connect Hub 1.1.2 — point 1 register","","Source: 3x-ui v3.12.0. All 296 positions enumerated. The eight residual source candidates passed combined frontend and Go checks; full CI and protected-path verification remain pending. Automated matches are evidence, not proof of semantic parity.",""]
+          md.extend(f"- {k}: {v}" for k,v in sorted(counts.items()))
+          md+=["","| Number | Upstream | Current status | Details |","|---|---|---|---|"]
+          def esc(s): return str(s).replace("|",r"\|").replace("\n"," ")
+          for r in rows:
+              status=r.get("review_status") or r.get("third_status") or r.get("second_status") or r["status"]
+              md.append(f'| 1.{r["number"]} | [{r["sha"][:8]}](https://github.com/MHSanaei/3x-ui/commit/{r["sha"]}) {esc(r["subject"])} | {status} | {esc(r.get("review_detail") or r.get("detail") or "")} |')
+          Path("docs/1.1.2-upstream-batch-register.md").write_text("\n".join(md)+"\n")
+          PY
+          git add docs/1.1.2-upstream-batch-register.*
+          git diff --cached --check
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'Audit point 1: integrate eight residual source changes with runtime compatibility fixes'
+          git push origin HEAD:refs/heads/audit/1.1.2
+          echo "Promoted $(git rev-parse HEAD)" >> "$GITHUB_STEP_SUMMARY"
