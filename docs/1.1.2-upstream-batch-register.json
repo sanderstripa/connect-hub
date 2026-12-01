@@ -568,8 +568,8 @@
     "status": "REVIEW_CONFLICT",
     "detail": "Whole patch does not apply cleanly; no partial hunks applied.",
     "second_status": "THREE_WAY_CONFLICT",
-    "review_status": null,
-    "review_detail": null,
+    "review_status": "PRESENT_REVIEWED",
+    "review_detail": "All five touched paths checked: trim seeder already registered and executed; model and CRUD trim, migration and node regressions present.",
     "third_status": "SOURCE_CONFLICT",
     "source_diff_count": 1,
     "protected_diff_count": 0
@@ -801,8 +801,8 @@
     "status": "REVIEW_CONFLICT",
     "detail": "Whole patch does not apply cleanly; no partial hunks applied.",
     "second_status": "NO_CHANGE",
-    "review_status": null,
-    "review_detail": null
+    "review_status": "PRESENT_REVIEWED",
+    "review_detail": "web.go calls network.NewLimitListener and shares gzip precompression for embedded assets; upstream limiter and middleware already present."
   },
   {
     "number": 71,
@@ -1255,8 +1255,8 @@
     "status": "REVIEW_CONFLICT",
     "detail": "Whole patch does not apply cleanly; no partial hunks applied.",
     "second_status": "THREE_WAY_CONFLICT",
-    "review_status": null,
-    "review_detail": null,
+    "review_status": "PRESENT_REVIEWED",
+    "review_detail": "All six upstream patch hunks including Telegram username tests already present.",
     "third_status": "SOURCE_CONFLICT",
     "source_diff_count": 1,
     "protected_diff_count": 0
@@ -2908,8 +2908,8 @@
     "status": "REVIEW_CONFLICT",
     "detail": "Whole patch does not apply cleanly; no partial hunks applied.",
     "second_status": "THREE_WAY_CONFLICT",
-    "review_status": null,
-    "review_detail": null,
+    "review_status": "PORTED_PENDING_FULL_CI",
+    "review_detail": "Existing null guard preserved; missing upstream regression for null inbound settings and retained clients added.",
     "third_status": "SOURCE_CONFLICT",
     "source_diff_count": 2,
     "protected_diff_count": 0
@@ -3274,8 +3274,8 @@
     "status": "REVIEW_PROTECTED",
     "detail": "Contains dependency, documentation, release, installer or other protected paths; not applied.",
     "second_status": "PROTECTED_REVIEW",
-    "review_status": null,
-    "review_detail": null,
+    "review_status": "PORTED_PENDING_FULL_CI",
+    "review_detail": "No tracked frontend/node_modules symlink in working tree; both ignore rules now cover symlinks.",
     "third_status": "PROTECTED_ONLY_REVIEW",
     "source_diff_count": 0,
     "protected_diff_count": 2
