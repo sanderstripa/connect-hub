@@ -1,0 +1,49 @@
+name: 1.1.2 final stable source reconciliation
+on:
+  push:
+    branches: ['audit/1.1.2-batch-35150b8']
+    paths: ['.github/workflows/audit-1.1.2-final-source.yml']
+permissions:
+  contents: read
+jobs:
+  reconcile:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      CGO_ENABLED: '1'
+      CONNECT_HUB_TEST_CORE: '0'
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Fetch stable release endpoints
+        run: |
+          git fetch --no-tags https://github.com/MHSanaei/3x-ui.git refs/tags/v3.11.0:refs/tags/audit-upstream-v3.11.0 refs/tags/v3.12.0:refs/tags/audit-upstream-v3.12.0
+          git show HEAD:tools/audit-upstream-1.1.2-final-source.py > "$RUNNER_TEMP/reconcile.py"
+          git switch --detach 18bf000f8886c0b8f8c0df67d28a624e45ca3213
+      - name: Reconcile all final source differences without overwriting local changes
+        run: python3 "$RUNNER_TEMP/reconcile.py"
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: upstream-final-source-reconciliation
+          path: ${{ runner.temp }}/final-source-reconciliation/
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+      - name: Install dependencies
+        working-directory: frontend
+        run: npm ci --ignore-scripts
+      - name: Test combined final-state frontend
+        working-directory: frontend
+        run: npm run typecheck && npm run lint && npm test -- --project unit --project components && npm run build
+      - name: Test combined final-state backend
+        if: success() || failure()
+        run: |
+          mkdir -p internal/web/dist
+          touch internal/web/dist/.gitkeep
+          go test -shuffle=on -count=1 ./...
