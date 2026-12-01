@@ -1,0 +1,41 @@
+name: Point 1 source checkout
+on:
+  push:
+    branches: ['audit/1.1.2-batch-35150b8']
+    paths: ['.github/workflows/audit-1.1.2-source-checkout.yml']
+permissions:
+  contents: read
+jobs:
+  checkout-sources:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Export tracked sources and individual upstream patches
+        run: |
+          set -euo pipefail
+          git fetch --no-tags https://github.com/MHSanaei/3x-ui.git refs/tags/v3.11.0:refs/tags/audit-upstream-v3.11.0 refs/tags/v3.12.0:refs/tags/audit-upstream-v3.12.0
+          mkdir -p "$RUNNER_TEMP/point1-sources/patches"
+          cd "$GITHUB_WORKSPACE"
+          git archive --format=tar.gz --output="$RUNNER_TEMP/point1-sources/hub.tar.gz" e4b1962cb4d61d36a7a87701180fc97a636dfc7d
+          git archive --format=tar.gz --output="$RUNNER_TEMP/point1-sources/stable.tar.gz" refs/tags/audit-upstream-v3.12.0
+          git archive --format=tar.gz --output="$RUNNER_TEMP/point1-sources/previous.tar.gz" refs/tags/audit-upstream-v3.11.0
+          git show e4b1962cb4d61d36a7a87701180fc97a636dfc7d:docs/1.1.2-upstream-batch-register.json > "$RUNNER_TEMP/point1-sources/register.json"
+          python3 - <<'PY'
+          import json,os,subprocess
+          from pathlib import Path
+          p=Path(os.environ["RUNNER_TEMP"])/"point1-sources"
+          for r in json.loads((p/"register.json").read_text()):
+              sha=r["sha"]
+              parent=subprocess.check_output(["git","rev-parse",sha+"^1"],text=True).strip()
+              raw=subprocess.check_output(["git","diff","--binary","--full-index","--no-renames",parent,sha])
+              (p/"patches"/f"{r['number']:03d}.patch").write_bytes(raw)
+          PY
+      - uses: actions/upload-artifact@v6
+        with:
+          name: point1-source-checkout
+          path: ${{ runner.temp }}/point1-sources/
+          retention-days: 1
