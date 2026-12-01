@@ -440,8 +440,8 @@
     "status": "REVIEW_CONFLICT",
     "detail": "Whole patch does not apply cleanly; no partial hunks applied.",
     "second_status": "THREE_WAY_CONFLICT",
-    "review_status": null,
-    "review_detail": null,
+    "review_status": "PRESENT_REVIEWED",
+    "review_detail": "Association response cancellation already present; final udp_associations.go matches stable.",
     "third_status": "SOURCE_CONFLICT",
     "source_diff_count": 1,
     "protected_diff_count": 0
@@ -2712,8 +2712,8 @@
     "status": "REVIEW_CONFLICT",
     "detail": "Whole patch does not apply cleanly; no partial hunks applied.",
     "second_status": "THREE_WAY_CONFLICT",
-    "review_status": null,
-    "review_detail": null,
+    "review_status": "PORTED_PENDING_FULL_CI",
+    "review_detail": "Typed remote STOP_SENDING detection and regression test, with association cancellation retained.",
     "third_status": "SOURCE_CONFLICT",
     "source_diff_count": 3,
     "protected_diff_count": 0
@@ -3130,8 +3130,8 @@
     "status": "REVIEW_CONFLICT",
     "detail": "Whole patch does not apply cleanly; no partial hunks applied.",
     "second_status": "THREE_WAY_CONFLICT",
-    "review_status": null,
-    "review_detail": null,
+    "review_status": "PORTED_PENDING_FULL_CI",
+    "review_detail": "MTProto fronting SNI gate and traffic accounting ported; preserved local quota-reset API and process identity guard.",
     "third_status": "SOURCE_CONFLICT",
     "source_diff_count": 6,
     "protected_diff_count": 0
@@ -3143,8 +3143,8 @@
     "status": "REVIEW_CONFLICT",
     "detail": "Whole patch does not apply cleanly; no partial hunks applied.",
     "second_status": "THREE_WAY_CONFLICT",
-    "review_status": null,
-    "review_detail": null,
+    "review_status": "PORTED_PENDING_FULL_CI",
+    "review_detail": "MTProto client IP tracking and IP-limit integration ported with regressions.",
     "third_status": "SOURCE_CONFLICT",
     "source_diff_count": 4,
     "protected_diff_count": 0
