@@ -76,3 +76,7 @@ These have their own settings groups and pages:
   Email (SMTP) notifications are also configurable (host, port, encryption,
   recipients) with the same event types as the Telegram bot.
 </Callout>
+
+### External traffic notifications
+
+The **External traffic inform interval** in Settings → Integrations accepts 5–3600 seconds (default: 5). It controls webhook delivery, not the five-second accounting and quota poll. Each batch contains accumulated per-client and per-tag deltas. Delivery is asynchronous, with a three-second timeout; failed batches are dropped, not retried. Pending deltas are held in memory and are lost when notification delivery is disabled or the panel stops. A valid HTTP(S) URL is required when the integration is enabled.

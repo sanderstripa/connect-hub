@@ -19,6 +19,57 @@ concurrency:
   group: connect-hub-${{ github.ref }}-${{ inputs.release_check || false }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
+  postgres-node-counter-reset:
+    if: ${{ !inputs.release_check && !inputs.runtime_artifact_run }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: xui_durable
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d xui_durable"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      XUI_DB_TYPE: postgres
+      XUI_DB_DSN: "host=127.0.0.1 port=5432 user=postgres password=postgres dbname=xui_durable sslmode=disable"
+      CONNECT_HUB_TEST_CORE: '0'
+      CGO_ENABLED: '1'
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - name: Stub embedded frontend for backend regressions
+        run: mkdir -p internal/web/dist && touch internal/web/dist/.gitkeep
+      - name: Execute all four PostgreSQL regressions
+        run: |
+          set -o pipefail
+          go test -p 1 ./internal/web/service ./internal/database -run '^(TestNodeFrozenDip_|TestMigrateNodeClientTrafficDippedWhileFrozenColumn$)' -count=1 -v | tee /tmp/postgres-node-counter-reset.log
+          passed=$(grep -c -- '^--- PASS' /tmp/postgres-node-counter-reset.log || true)
+          test "$passed" -eq 4
+  docs-subscription-parity:
+    if: ${{ !inputs.release_check && !inputs.runtime_artifact_run }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+      - name: Install documentation dependencies and run subscription regressions
+        working-directory: docs
+        run: |
+          corepack enable
+          pnpm install --frozen-lockfile
+          pnpm exec vitest run lib/xray/subscription.test.ts
   scripts:
     runs-on: ubuntu-24.04
     steps:
