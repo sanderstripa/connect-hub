@@ -13,6 +13,7 @@ import tempfile
 import time
 import urllib.parse
 import urllib.request
+import zipfile
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 PREVIOUS_SHA256 = 'efa15d570884e5e52056f965a607eb0034a8619c906f1ce4cfaac7d8756c1259'
@@ -25,6 +26,8 @@ if CHECK_XRAY:
     PREVIOUS_SHA256 = '09af69511b83523e9430cd80c038e8dce9ac85b62f97535baca0657eec7ee5a3'
     PREVIOUS_URL = PREVIOUS_URL.replace('v1.0.9/', 'v1.1.1/')
 XRAY_BIN = '/opt/connect-hub/current/bin/xray-linux-amd64'
+XRAY_FIXTURE_URL = 'https://github.com/XTLS/Xray-core/releases/download/v26.10.31/Xray-linux-64.zip'
+XRAY_FIXTURE_SHA256 = 'e4bd9119f50ae7c41658b1abd0679ae06f98bd864a2907ff33f2f2cf7081b214'
 ACCESS = '/etc/connect-hub/initial-access.txt'
 BIN = '/opt/connect-hub/current/connect-hub'
 
@@ -70,6 +73,38 @@ def login(credentials):
     request('login', {'username': credentials['USERNAME'], 'password': credentials['PASSWORD']}, form=True)
     csrf = request('csrf-token')
     return request
+
+
+def select_xray_fixture(temp):
+    # Test the panel installer independently of the OLD panel's unauthenticated
+    # GitHub release-list API. The actual updater has its own checksum, swap and
+    # rollback regressions in server_xray_update_test.go.
+    req = urllib.request.Request(XRAY_FIXTURE_URL, headers={'User-Agent': 'Connect-Hub-upgrade-test'})
+    for attempt in range(3):
+        try:
+            with urllib.request.urlopen(req, timeout=120) as response:
+                data = response.read(64 * 1024 * 1024 + 1)
+            break
+        except OSError:
+            if attempt == 2:
+                raise
+            time.sleep(2 ** attempt)
+    assert hashlib.sha256(data).hexdigest() == XRAY_FIXTURE_SHA256, 'Official Xray fixture checksum mismatch'
+    archive_path = temp / 'selected-xray.zip'
+    archive_path.write_bytes(data)
+    with zipfile.ZipFile(archive_path) as archive:
+        for name in ('xray', 'geoip.dat', 'geosite.dat'):
+            path = temp / name
+            path.write_bytes(archive.read(name))
+            assert path.stat().st_size
+    sudo('systemctl', 'stop', 'connect-hub')
+    try:
+        sudo('install', '-m', '0755', temp / 'xray', XRAY_BIN)
+        for name in ('geoip.dat', 'geosite.dat'):
+            sudo('install', '-m', '0644', temp / name, '/opt/connect-hub/current/bin/' + name)
+        assert 'Xray 26.10.31 ' in sudo(XRAY_BIN, '-version')
+    finally:
+        sudo('systemctl', 'start', 'connect-hub')
 
 
 def main():
@@ -119,8 +154,9 @@ process.stdout.write(JSON.stringify(inbound));
             assert saved_key
 
             if CHECK_XRAY:
-                # Select a real official release different from the candidate's bundled core.
-                api('panel/api/server/installXray/v26.10.31', {})
+                # Install a real checksum-pinned official release, independent of the GitHub API.
+                select_xray_fixture(temp)
+                assert client(inbound(login(credentials)))['sudokuKey'] == saved_key
                 assert 'Xray 26.10.31 ' in sudo(XRAY_BIN, '-version')
                 selected = sudo('sha256sum', XRAY_BIN).split()[0]
                 geodata = {name: sudo('sha256sum', '/opt/connect-hub/current/bin/' + name).split()[0]
