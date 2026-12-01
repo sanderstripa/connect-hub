@@ -28,8 +28,12 @@ func localRuntimeOnCore(t *testing.T, cfg *xray.Config) (*core.Instance, *xray.P
 		xrayState.result = previousResult
 		xrayState.mu.Unlock()
 	})
-	deps := (&XrayService{}).LocalRuntimeDeps()
-	deps.APIPort = func() int { return cfg.InboundConfigs[0].Port }
+	svc := &XrayService{}
+	deps := runtime.LocalDeps{
+		APIPort: func() int { return cfg.InboundConfigs[0].Port },
+		SetNeedRestart: svc.SetToNeedRestart,
+		RequestReconcile: svc.SetToNeedReconcile,
+	}
 	return instance, process, runtime.NewLocal(deps)
 }
 
