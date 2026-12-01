@@ -14,6 +14,7 @@ import time
 import urllib.parse
 import urllib.request
 import zipfile
+from download import download
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 PREVIOUS_SHA256 = 'efa15d570884e5e52056f965a607eb0034a8619c906f1ce4cfaac7d8756c1259'
@@ -79,16 +80,7 @@ def select_xray_fixture(temp):
     # Test the panel installer independently of the OLD panel's unauthenticated
     # GitHub release-list API. The actual updater has its own checksum, swap and
     # rollback regressions in server_xray_update_test.go.
-    req = urllib.request.Request(XRAY_FIXTURE_URL, headers={'User-Agent': 'Connect-Hub-upgrade-test'})
-    for attempt in range(3):
-        try:
-            with urllib.request.urlopen(req, timeout=120) as response:
-                data = response.read(64 * 1024 * 1024 + 1)
-            break
-        except OSError:
-            if attempt == 2:
-                raise
-            time.sleep(2 ** attempt)
+    data = download(XRAY_FIXTURE_URL, user_agent='Connect-Hub-upgrade-test', limit=64 << 20)
     assert hashlib.sha256(data).hexdigest() == XRAY_FIXTURE_SHA256, 'Official Xray fixture checksum mismatch'
     archive_path = temp / 'selected-xray.zip'
     archive_path.write_bytes(data)
@@ -114,9 +106,7 @@ def main():
     with tempfile.TemporaryDirectory(prefix='connect-hub-103-upgrade-') as directory:
         temp = pathlib.Path(directory)
         previous = temp / 'previous.tar.gz'
-        req = urllib.request.Request(PREVIOUS_URL, headers={'User-Agent': 'Connect-Hub-upgrade-test'})
-        with urllib.request.urlopen(req, timeout=120) as response:
-            previous.write_bytes(response.read())
+        previous.write_bytes(download(PREVIOUS_URL, user_agent='Connect-Hub-upgrade-test'))
         assert hashlib.sha256(previous.read_bytes()).hexdigest() == PREVIOUS_SHA256
         previous_install = temp / 'install.sh'
         with tarfile.open(previous) as archive:
