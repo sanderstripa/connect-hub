@@ -330,3 +330,31 @@ func TestServerUsageInfoShowsUnavailableMetrics(t *testing.T) {
 		})
 	}
 }
+
+// Client details include node-supplied names and remarks. The localized
+// attached-inbounds line must escape them exactly once, like the email.
+func TestClientInfoEscapesNodeValues(t *testing.T) {
+	tb := initReportDB(t)
+	draftLocalizer(t,
+		&i18n.Message{ID: "tgbot.messages.email", Other: "Email: {{ .Email }}\r\n"},
+		&i18n.Message{ID: "tgbot.messages.attachedInbounds", Other: "Inbounds: {{ .Inbounds }}\r\n"},
+	)
+	remark := "<b>node</b>"
+	email := "<b>zz</b>"
+	seedReportClients(t, remark, []string{email})
+	var traffic xray.ClientTraffic
+	if err := database.GetDB().Where("email = ?", email).First(&traffic).Error; err != nil {
+		t.Fatal(err)
+	}
+	out := tb.clientInfoMsg(&traffic, true, false, false, true, true, false)
+	for _, raw := range []string{remark, email, "&amp;lt;b&amp;gt;"} {
+		if strings.Contains(out, raw) {
+			t.Errorf("client info contains raw or double-escaped data %q: %q", raw, out)
+		}
+	}
+	for _, want := range []string{"&lt;b&gt;zz&lt;/b&gt;", "&lt;b&gt;node&lt;/b&gt;"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("client info does not contain %q: %q", want, out)
+		}
+	}
+}

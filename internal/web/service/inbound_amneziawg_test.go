@@ -755,3 +755,29 @@ func TestUpdateKeepsTheRecordsForwardedPortsCurrent(t *testing.T) {
 		t.Fatalf("inbound forwardedPorts after a re-save of the record = %q, want 8022", got)
 	}
 }
+
+// The lower-level inbound API also accepts partial metadata edits. It must
+// not interpret an omitted port-forwarding field as a withdrawal.
+func TestInboundClientEditWithoutForwardedPortsKeepsForward(t *testing.T) {
+	setupBulkDB(t)
+	inboundSvc := &InboundService{}
+	svc := &ClientService{}
+	ib, _ := seedForwardedPortsClient(t, "fp@x", "8022")
+	data := &model.Inbound{
+		Id: ib.Id,
+		Settings: `{"clients":[{"email":"fp@x","enable":true,"comment":"metadata only"}]}`,
+	}
+	if _, err := svc.UpdateInboundClient(inboundSvc, data, "fp@x"); err != nil {
+		t.Fatal(err)
+	}
+	if got := inboundForwardedPorts(t, inboundSvc, ib.Id, "fp@x"); got != "8022" {
+		t.Fatalf("omitted forwardedPorts = %q, want 8022", got)
+	}
+	data.Settings = `{"clients":[{"email":"fp@x","enable":true,"forwardedPorts":""}]}`
+	if _, err := svc.UpdateInboundClient(inboundSvc, data, "fp@x"); err != nil {
+		t.Fatal(err)
+	}
+	if got := inboundForwardedPorts(t, inboundSvc, ib.Id, "fp@x"); got != "" {
+		t.Fatalf("explicit empty forwardedPorts = %q, want none", got)
+	}
+}

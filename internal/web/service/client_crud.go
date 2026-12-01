@@ -959,7 +959,16 @@ func (s *ClientService) update(inboundSvc *InboundService, id int, updated model
 		if err := validateAmneziaWGClientWrite(inbound, []model.Client{clientForInbound}, existing.Email); err != nil {
 			return false, fmt.Errorf("inbound %d: %w", ibId, err)
 		}
-		settingsPayload, mErr := json.Marshal(map[string][]model.Client{"clients": {clientWithInboundFlow(clientForInbound, inbound)}})
+		// Keep omitted and explicitly empty forwardedPorts distinct even though
+		// Connect Hub's persisted Client uses a string with omitempty.
+		wireClient := struct {
+			model.Client
+			ForwardedPorts *string `json:"forwardedPorts,omitempty"`
+		}{Client: clientWithInboundFlow(clientForInbound, inbound)}
+		if inbound.Protocol == model.AmneziaWG && forwardedPortsSpecified {
+			wireClient.ForwardedPorts = &clientForInbound.ForwardedPorts
+		}
+		settingsPayload, mErr := json.Marshal(map[string][]any{"clients": {wireClient}})
 		if mErr != nil {
 			return false, mErr
 		}

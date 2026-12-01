@@ -888,8 +888,22 @@ func (s *ClientService) UpdateInboundClient(inboundSvc *InboundService, data *mo
 		if clients[0].KeepAlive == nil {
 			clients[0].KeepAlive = old.KeepAlive
 		}
-		// The editable AWG spec uses a string, not an optional pointer.
-		// Empty here explicitly withdraws the previous port-forwarding rules.
+		// Omitted fields on a metadata-only edit keep that inbound's own
+		// forwarding spec; an explicit empty or null value withdraws it.
+		if oldInbound.Protocol == model.AmneziaWG {
+			specified := false
+			if entry, ok := interfaceClients[0].(map[string]any); ok {
+				for key := range entry {
+					if strings.EqualFold(key, "forwardedPorts") {
+						specified = true
+						delete(entry, key)
+					}
+				}
+			}
+			if !specified {
+				clients[0].ForwardedPorts = old.ForwardedPorts
+			}
+		}
 	}
 	for i, c := range clients {
 		previousEmail := c.Email
