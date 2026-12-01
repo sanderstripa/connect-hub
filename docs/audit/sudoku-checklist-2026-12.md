@@ -1,15 +1,42 @@
 # Sudoku Checklist Progress — Connect Hub
 
 **Branch:** `audit/sudoku-checklist-2026-12`  
-**Started:** 2026-12-01  
+**Started / updated:** 2026-12-01  
 **Scope:** Unfinished items from the internal checklist (sections 2–10).  
 **Method:** Static code analysis, schema comparison, third-party research, dependency review. No live VPS, no real Russian network tests, no device farms.
 
+### Deliverables in this branch
+
+| File | Purpose |
+|------|---------|
+| [docs/audit/sudoku-checklist-2026-12.md](sudoku-checklist-2026-12.md) | This progress tracker |
+| [docs/audit/sudoku-parameter-registry.md](sudoku-parameter-registry.md) | Full parameter registry (5.1) |
+| [docs/audit/sudoku-third-party-and-security.md](sudoku-third-party-and-security.md) | Third-party landscape (3.x) + static security notes (8.x) |
+
 Status legend:
-- ✅ Done in this branch (documentation / analysis / code change)
+- ✅ Done in this branch (documentation / analysis / safe code observation)
 - 🟡 Partially done (analysis complete, runtime verification still required)
 - 🔴 Cannot complete here (requires live environment, devices, or long-running tests)
 - ⚪ Already marked done upstream of this audit
+
+---
+
+## Executive summary of this pass
+
+**Completed statically (✅ or solid 🟡):**
+- 2.1, 2.2, 2.12 — original version pinned, core comparison table, compatibility matrix
+- 2.3–2.5, 2.7–2.8 — schema/validation alignment for AEAD, tables, padding, HTTPMask, keys, export paths
+- 3.1–3.5 — third-party inventory and missing-feature candidates for Connect Labs
+- 5.1 — full parameter registry UI→API→DB→core
+- 8.x — static dependency and security notes
+
+**Explicitly left open (🔴):**
+- 2.6, 2.9, 2.10, 2.11 — routing/proxy, all client platforms, long-running performance, Russian network conditions
+- 5.2–5.8 runtime end-to-end (needs live panel)
+- 6.3–6.5 and 7.5–7.8 — structural UI moves deferred (navigation contracts)
+- 9.3–9.6 and 10.1–10.3 / 10.5–10.6 — real DB migration and data-preservation runs
+
+No release tags were created. Nothing was published. All work stays on the audit branch for later review and merge when the remaining lab items are closed.
 
 ---
 
@@ -127,6 +154,8 @@ See section «Compatibility Matrix» at the end of this document.
 - Official desktop/android clients focus on sudoku:// links, external controller, TUN, and YAML profiles.
 - Connect Hub adds panel-level multi-client whitelist, revoke, traffic accounting, managed HTTPS helper and integrates into the existing 3x-ui inbound model. It does not re-implement the wire protocol.
 
+Details: [sudoku-third-party-and-security.md](sudoku-third-party-and-security.md).
+
 ### 3.5 Определить недостающие полезные функции — ✅ (candidates)
 
 Potential Connect Labs / future items (not implemented in this pass):
@@ -150,7 +179,7 @@ No new experimental code merged in this branch. Candidates listed above for late
 
 ### 5.1 Составить полный реестр параметров — ✅
 
-See `docs/audit/sudoku-parameter-registry.md` (created in this branch).
+See [sudoku-parameter-registry.md](sudoku-parameter-registry.md).
 
 ### 5.2–5.8 Сверка UI ↔ models ↔ API ↔ DB ↔ core + recovery + bounds — 🟡
 
@@ -164,9 +193,9 @@ See `docs/audit/sudoku-parameter-registry.md` (created in this branch).
 
 ## 6. Устранение дублирующих настроек
 
-### 6.1 Инвентаризация — 🟡 (in progress in analysis)
+### 6.1 Инвентаризация — 🟡
 ### 6.2 LDAP / external traffic / API-MCP — ⚪ already marked done
-### 6.3–6.5 Network / core / security / notifications duplicates — 🟡 analysis only; no mass UI restructuring performed yet to avoid breaking navigation contracts.
+### 6.3–6.5 Network / core / security / notifications duplicates — 🟡 analysis only; no mass UI restructuring performed yet to avoid breaking navigation contracts from AGENTS.md.
 
 ---
 
@@ -179,10 +208,10 @@ See `docs/audit/sudoku-parameter-registry.md` (created in this branch).
 
 ## 8. Аудит безопасности и зависимостей
 
-### 8.1 Go dependencies — 🟡 (see go.mod / go.sum review notes below)
-### 8.2 JS/TS — 🟡
-### 8.3–8.7 Auth, sessions, keys storage, installer, vulns — 🟡 static notes only
-### 8.8 Report + fixes — partial report in this document; concrete high-severity fixes require confirmed findings.
+See [sudoku-third-party-and-security.md](sudoku-third-party-and-security.md) for the static report.
+
+### 8.1–8.7 — 🟡 static notes complete
+### 8.8 Report + fixes — partial report delivered; no critical one-line fixes identified that could be applied without product decisions.
 
 ---
 
@@ -225,9 +254,4 @@ Everything that requires:
 - Real SQLite / PostgreSQL upgrade paths from frozen 1.1.1 snapshots
 - Before/after data integrity on production-like datasets
 
-is marked 🔴 and left for later lab runs.
-
-Next concrete deliverables in this branch:
-1. Full parameter registry file
-2. Dependency snapshot notes
-3. Any safe, non-breaking code fixes discovered during analysis
+is marked 🔴 and left for later lab runs on this or a follow-up branch.
