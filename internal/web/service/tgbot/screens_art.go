@@ -111,28 +111,24 @@ func (t *Tgbot) resolveScreenArtForEpoch(epoch uint64) {
 // ensureScreenArt refreshes stale cached art off the render path, at most one
 // probe in flight, so a just-uploaded picture shows without a restart.
 func (t *Tgbot) ensureScreenArt() {
-	screenArtMu.RLock()
-	fromAvatar, at := artFromAvatar, artProbedAt
-	screenArtMu.RUnlock()
-
+	// Claim the probe under the same lock as resetScreenArt, so a reset
+	// cannot race between epoch selection and taking the single-flight slot.
+	screenArtMu.Lock()
 	ttl := artRetryTTL
-	if fromAvatar {
+	if artFromAvatar {
 		ttl = artAvatarTTL
 	}
-	if time.Since(at) <= ttl {
+	if time.Since(artProbedAt) <= ttl || !artProbeRunning.CompareAndSwap(false, true) {
+		screenArtMu.Unlock()
 		return
 	}
 	epoch := artProbeEpoch.Load()
-	if !artProbeRunning.CompareAndSwap(false, true) {
-		return
-	}
-	if epoch != artProbeEpoch.Load() {
-		// resetScreenArt replaced the bot between the cache check and
-		// claiming the single-flight slot; the new bot can probe again.
-		return
-	}
+	screenArtMu.Unlock()
+
 	go func() {
 		defer func() {
+			screenArtMu.Lock()
+			defer screenArtMu.Unlock()
 			if epoch == artProbeEpoch.Load() {
 				artProbeRunning.Store(false)
 			}
