@@ -84,6 +84,15 @@ try {
     await item.waitFor({state:'visible'});
     assert.ok(await item.evaluate(el=>el.getAttribute('aria-current')==='page'),route+' was not selected');
    }
+   await page.goto(cfg.url+'panel/hub');
+   await page.getByRole('heading',{name:m.connectLabs,exact:true}).waitFor();
+   await page.locator('.settings-navigation a[aria-current="page"][href$="/hub"]').waitFor();
+   const labsState=await page.evaluate(async () => {
+    const url=new URL('panel/hub/api/status',new URL(window.X_UI_BASE_PATH,location.origin));
+    return (await (await fetch(url)).json()).obj;
+   });
+   assert.equal(labsState.mist.enabled,false);
+   assert.equal(labsState.connectCore.enabled,false);
    const network=page.locator('.settings-navigation .settings-network');
    const activeNetworkLink=route=>network.locator('a[aria-current="page"][href$="/'+route+'"]');
    for(const route of ['groups','nodes','hosts','outbound','routing']){
@@ -104,6 +113,17 @@ try {
    await activeNetworkLink('nodes').waitFor();
    await page.keyboard.press('Control+k');await page.locator('.command-palette-modal').waitFor({state:'visible'});await page.keyboard.press('Escape');
    await page.goto(cfg.url+'panel/');for(const width of widths){await page.setViewportSize({width,height:1000});await more.waitFor({state:'visible'});const r=await more.boundingBox();assert.ok(r.x>=0&&r.x+r.width<=width);await more.click();await page.getByText(i.maintenance,{exact:true}).waitFor({state:'visible'});await page.keyboard.press('Escape');}
+   for (const width of [1440,390]) {
+    await page.setViewportSize({width,height:480});
+    const header = page.locator('.app-header');
+    const before = await header.boundingBox();
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    await page.waitForFunction(() => window.scrollY > 0);
+    assert.equal((await header.boundingBox()).y,before.y);
+    assert.ok(await page.evaluate(() => document.elementFromPoint(2, 2)?.classList.contains('header-scroll-shield')));
+    await page.evaluate(() => window.scrollTo(0, 0));
+   }
+   await page.setViewportSize({width:390,height:1000});
    await page.goto(cfg.url+'panel/settings');
    await page.getByRole('button',{name:m.navigation,exact:true}).click();const drawer=page.getByRole('dialog');await drawer.waitFor();await shot(language+'-mobile-open-'+dark);await drawer.locator('.ant-menu-submenu-title').filter({hasText:m.network}).click();await drawer.getByRole('menuitem',{name:m.nodes,exact:false}).waitFor({state:'visible'});await shot(language+'-mobile-menu-'+dark);await drawer.getByRole('button',{name:strings.close,exact:true}).click();
    await page.setViewportSize({width:1440,height:1000});await shot(language+'-dashboard-'+dark);

@@ -19,7 +19,7 @@ export default function PanelLayout() {
   return (
     <MobileNavigationContext.Provider value={{ open, setOpen }}>
       <div className="panel-app">
-        <div className="mobile-header-shield" aria-hidden="true" />
+        <div className="header-scroll-shield" aria-hidden="true" />
         <AppHeader />
         <Outlet />
         <CommandPalette />

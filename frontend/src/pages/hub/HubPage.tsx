@@ -1,6 +1,7 @@
 // Connect Hub modifications, 2026-10-23. GPL-3.0.
 import { useCallback, useEffect, useState } from 'react';
 import { Card, ConfigProvider, Layout, Space, Tag, Typography } from 'antd';
+import { useTranslation } from 'react-i18next';
 import AppSidebar from '@/layouts/AppSidebar';
 import { HttpUtil } from '@/utils';
 import { useTheme } from '@/hooks/useTheme';
@@ -25,6 +26,7 @@ type State = {
   };
 };
 export default function HubPage() {
+  const { t } = useTranslation();
   const { antdThemeConfig } = useTheme();
   const [state, setState] = useState<State>();
   const refresh = useCallback(async () => {
@@ -45,7 +47,7 @@ export default function HubPage() {
         <AppSidebar />
         <Layout className="content-shell">
           <Layout.Content className="content-area">
-            <Typography.Title level={2}>Connect. Hub</Typography.Title>
+            <Typography.Title level={2}>{t('menu.connectLabs')}</Typography.Title>
             <Typography.Paragraph>
               Connect. Hub is a self-hosted server panel built on 3x-ui, with native Sudoku,
               ordinary client management and safe independent updates.{' '}

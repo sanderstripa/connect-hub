@@ -46,6 +46,63 @@ The audit inventory (3.1–3.5) identified the candidates. Linux runtime evidenc
 
 ## 4. Xray selection and geodata
 
-The published 1.1.1 Linux archive was downloaded and matched its release checksum. In an isolated install, switching its core and geodata to the verified Xray 26.11.9 assets and updating the panel reverted Xray to 26.10.21 and changed both geodata digests. The fix in `hub/install.sh` preserves active regular Xray and geodata files during update. The same test then retained 26.11.9 and all three hashes. `hub/smoke.py` now checks the active executable version and all three byte digests across panel update. An independent configuration and systemd restart check remains pending. Status: 🟡.
+The published 1.1.1 Linux archive was downloaded and matched its release checksum. In an isolated install, switching its core and geodata to the verified Xray 26.11.9 assets and updating the panel reverted Xray to 26.10.21 and changed both geodata digests. The fix in `hub/install.sh` preserves active regular Xray and geodata files during update. The same test then retained 26.11.9 and all three hashes. `hub/smoke.py` now checks the active executable version and all three byte digests across panel update. Two subsequent real panel launches kept Xray running at 26.11.9, retained a non-default Xray template, and preserved the three hashes. A hosted systemd test remains pending. Status: 🟡.
 
-Sections 5–14 remain open until the corresponding runtime or review evidence is recorded. No 1.1.2 tag or stable release has been created.
+## 5. Parameter paths
+
+| Item | Current evidence | Status |
+| --- | --- | --- |
+| 5.1 | Imported Sudoku registry. A panel-wide registry is still incomplete. | 🟡 |
+| 5.2–5.8 | Live browser CRUD and API validation covered Sudoku fields. Live core forwarding, exported settings, stable keys, migration and restart are recorded above and below. Go tests passed for subscription ordering and node defaults, DNS tunnel profile round trip, client plan revisions and the geodata location. Network interface validation was blocked by the netlink restriction. Other settings, ranges and upgrade paths remain open. | 🟡 |
+| 5.9 | Runtime evidence is recorded in this tracker. A field-by-field end-to-end matrix for every approved parameter is still missing. | 🟡 |
+
+## 6. Duplicate settings
+
+| Item | Current evidence | Status |
+| --- | --- | --- |
+| 6.1 | Reviewed settings write sites. Each of the 192 literal fields passed to `updateSetting` is written in one settings component. Dynamic fields and other surfaces need further review. | 🟡 |
+| 6.2 | LDAP and External Traffic are under General. MCP is under Security and API documentation is separately linked under Settings. Source inspection confirms one editor per named setting. Full function-level checks remain open. | 🟡 |
+| 6.3–6.5 | Reviewed Network, Xray, Security and Notifications organization. The inventory and runtime coverage do not establish that all duplicates are resolved. | 🟡 |
+
+## 7. Navigation
+
+| Item | Current evidence | Status |
+| --- | --- | --- |
+| 7.1–7.4 | Groups is under Network. Logs, Assistant and Appearance are under Settings. Existing browser acceptance passed in RU/EN, both themes, and six widths. The global theme control is present in the header. | ✅ |
+| 7.5–7.8 | Browser acceptance covered network pages, route back/forward, mobile drawer, Xray pages, settings, and Dashboard maintenance dialogs. Full access-control matrix remains open. | 🟡 |
+
+## 8. Security and dependencies
+
+| Item | Current evidence | Status |
+| --- | --- | --- |
+| 8.1 | `govulncheck` found a reachable [GO-2026-6278](https://pkg.go.dev/vuln/GO-2026-6278) in gorilla/websocket v1.5.3. Upgraded to the advisory's fixed version in `go.mod` and `go.sum`. Rescan reported zero reachable findings and one finding in a required module without a reported call path. | ✅ |
+| 8.2 | Ran OSV Scanner locally against all 768 lockfile entries using a downloaded public advisory database. Updated the two affected development dependencies, glob to 14.0.7 and ws to 8.23.1. The offline rescan found no affected entries. | ✅ |
+| 8.3–8.7 | Real login, session-cookie separation, CSRF, Sudoku credential-scoped exports and revocation, release and sidecar checksum verification, and wrong-checksum rejection were exercised. WebSocket, MCP, Discord and panel service regression packages passed. The controller package was blocked by network-interface enumeration. Full coverage of tokens, permissions, controllers, secrets, logging and installer security remains open. | 🟡 |
+| 8.8 | This tracker records the confirmed fix and retest. The remaining security verification is pending. | 🟡 |
+
+## 9. Upgrade from 1.1.1
+
+| Item | Current evidence | Status |
+| --- | --- | --- |
+| 9.1–9.2 | Downloaded the published Linux v1.1.1 package and verified its SHA-256 against the published manifest. Initialized isolated SQLite and PostgreSQL 19 databases with the actual 1.1.1 panel. | ✅ |
+| 9.3 | SQLite installed through the managed installer, updated to a distinct development build, started twice, matched every test inbound snapshot, and retained a SQLite backup. Final 1.1.2 remains pending. | 🟡 |
+| 9.4 | PostgreSQL was bound only to loopback with Unix sockets disabled in the sandbox. 1.1.1 created test rows, the updated panel started twice, and the snapshots matched. No unintended SQLite data file appeared. PostgreSQL dump and restore remain open. | 🟡 |
+| 9.5 | A wrong package checksum was rejected before switching the active revision. The original process then booted and read the unchanged fixtures. Interrupted migration, after-activation rollback and PostgreSQL restore remain open. | 🟡 |
+| 9.6 | The real published release was the source for both runs. The target was a development build, so 1.1.1 → final 1.1.2 is still open. | 🟡 |
+
+## 10. Data preservation
+
+| Item | Current evidence | Status |
+| --- | --- | --- |
+| 10.1–10.3 | Two independent Sudoku inbounds and three synthetic device keys were created by 1.1.1 on each database. Settings, IDs, key and revocation data matched after two candidate starts. Existing connections forwarded TCP and UDP and the revoked key was still denied. The versioned test is `hub/upgrade-1.1.1-smoke.py`. Other protocols, certificates, subscriptions and tokens require additional runs. | 🟡 |
+| 10.4 | The installed Xray version, active geodata and selected template survived the direct installer update and two panel launches. | ✅ |
+| 10.5–10.6 | Original credentials authenticated after update. Other settings, traffic history, expiration, theme preferences and Labs data have not been compared across the complete upgrade matrix. | 🟡 |
+
+## 11–14. Installation, interface, Labs and release
+
+| Item | Current evidence | Status |
+| --- | --- | --- |
+| 11 | Built and checksum-verified a Linux development archive. Disposable no-service install, repeated fresh install refusal, wrong-checksum refusal, package update and panel restart were exercised. Hosted systemd, reboot, opt-in BBR and swap require hosted CI. | 🟡 |
+| 12 | Existing Playwright browser suite passed in Chromium 158, including Overview, Connections, settings and both themes, six viewport widths and RU/EN. Added a scroll shield for the desktop header. On the changed build, targeted browser checks passed with header position and top-layer hit testing at 1440 and 390 px in both themes. The broad second suite hit a timeout closing a Dashboard modal before the new checks. Full device coverage remains open. | 🟡 |
+| 13 | MIST remains a server-reported unavailable experiment. The existing Hub page is now reachable from Settings as Connect Labs and retains its saved route. Targeted Chromium verified the desktop and mobile entry and both experiments' disabled defaults. Runtime enabling and upgrade preservation remain open. | 🟡 |
+| 14 | Production frontend and backend built, Debian package built, and [draft PR #55](https://github.com/sanderstripa/connect-hub/pull/55) started CI. Release-blocking scenarios listed above still need confirmation. No 1.1.2 tag or stable release has been created. | 🟡 |
