@@ -596,6 +596,9 @@ func (s *SettingService) SetListen(ip string) error {
 	if err = checkPanelTunnelPort(database.GetDB(), ip, port); err != nil {
 		return err
 	}
+	if err := s.checkListenerSetting("webListen", ip); err != nil {
+		return err
+	}
 	return s.setString("webListen", ip)
 }
 
@@ -796,6 +799,9 @@ func (s *SettingService) SetPort(port int) error {
 		return err
 	}
 	if err = checkPanelTunnelPort(database.GetDB(), listen, port); err != nil {
+		return err
+	}
+	if err := s.checkListenerSetting("webPort", strconv.Itoa(port)); err != nil {
 		return err
 	}
 	return s.setInt("webPort", port)
@@ -1890,6 +1896,14 @@ func (s *SettingService) UpdateAllSetting(allSetting *entity.AllSetting, clears 
 		return err
 	}
 	if err := checkPanelTunnelPort(database.GetDB(), allSetting.SubListen, allSetting.SubPort); err != nil {
+		return err
+	}
+
+	listeners, err := allSettingListeners(allSetting)
+	if err != nil {
+		return err
+	}
+	if err := checkPanelListenersFree(database.GetDB(), listeners); err != nil {
 		return err
 	}
 

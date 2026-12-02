@@ -1965,6 +1965,14 @@ func (s *ServerService) ImportDB(file multipart.File, keepHostSettings bool) err
 		return common.NewErrorf("This file cannot be imported: %v", err)
 	}
 
+	var keptSettings hostBoundSnapshot
+	if keepHostSettings {
+		keptSettings = captureHostBoundSettings()
+	}
+	if err = checkSQLiteRestoreListeners(tempPath, keptSettings); err != nil {
+		return err
+	}
+
 	xrayStopped := true
 	defer func() {
 		if xrayStopped {
@@ -1975,11 +1983,6 @@ func (s *ServerService) ImportDB(file multipart.File, keepHostSettings bool) err
 	}()
 	if errStop := s.stopXrayService(XrayOriginDatabaseRestore); errStop != nil {
 		logger.Warningf("Failed to stop Xray before DB import: %v", errStop)
-	}
-
-	var keptSettings hostBoundSnapshot
-	if keepHostSettings {
-		keptSettings = captureHostBoundSettings()
 	}
 
 	if errClose := database.CloseDB(); errClose != nil {
@@ -2249,6 +2252,14 @@ func (s *ServerService) restorePostgresDump(file multipart.File, keepHostSetting
 		return err
 	}
 
+	var keptSettings hostBoundSnapshot
+	if keepHostSettings {
+		keptSettings = captureHostBoundSettings()
+	}
+	if err := checkPgDumpRestoreListeners(bin, tempPath, keptSettings); err != nil {
+		return err
+	}
+
 	xrayStopped := true
 	defer func() {
 		if xrayStopped {
@@ -2259,11 +2270,6 @@ func (s *ServerService) restorePostgresDump(file multipart.File, keepHostSetting
 	}()
 	if errStop := s.stopXrayService(XrayOriginDatabaseRestore); errStop != nil {
 		logger.Warningf("Failed to stop Xray before DB restore: %v", errStop)
-	}
-
-	var keptSettings hostBoundSnapshot
-	if keepHostSettings {
-		keptSettings = captureHostBoundSettings()
 	}
 
 	if errClose := database.CloseDB(); errClose != nil {
@@ -2326,6 +2332,14 @@ func (s *ServerService) migrateSQLiteIntoPostgres(file multipart.File, isSQLDump
 		return common.NewErrorf("This file cannot be imported: %v", err)
 	}
 
+	var keptSettings hostBoundSnapshot
+	if keepHostSettings {
+		keptSettings = captureHostBoundSettings()
+	}
+	if err := checkSQLiteRestoreListeners(dbPath, keptSettings); err != nil {
+		return err
+	}
+
 	xrayStopped := true
 	defer func() {
 		if xrayStopped {
@@ -2336,11 +2350,6 @@ func (s *ServerService) migrateSQLiteIntoPostgres(file multipart.File, isSQLDump
 	}()
 	if errStop := s.stopXrayService(XrayOriginDatabaseRestore); errStop != nil {
 		logger.Warningf("Failed to stop Xray before DB restore: %v", errStop)
-	}
-
-	var keptSettings hostBoundSnapshot
-	if keepHostSettings {
-		keptSettings = captureHostBoundSettings()
 	}
 
 	if errClose := database.CloseDB(); errClose != nil {
