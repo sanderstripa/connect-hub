@@ -86,8 +86,8 @@ The published 1.1.1 Linux archive was downloaded and matched its release checksu
 | --- | --- | --- |
 | 9.1–9.2 | Downloaded the published Linux v1.1.1 package and verified its SHA-256 against the published manifest. Initialized isolated SQLite and PostgreSQL 19 databases with the actual 1.1.1 panel. | ✅ |
 | 9.3 | SQLite installed through the managed installer, updated to a distinct development build, started twice, matched every test inbound snapshot, and retained a SQLite backup. Final 1.1.2 remains pending. | 🟡 |
-| 9.4 | PostgreSQL was bound only to loopback with Unix sockets disabled in the sandbox. 1.1.1 created test rows, the updated panel started twice, and the snapshots matched. No unintended SQLite data file appeared. PostgreSQL dump and restore remain open. | 🟡 |
-| 9.5 | A wrong package checksum was rejected before switching the active revision. The original process then booted and read the unchanged fixtures. Interrupted migration, after-activation rollback and PostgreSQL restore remain open. | 🟡 |
+| 9.4 | PostgreSQL was bound only to loopback with Unix sockets disabled in the sandbox. 1.1.1 created test rows, the updated panel started twice, and the snapshots matched. No unintended SQLite data file appeared. PostgreSQL 17.12 also passed with a real PGDMP archive from the published panel and pg_restore into the disposable database. The post-restore candidate returned the original records. The application accepted a keyword-style DSN for normal connections, but backup rejected it. The successful test uses the documented PostgreSQL URL. | 🟡 |
+| 9.5 | A wrong package checksum was rejected before switching the active revision. The original process then booted and read the unchanged fixtures. An interruption during migration and after-activation rollback still need verification. | 🟡 |
 | 9.6 | The real published release was the source for both runs. The target was a development build, so 1.1.1 → final 1.1.2 is still open. | 🟡 |
 
 ## 10. Data preservation

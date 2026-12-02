@@ -85,7 +85,7 @@ try {
     assert.ok(await item.evaluate(el=>el.getAttribute('aria-current')==='page'),route+' was not selected');
    }
    await page.goto(cfg.url+'panel/hub');
-   await page.getByRole('heading',{name:m.connectLabs,exact:true}).waitFor();
+   await page.getByRole('heading',{name:m.hub,exact:true}).waitFor();
    await page.locator('.settings-navigation a[aria-current="page"][href$="/hub"]').waitFor();
    const labsState=await page.evaluate(async () => {
     const url=new URL('panel/hub/api/status',new URL(window.X_UI_BASE_PATH,location.origin));

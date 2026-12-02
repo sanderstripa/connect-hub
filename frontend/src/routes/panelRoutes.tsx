@@ -85,7 +85,7 @@ export const PANEL_ROUTES: PanelRoute[] = [
   { path: '/settings', titleKey: 'menu.settings', icon: SettingOutlined, component: SettingsPage },
   { path: '/xray', titleKey: 'menu.xray', icon: ToolOutlined, component: XrayPage },
   { path: '/api-docs', titleKey: 'menu.apiDocs', icon: ApiOutlined, component: ApiDocsPage },
-  { path: '/hub', titleKey: 'menu.connectLabs', icon: ToolOutlined, component: HubPage },
+  { path: '/hub', titleKey: 'menu.hub', icon: ToolOutlined, component: HubPage },
 ];
 
 export const PANEL_ROUTE_PATHS = PANEL_ROUTES.map((route) => route.path);

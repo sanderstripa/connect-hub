@@ -132,7 +132,7 @@ export default function AppSidebar({ header = false }: { header?: boolean }) {
       { key: '/logs', icon: <FileTextOutlined aria-hidden />, label: t('menu.logs') },
       { key: '/assistant', icon: <RobotOutlined aria-hidden />, label: t('menu.assistant') },
       { key: '/api-docs', icon: <ApiOutlined aria-hidden />, label: t('menu.apiDocs') },
-      { key: '/hub', icon: <ToolOutlined aria-hidden />, label: t('menu.connectLabs') },
+      { key: '/hub', icon: <ToolOutlined aria-hidden />, label: t('menu.hub') },
     );
     return children;
   }, [t, showSubFormats, showSubBalancers]);
