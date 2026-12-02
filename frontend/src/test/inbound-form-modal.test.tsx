@@ -604,7 +604,9 @@ describe('InboundFormModal', () => {
         : { success: true, msg: '', obj: {} },
     );
     post.mockClear();
-    await renderCloneLikeEdit(cloneLikeVlessInbound('example.com:443'));
+    await act(async () => {
+      renderCloneLikeEdit(cloneLikeVlessInbound('example.com:443'));
+    });
 
     fireEvent.click(screen.getByRole('tab', { name: 'Security' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Switch to this now' }));
@@ -740,5 +742,134 @@ describe('InboundFormModal', () => {
     cleanup();
     renderCloneLikeEdit(cloneLikeVlessInbound('example.com:443'));
     expect(document.getElementById('inbound-enable')).toBeNull();
+  });
+});
+
+describe('VLESS fallback safety', () => {
+  it('disables adding fallbacks with server decryption and keeps removal available', async () => {
+    vi.mocked(HttpUtil.get).mockResolvedValueOnce({
+      success: true,
+      msg: '',
+      obj: [{ dest: '8080' }],
+    });
+    const inbound = cloneLikeVlessInbound('example.com:443');
+    inbound.settings = {
+      clients: [],
+      decryption: 'mlkem768x25519plus.native.600s.key',
+      encryption: 'none',
+    };
+    await act(async () => {
+      renderCloneLikeEdit(inbound);
+    });
+    fireEvent.click(screen.getByRole('tab', { name: 'Protocol' }));
+    await waitFor(() => expect(screen.getByDisplayValue('8080')).toBeTruthy());
+    expect(
+      (screen.getByRole('button', { name: /Add fallback$/i }) as HTMLButtonElement).disabled,
+    ).toBe(true);
+    expect(screen.getByRole('button', { name: 'Delete' })).toBeTruthy();
+    expect(
+      screen.getByText(/Remove and save fallback rules before enabling VLESS decryption/),
+    ).toBeTruthy();
+  });
+  it('uses server decryption rather than outbound encryption for eligibility', async () => {
+    const inbound = cloneLikeVlessInbound('example.com:443');
+    inbound.settings = { clients: [], decryption: 'none', encryption: 'link-only-key' };
+    await act(async () => {
+      renderCloneLikeEdit(inbound);
+    });
+    fireEvent.click(screen.getByRole('tab', { name: 'Protocol' }));
+    await waitFor(() =>
+      expect(
+        (screen.getByRole('button', { name: /Add fallback$/i }) as HTMLButtonElement).disabled,
+      ).toBe(false),
+    );
+  });
+
+  it('retains unsaved fallback rows when decryption becomes incompatible', async () => {
+    messageError.mockClear();
+    const post = vi.mocked(HttpUtil.post);
+    post.mockClear();
+    await act(async () => {
+      renderCloneLikeEdit(cloneLikeVlessInbound('example.com:443'));
+    });
+    fireEvent.click(screen.getByRole('tab', { name: 'Protocol' }));
+    fireEvent.click(screen.getByRole('button', { name: /Add fallback$/i }));
+    fireEvent.change(screen.getByLabelText('Dest'), { target: { value: '8080' } });
+    fireEvent.change(screen.getByLabelText('Decryption'), {
+      target: { value: 'mlkem768x25519plus.native.600s.key' },
+    });
+    fireEvent.click(primaryButton());
+    await waitFor(() =>
+      expect(messageError).toHaveBeenCalledWith(
+        expect.stringContaining('Remove and save fallback rules'),
+      ),
+    );
+    expect(screen.getByDisplayValue('8080')).toBeTruthy();
+    expect(post).not.toHaveBeenCalled();
+  });
+
+  it('removes legacy managed rules before saving active decryption', async () => {
+    vi.mocked(HttpUtil.get).mockResolvedValueOnce({
+      success: true,
+      msg: '',
+      obj: [{ dest: '8080' }],
+    });
+    const post = vi.mocked(HttpUtil.post);
+    post.mockClear();
+    const inbound = cloneLikeVlessInbound('example.com:443');
+    inbound.settings = {
+      clients: [],
+      decryption: 'mlkem768x25519plus.native.600s.key',
+      encryption: 'none',
+    };
+    await act(async () => {
+      renderCloneLikeEdit(inbound);
+    });
+    fireEvent.click(screen.getByRole('tab', { name: 'Protocol' }));
+    await waitFor(() => expect(screen.getByDisplayValue('8080')).toBeTruthy());
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    fireEvent.click(primaryButton());
+    await waitFor(() =>
+      expect(post.mock.calls.map(([url]) => url)).toEqual([
+        '/panel/api/inbounds/42/fallbacks',
+        '/panel/api/inbounds/update/42',
+      ]),
+    );
+    expect(post.mock.calls[0][1]).toEqual({ fallbacks: [] });
+  });
+
+  it('keeps the draft open when saving fallback rules fails', async () => {
+    messageError.mockClear();
+    const post = vi.mocked(HttpUtil.post);
+    post
+      .mockResolvedValueOnce({ success: true, msg: '', obj: { id: 42 } })
+      .mockResolvedValueOnce({ success: false, msg: 'save failed', obj: null });
+    const onClose = vi.fn();
+    const onSaved = vi.fn();
+    const inbound = cloneLikeVlessInbound('example.com:443');
+    renderWithProviders(
+      <InboundFormModal
+        open
+        mode="edit"
+        dbInbound={inbound}
+        dbInbounds={[inbound]}
+        availableNodes={[]}
+        onClose={onClose}
+        onSaved={onSaved}
+      />,
+    );
+    await act(async () => {});
+    fireEvent.click(screen.getByRole('tab', { name: 'Protocol' }));
+    fireEvent.click(screen.getByRole('button', { name: /Add fallback$/i }));
+    fireEvent.change(screen.getByLabelText('Dest'), { target: { value: '8080' } });
+    fireEvent.click(primaryButton());
+    await waitFor(() =>
+      expect(messageError).toHaveBeenCalledWith(
+        expect.stringContaining('Could not load or save fallback rules'),
+      ),
+    );
+    expect(onClose).not.toHaveBeenCalled();
+    expect(onSaved).not.toHaveBeenCalled();
+    expect(screen.getByDisplayValue('8080')).toBeTruthy();
   });
 });
