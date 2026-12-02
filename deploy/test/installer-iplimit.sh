@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Exercise installer decisions without changing packages, services, or firewall rules.
+# Exercise installer decisions. Real package checks run only in disposable containers.
 set -euo pipefail
 repo_root=$(cd "$(dirname "$0")/../.." && pwd)
 sourcefile="$repo_root/x-ui.sh"
@@ -11,6 +11,30 @@ trap 'rm -rf "$test_dir"' EXIT
 export XUI_DB_FOLDER=$test_dir
 unset CONNECT_HUB_IP_LIMIT XUI_ENABLE_FAIL2BAN
 LOGE() { printf '%s\n' "$*"; }
+if [[ ${1:-} == --real-packages ]]; then
+    [[ -f /.dockerenv && ${GITHUB_ACTIONS:-} == true && ${RUNNER_ENVIRONMENT:-} == github-hosted ]]
+    . /etc/os-release
+    release=$ID
+    [[ "$release" == debian || "$release" == ubuntu ]]
+    if iplimit_ban_tools_present; then
+        LOGE "The base image already has both tools."
+        exit 1
+    fi
+    fail2ban-client() { return 1; }
+    setup_fail2ban_iplimit() { ensure_iplimit_ban_tools; }
+    setup_fail2ban_for_lifecycle install
+    grep -Fxq 'XUI_ENABLE_FAIL2BAN=false' "$test_dir/iplimit.env"
+    if iplimit_ban_tools_present; then
+        LOGE "A fresh opt-out unexpectedly installed the tools."
+        exit 1
+    fi
+    CONNECT_HUB_IP_LIMIT=true setup_fail2ban_for_lifecycle install
+    setup_fail2ban_for_lifecycle update
+    grep -Fxq 'XUI_ENABLE_FAIL2BAN=true' "$test_dir/iplimit.env"
+    iptables --version
+    ip6tables --version
+    exit
+fi
 setup_fail2ban_iplimit() { printf 'configured\n' >> "$test_dir/setup"; }
 fail2ban-client() { return 1; }
 setup_fail2ban_for_lifecycle update

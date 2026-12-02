@@ -92,6 +92,13 @@ jobs:
       - run: python3 -m unittest discover -s hub -p '*_test.py'
       - run: bash deploy/test/installer-panel-port.sh
       - run: bash deploy/test/installer-iplimit.sh
+      - name: Install IPv4 and IPv6 IP Limit tools on clean Debian and Ubuntu images
+        timeout-minutes: 8
+        run: |
+          for image in debian:12-slim ubuntu:24.04; do
+            docker run --rm -e GITHUB_ACTIONS -e RUNNER_ENVIRONMENT \
+              -v "$PWD:/source:ro" "$image" bash /source/deploy/test/installer-iplimit.sh --real-packages
+          done
       - run: python3 hub/wizard-smoke.py
       - name: Opt-in BBR and additional swap on this disposable VM only
         run: sudo --preserve-env=GITHUB_ACTIONS,RUNNER_ENVIRONMENT python3 -B hub/system-options-smoke.py
