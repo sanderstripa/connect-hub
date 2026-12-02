@@ -42,7 +42,7 @@ Use an isolated panel with synthetic keys and an HTTP and UDP destination contro
 
 ## 3. Third-party clients
 
-The audit inventory (3.1–3.5) identified the candidates. Linux runtime evidence is in the matrix above. The existing regular Sudoku editor already has a recommended preset, custom table rotation and an external controller field. The signed Clash YAML is usable as-is in the tested mihomo build. No duplicate preset, YAML export, table editor or controller setting is needed. Hiddify CLI accepted the shape of the native JSON but could not start in this sandbox. Broader compatibility, per-client handshake metadata and external dashboard integration remain unverified. No new experiment was enabled. Status for 3.6: 🟡.
+The audit inventory (3.1–3.5, 🟡) identified the candidates. Linux runtime evidence is in the matrix above. The existing regular Sudoku editor already has a recommended preset, custom table rotation and an external controller field. The signed Clash YAML is usable as-is in the tested mihomo build. No duplicate preset, YAML export, table editor or controller setting is needed. Hiddify CLI accepted the shape of the native JSON but could not start in this sandbox. Broader compatibility, per-client handshake metadata and external dashboard integration remain unverified. No new experiment was enabled. Status for 3.6: 🟡.
 
 ## 4. Xray selection and geodata
 
@@ -87,7 +87,7 @@ The published 1.1.1 Linux archive was downloaded and matched its release checksu
 | 9.1–9.2 | Downloaded the published Linux v1.1.1 package and verified its SHA-256 against the published manifest. Initialized isolated SQLite and PostgreSQL 19 databases with the actual 1.1.1 panel. | ✅ |
 | 9.3 | SQLite installed through the managed installer, updated to a distinct development build, started twice, matched every test inbound snapshot, and retained a SQLite backup. Final 1.1.2 remains pending. | 🟡 |
 | 9.4 | PostgreSQL was bound only to loopback with Unix sockets disabled in the sandbox. 1.1.1 created test rows, the updated panel started twice, and the snapshots matched. No unintended SQLite data file appeared. PostgreSQL 17.12 also passed with a real PGDMP archive from the published panel and pg_restore into the disposable database. The post-restore candidate returned the original records. The application accepted a keyword-style DSN for normal connections, but backup rejected it. The successful test uses the documented PostgreSQL URL. | 🟡 |
-| 9.5 | A wrong package checksum was rejected before switching the active revision. The original process then booted and read the unchanged fixtures. An interruption during migration and after-activation rollback still need verification. | 🟡 |
+| 9.5 | A wrong package checksum was rejected before switching the active revision. The original process then booted and read the unchanged fixtures. On SQLite and PostgreSQL, a TERM injected immediately after the link switched restored the old revision and its data, and retrying the update worked. Added signal handling to `hub/install.sh` and the regression to `hub/upgrade-1.1.1-smoke.py`. Interruption during schema changes and the same test under systemd remain open. | 🟡 |
 | 9.6 | The real published release was the source for both runs. The target was a development build, so 1.1.1 → final 1.1.2 is still open. | 🟡 |
 
 ## 10. Data preservation
@@ -106,3 +106,9 @@ The published 1.1.1 Linux archive was downloaded and matched its release checksu
 | 12 | Existing Playwright browser suite passed in Chromium 158, including Overview, Connections, settings and both themes, six viewport widths and RU/EN. Added a scroll shield for the desktop header. On the changed build, targeted browser checks passed with header position and top-layer hit testing at 1440 and 390 px in both themes. The broad second suite hit a timeout closing a Dashboard modal before the new checks. Full device coverage remains open. | 🟡 |
 | 13 | MIST remains a server-reported unavailable experiment. The existing Hub page is now reachable from Settings as Connect Labs and retains its saved route. Targeted Chromium verified the desktop and mobile entry and both experiments' disabled defaults. Runtime enabling and upgrade preservation remain open. | 🟡 |
 | 14 | Production frontend and backend built, Debian package built, and [draft PR #55](https://github.com/sanderstripa/connect-hub/pull/55) started CI. Release-blocking scenarios listed above still need confirmation. No 1.1.2 tag or stable release has been created. | 🟡 |
+
+### Regression evidence
+
+- The baseline full frontend run recorded 2,349 passing tests and three failures. Both locale-key failures were addressed by retaining the existing translation key, and the form test passed when rerun without the concurrent build workload. All 20 tests in the two affected files then passed on the updated lockfile.
+- The Discord heartbeat test used a 10 ms interval while flooding traffic, which could miss its test ACK under runner contention. The revised 100 ms interval still overlaps scheduled and requested heartbeat writes, and five runs with the Go race detector passed.
+- The local Go suite also encountered host-only CPU/route metrics restrictions. Full Linux, installer and production browser gates are tracked in the draft pull request.

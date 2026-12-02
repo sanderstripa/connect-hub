@@ -80,10 +80,10 @@ if [[ -e $target ]];then
 fi
 mkdir -p "$prefix/releases" "$logs"
 backup= old= was_active=0
-activated=0
 rollback(){
  result=$?
- if ((result && activated && update)); then
+ trap '' HUP INT TERM
+ if ((result && update)) && [[ -n $old && $(readlink -f "$prefix/current") == "$target" ]]; then
   if ((service));then systemctl stop connect-hub || true;fi
   ln -s "$old" "$prefix/current.rollback";mv -Tf "$prefix/current.rollback" "$prefix/current"
   # Preserve the failed migration database rather than overwrite or delete it.
@@ -96,6 +96,9 @@ rollback(){
  exit "$result"
 }
 trap rollback EXIT
+trap 'exit 129' HUP
+trap 'exit 130' INT
+trap 'exit 143' TERM
 if ((update)); then
  old=$(readlink -f "$prefix/current")
  [[ $old == "$prefix/releases/"* ]] || die 'Current release points outside managed releases'
@@ -142,7 +145,7 @@ if ((update)) && [[ -f $data/panel.env ]];then
 fi
 export XUI_DB_FOLDER=$data XUI_LOG_FOLDER=$logs XUI_BIN_FOLDER=$target/bin XUI_MAIN_FOLDER=$target
 export XUI_NODE_TOKEN_KEY_FILE=$data/node_token_key.json
-ln -s "$target" "$prefix/current.new";mv -Tf "$prefix/current.new" "$prefix/current";activated=1
+ln -s "$target" "$prefix/current.new";mv -Tf "$prefix/current.new" "$prefix/current"
 if ((service)) && ! id connect-hub >/dev/null 2>&1;then useradd --system --user-group --no-create-home --home-dir "$data" --shell /usr/sbin/nologin connect-hub;fi
 if ((!update && service));then
  python3 "$target/hub/setup-wizard.py" --prefix "$prefix" --data "$data"

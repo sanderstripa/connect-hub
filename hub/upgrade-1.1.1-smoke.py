@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Verify the published 1.1.1 upgrade using disposable databases and synthetic keys."""
-import argparse, contextlib, hashlib, http.cookiejar, http.server, json, os, pathlib, runpy, socket, sqlite3, subprocess, tempfile, threading, time, urllib.parse, urllib.request
+import argparse, contextlib, hashlib, http.cookiejar, http.server, json, os, pathlib, runpy, shutil, socket, sqlite3, subprocess, tempfile, threading, time, urllib.parse, urllib.request
 
 root = pathlib.Path(__file__).resolve().parent.parent
 parser = argparse.ArgumentParser(description=__doc__)
@@ -52,9 +52,9 @@ with tempfile.TemporaryDirectory(prefix=f'hub-migration-{mode}-') as td, context
     fixture=stack.enter_context(http.server.ThreadingHTTPServer(('127.0.0.1',0),Fixture))
     threading.Thread(target=fixture.serve_forever,daemon=True).start()
     stack.callback(fixture.shutdown)
-    def install(archive, update=False, check=True, checksum=None):
+    def install(archive, update=False, check=True, checksum=None, environment=None):
         checksum=checksum or hashlib.sha256(archive.read_bytes()).hexdigest()
-        return subprocess.run(['bash',installer,'--package',archive,'--sha256',checksum,'--no-service']+(['--update'] if update else []),env=env,check=check,stdout=log,stderr=log)
+        return subprocess.run(['bash',installer,'--package',archive,'--sha256',checksum,'--no-service']+(['--update'] if update else []),env=environment or env,check=check,stdout=log,stderr=log)
     install(baseline)
     creds=dict(line.split('=',1) for line in (td/'data/initial-access.txt').read_text().splitlines())
     base=creds['URL']
@@ -123,8 +123,27 @@ with tempfile.TemporaryDirectory(prefix=f'hub-migration-{mode}-') as td, context
         old=(td/'app/current').resolve()
         assert install(candidate,update=True,check=False,checksum='0'*64).returncode
         assert (td/'app/current').resolve()==old
+        # Deliver TERM immediately after the atomic link switch, before the
+        # update can proceed. Only this test subprocess sees the wrapper.
+        shim_dir=td/'bin'
+        shim_dir.mkdir()
+        shim=shim_dir/'mv'
+        shim.write_text('''#!/usr/bin/env bash
+set -eu
+"$HUB_TEST_REAL_MV" "$@"
+if [[ ${2:-} == "$CONNECT_HUB_PREFIX/current.new" ]]; then
+    kill -TERM "$PPID"
+fi
+''')
+        shim.chmod(0o700)
+        interrupt_env={**env,'PATH':str(shim_dir)+os.pathsep+env['PATH'],
+                       'HUB_TEST_REAL_MV':shutil.which('mv')}
+        interrupted=install(candidate,update=True,check=False,environment=interrupt_env)
+        assert interrupted.returncode==143
+        assert (td/'app/current').resolve()==old
         with panel() as (request,_):
             assert snapshot(request)==before
+        print(f'PASS {mode}: interrupted activation rolled back and original data remained available',flush=True)
         install(candidate,update=True)
         new=(td/'app/current').resolve()
         assert new!=old
