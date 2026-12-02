@@ -37,8 +37,9 @@ with tempfile.TemporaryDirectory(prefix='connect-hub-ci-') as td:
  def request(path,payload=None,token=None,raw=False,json_body=False):
   headers={}
   if token:headers['X-CSRF-Token']=token
-  b=urllib.parse.urlencode(payload).encode() if payload is not None else None
-  if json_body:headers['Content-Type']='application/json';b=json.dumps(payload).encode()
+  if json_body:
+   headers['Content-Type']='application/json';b=json.dumps(payload).encode()
+  else:b=urllib.parse.urlencode(payload).encode() if payload is not None else None
   req=urllib.request.Request(base+path,data=b,headers=headers)
   with client.open(req,timeout=15) as res:
    body=res.read();return body if raw else json.loads(body)
@@ -191,6 +192,18 @@ with tempfile.TemporaryDirectory(prefix='connect-hub-ci-') as td:
   if core:stop(core);core_log.close()
  env.pop('CONNECT_HUB_CORE_ALPHA',None);env.pop('CONNECT_HUB_SUDOKU',None)
  initial=(data/'initial-access.txt').read_bytes()
+ # Mark the active Xray and datasets to distinguish them from the bundled
+ # copies. The executable remains loadable and can report its version.
+ bin_dir=prefix/'current/bin'
+ xray_path=bin_dir/'xray-linux-amd64'
+ xray_version=subprocess.check_output([xray_path,'version'])
+ active_assets={}
+ for name in ('xray-linux-amd64','geoip.dat','geosite.dat'):
+  # ELF accepts trailing bytes. The two datasets are protobuf messages and
+  # accept an unknown varint field (field 127, value 1).
+  marker=b'\nconnect-hub-upgrade-fixture\n' if name==xray_path.name else b'\xf8\x07\x01'
+  with (bin_dir/name).open('ab') as asset:asset.write(marker)
+  active_assets[name]=hashlib.sha256((bin_dir/name).read_bytes()).digest()
  # Construct a second revision of the same tested package to exercise update
  # and data preservation, rather than downloading an unreviewed remote version.
  updated=td/'updated.tar.gz'
@@ -201,6 +214,9 @@ with tempfile.TemporaryDirectory(prefix='connect-hub-ci-') as td:
     b=json.dumps({**json.load(stream),'revision':'f'*40}).encode();member.size=len(b);stream=io.BytesIO(b)
    dest.addfile(member,stream)
  install(updated,update=True);assert initial==(data/'initial-access.txt').read_bytes();assert list((prefix/'backups').glob('*/data/connect-hub.db'));passed('update preserves credentials and retains complete database backup')
+ assert all(hashlib.sha256((bin_dir/name).read_bytes()).digest()==digest for name,digest in active_assets.items())
+ assert subprocess.check_output([xray_path,'version'])==xray_version
+ passed('panel update retains the active Xray executable and geodata')
  p=launch()
  try:
   jar.clear();csrf=request('csrf-token')['obj'];assert request('login',{'username':creds['USERNAME'],'password':creds['PASSWORD']},csrf)['success'];csrf=request('csrf-token')['obj'];passed('login after updated release activation')

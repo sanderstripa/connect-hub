@@ -107,13 +107,21 @@ else
  mkdir -p "$data/integrations";touch "$data/.connect-hub-owned"
 fi
 cp -a "$tmp/connect-hub" "$target"
-# Preserve administrator-added bin assets exactly as upstream does. Bundled
-# files are always taken from the new verified release; runtime configs are
-# regenerated. Only this Connect Hub installation's previous release is read.
+# Xray and its geodata can be updated independently through the panel. Keep
+# the active files across panel updates, along with administrator-added assets.
+# Other bundled components come from the verified release.
 if ((update)) && [[ -d $old/bin ]];then
  while IFS= read -r -d '' asset;do
   relative=${asset#"$old/bin/"}
   case "$relative" in config.json|mtproto|mtproto/*|tuic|tuic/*|tuic-server|tuic-server-*) continue;;esac
+  case "$relative" in
+   xray-linux-amd64|xray-linux-arm64|geoip.dat|geosite.dat)
+    if [[ -f $asset && ! -L $asset && -f $target/bin/$relative ]];then
+     cp -- "$asset" "$target/bin/$relative"
+     continue
+    fi
+    ;;
+  esac
   if [[ ! -e $target/bin/$relative && ! -L $target/bin/$relative ]];then
    mkdir -p "$target/bin/$(dirname "$relative")"
    cp -a "$asset" "$target/bin/$relative"
