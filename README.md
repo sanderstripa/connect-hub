@@ -82,6 +82,10 @@ curl -fsSL https://raw.githubusercontent.com/sanderstripa/connect-hub/main/insta
 
 Updates retain a complete data backup and restore the previous binary/data after a failed launch. Backups are never automatically deleted. Reinstalling an already installed revision is unnecessary. Web updates install only a checksum-verified Connect Hub release and cannot replace the fork with upstream binaries.
 
+## Community tools
+
+- [3x-ui-exporter](https://github.com/nike38rus/3x-ui-exporter) (MIT) provides a Prometheus exporter and Grafana dashboards for 3x-ui and Xray Core.
+
 ## Build from source
 
 Native Linux amd64/arm64 builds require Go 1.27.3, CGO/C compiler, Node 26.12.1/npm 11+, Python 3 and Git. Only amd64 receives full release validation. Dependency/source digests are pinned in `hub/dependencies.json`; frontend and Go dependencies use their lockfiles.

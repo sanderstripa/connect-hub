@@ -1,8 +1,9 @@
-import { screen } from '@testing-library/react';
+import { act, fireEvent, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { expect, it, vi } from 'vitest';
 import AppSidebar from '@/layouts/AppSidebar';
-import { DEFAULT_PALETTE, PALETTE_KEY } from '@/lib/theme-palettes';
+import AppearanceTab from '@/pages/settings/AppearanceTab';
+import { DARK_MEDIA_QUERY, DEFAULT_PALETTE, PALETTE_KEY, THEME_MODE_KEY } from '@/lib/theme-palettes';
 import { renderWithProviders } from './test-utils';
 
 vi.mock('@/api/queries/useAllSettings', () => ({ useAllSettings: () => ({ allSetting: {} }) }));
@@ -30,4 +31,39 @@ it('uses the approved appearance with legacy browser preferences', () => {
   }
   localStorage.removeItem(PALETTE_KEY);
   localStorage.removeItem('dark-mode');
+});
+
+it('follows changes to the system appearance until an explicit mode is selected', () => {
+  const matchMedia = window.matchMedia.bind(window);
+  const preference = Object.assign(new EventTarget(), {
+    matches: false,
+    media: DARK_MEDIA_QUERY,
+  });
+  const spy = vi.spyOn(window, 'matchMedia').mockImplementation((query) =>
+    query === DARK_MEDIA_QUERY ? (preference as MediaQueryList) : matchMedia(query),
+  );
+  function changeSystemMode(matches: boolean) {
+    act(() => {
+      preference.matches = matches;
+      preference.dispatchEvent(Object.assign(new Event('change'), { matches }));
+    });
+  }
+
+  try {
+    renderWithProviders(<AppearanceTab />);
+    fireEvent.click(screen.getByRole('radio', { name: 'System' }));
+    expect(localStorage.getItem(THEME_MODE_KEY)).toBe('system');
+    expect(document.documentElement.dataset.mode).toBe('light');
+    changeSystemMode(true);
+    expect(document.documentElement.dataset.mode).toBe('dark');
+
+    fireEvent.click(screen.getByRole('radio', { name: 'Light' }));
+    changeSystemMode(false);
+    changeSystemMode(true);
+    expect(localStorage.getItem(THEME_MODE_KEY)).toBe('light');
+    expect(document.documentElement.dataset.mode).toBe('light');
+  } finally {
+    spy.mockRestore();
+    localStorage.removeItem(THEME_MODE_KEY);
+  }
 });
