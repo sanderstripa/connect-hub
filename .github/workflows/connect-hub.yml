@@ -277,7 +277,9 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: 775b2b0b26a699bb5ae361ce3c78b319ab790991
+          repository: MHSanaei/3x-ui
+          # v3.12.0, including the fixed historical Havana timezone fixture.
+          ref: 0ed4e0355cf1fe94a396d60cb637745a2ded28ec
       - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
@@ -288,7 +290,10 @@ jobs:
         working-directory: frontend
         env:
           STORYBOOK_DISABLE_TELEMETRY: '1'
-      - run: go test -shuffle=on -count=1 ./...
+      - run: |
+          go list ./... | grep -v '/frontend/node_modules/' > /tmp/upstream-go-packages.txt
+          mapfile -t go_packages < /tmp/upstream-go-packages.txt
+          go test -shuffle=on -count=1 "${go_packages[@]}"
   upgrade-alpha2:
     needs: linux
     if: ${{ !inputs.release_check && !inputs.runtime_artifact_run }}
