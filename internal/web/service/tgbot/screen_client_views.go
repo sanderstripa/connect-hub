@@ -204,7 +204,7 @@ func (t *Tgbot) screenIndividualLinks(chatID int64, email string) {
 	}
 	var body strings.Builder
 	body.WriteString(t.clientHeader(email))
-	body.WriteString(t.I18nBot("tgbot.buttons.individualLinks") + "\n\n")
+	body.WriteString(html.EscapeString(t.I18nBot("tgbot.buttons.individualLinks")) + "\n\n")
 	for _, link := range links {
 		body.WriteString("<code>" + html.EscapeString(link) + "</code>\n")
 	}
