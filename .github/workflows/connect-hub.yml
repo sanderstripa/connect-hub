@@ -58,13 +58,17 @@ jobs:
       - name: Verify SQLite imports preserve PostgreSQL host settings
         env:
           XUI_TEST_PG_DSN: "host=127.0.0.1 port=5432 user=postgres password=postgres dbname=xui_durable sslmode=disable"
-        run: go test ./internal/web/service -run '^TestImportSQLiteIntoPostgres(HostSettings|RefusesInboundOnThePanelListener)$' -count=1 -v
+        run: |
+          go test ./internal/web/service -run '^TestImportSQLiteIntoPostgres(HostSettings|RefusesInboundOnThePanelListener)$' -count=1 -v
+          go test ./internal/database -run '^TestResyncPostgresSequencesSkipsStringIDs$' -count=1 -v
       - name: Verify the scope of node orphan and expiry repair
         run: go test ./internal/web/service -run '^Test(SyncOrphanRecoveryScope|LegacySyncOrphanMarksAcrossLinkChanges|ActivationRepairIsScoped|NodeActivationRepairsExpiryWithoutClientReconciliation)Postgres$' -count=1 -v
       - name: Verify the depletion query against PostgreSQL
         run: go test ./internal/web/service -run '^TestDepletionQuery' -count=1 -v
       - name: Verify bulk attachment selection against PostgreSQL
         run: go test ./internal/web/service -run '^Test(AttachCandidatesSelection|FrozenAttachSelectionFollowsFilter)Postgres$' -count=1 -v
+      - name: Verify snapshot reuse and ownership invalidation against PostgreSQL
+        run: go test ./internal/web/service -run '^TestNodeSnapshot(CachedAliasPreservesTraffic|MergeRevisionTracksExternalOwnership|AliasInvalidCacheFallsBack|AliasQuotaDisableAndRenewal|AliasValidatesEntireMapping)$' -count=1 -v
   docs-subscription-parity:
     if: ${{ !inputs.release_check && !inputs.runtime_artifact_run }}
     runs-on: ubuntu-24.04
