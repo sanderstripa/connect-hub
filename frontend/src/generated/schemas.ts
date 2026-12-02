@@ -193,6 +193,10 @@ export const SCHEMAS: Record<string, unknown> = {
       "nodeRoutingRules": {
         "type": "string"
       },
+      "nodeTrafficFetchTimeout": {
+        "example": 4,
+        "type": "integer"
+      },
       "outboundDownThreshold": {
         "maximum": 100,
         "minimum": 1,
@@ -226,6 +230,10 @@ export const SCHEMAS: Record<string, unknown> = {
       },
       "remarkTemplate": {
         "type": "string"
+      },
+      "restartXrayOnClientDepleted": {
+        "nullable": true,
+        "type": "boolean"
       },
       "restartXrayOnClientDisable": {
         "type": "boolean"
@@ -752,6 +760,7 @@ export const SCHEMAS: Record<string, unknown> = {
       "nodeDownThreshold",
       "nodeRoutingControl",
       "nodeRoutingRules",
+      "nodeTrafficFetchTimeout",
       "outboundDownThreshold",
       "pageSize",
       "panelOutbound",
@@ -1104,6 +1113,10 @@ export const SCHEMAS: Record<string, unknown> = {
       "nodeRoutingRules": {
         "type": "string"
       },
+      "nodeTrafficFetchTimeout": {
+        "example": 4,
+        "type": "integer"
+      },
       "outboundDownThreshold": {
         "maximum": 100,
         "minimum": 1,
@@ -1137,6 +1150,10 @@ export const SCHEMAS: Record<string, unknown> = {
       },
       "remarkTemplate": {
         "type": "string"
+      },
+      "restartXrayOnClientDepleted": {
+        "nullable": true,
+        "type": "boolean"
       },
       "restartXrayOnClientDisable": {
         "type": "boolean"
@@ -1673,6 +1690,7 @@ export const SCHEMAS: Record<string, unknown> = {
       "nodeDownThreshold",
       "nodeRoutingControl",
       "nodeRoutingRules",
+      "nodeTrafficFetchTimeout",
       "outboundDownThreshold",
       "pageSize",
       "panelOutbound",
@@ -4718,12 +4736,6 @@ export const SCHEMAS: Record<string, unknown> = {
         "example": true,
         "type": "boolean"
       },
-      "heartbeatAgeMillis": {
-        "example": 1250,
-        "format": "int64",
-        "nullable": true,
-        "type": "integer"
-      },
       "id": {
         "example": 1,
         "type": "integer"
@@ -6122,6 +6134,12 @@ export const SCHEMAS: Record<string, unknown> = {
       "hasApiToken": {
         "example": true,
         "type": "boolean"
+      },
+      "heartbeatAgeMillis": {
+        "example": 1250,
+        "format": "int64",
+        "nullable": true,
+        "type": "integer"
       },
       "id": {
         "example": 1,

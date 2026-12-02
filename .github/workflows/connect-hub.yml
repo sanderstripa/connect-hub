@@ -58,7 +58,9 @@ jobs:
       - name: Verify SQLite imports preserve PostgreSQL host settings
         env:
           XUI_TEST_PG_DSN: "host=127.0.0.1 port=5432 user=postgres password=postgres dbname=xui_durable sslmode=disable"
-        run: go test ./internal/web/service -run '^TestImportSQLiteIntoPostgresHostSettings$' -count=1 -v
+        run: go test ./internal/web/service -run '^TestImportSQLiteIntoPostgres(HostSettings|RefusesInboundOnThePanelListener)$' -count=1 -v
+      - name: Verify the scope of node orphan and expiry repair
+        run: go test ./internal/web/service -run '^Test(SyncOrphanRecoveryScope|LegacySyncOrphanMarksAcrossLinkChanges|ActivationRepairIsScoped|NodeActivationRepairsExpiryWithoutClientReconciliation)Postgres$' -count=1 -v
       - name: Verify the depletion query against PostgreSQL
         run: go test ./internal/web/service -run '^TestDepletionQuery' -count=1 -v
   docs-subscription-parity:

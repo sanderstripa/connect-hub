@@ -219,6 +219,10 @@
           "nodeRoutingRules": {
             "type": "string"
           },
+          "nodeTrafficFetchTimeout": {
+            "example": 4,
+            "type": "integer"
+          },
           "outboundDownThreshold": {
             "maximum": 100,
             "minimum": 1,
@@ -252,6 +256,10 @@
           },
           "remarkTemplate": {
             "type": "string"
+          },
+          "restartXrayOnClientDepleted": {
+            "nullable": true,
+            "type": "boolean"
           },
           "restartXrayOnClientDisable": {
             "type": "boolean"
@@ -778,6 +786,7 @@
           "nodeDownThreshold",
           "nodeRoutingControl",
           "nodeRoutingRules",
+          "nodeTrafficFetchTimeout",
           "outboundDownThreshold",
           "pageSize",
           "panelOutbound",
@@ -1130,6 +1139,10 @@
           "nodeRoutingRules": {
             "type": "string"
           },
+          "nodeTrafficFetchTimeout": {
+            "example": 4,
+            "type": "integer"
+          },
           "outboundDownThreshold": {
             "maximum": 100,
             "minimum": 1,
@@ -1163,6 +1176,10 @@
           },
           "remarkTemplate": {
             "type": "string"
+          },
+          "restartXrayOnClientDepleted": {
+            "nullable": true,
+            "type": "boolean"
           },
           "restartXrayOnClientDisable": {
             "type": "boolean"
@@ -1699,6 +1716,7 @@
           "nodeDownThreshold",
           "nodeRoutingControl",
           "nodeRoutingRules",
+          "nodeTrafficFetchTimeout",
           "outboundDownThreshold",
           "pageSize",
           "panelOutbound",
@@ -4744,12 +4762,6 @@
             "example": true,
             "type": "boolean"
           },
-          "heartbeatAgeMillis": {
-            "example": 1250,
-            "format": "int64",
-            "nullable": true,
-            "type": "integer"
-          },
           "id": {
             "example": 1,
             "type": "integer"
@@ -6148,6 +6160,12 @@
           "hasApiToken": {
             "example": true,
             "type": "boolean"
+          },
+          "heartbeatAgeMillis": {
+            "example": 1250,
+            "format": "int64",
+            "nullable": true,
+            "type": "integer"
           },
           "id": {
             "example": 1,

@@ -80,3 +80,17 @@ These have their own settings groups and pages:
 ### External traffic notifications
 
 The **External traffic inform interval** in Settings → Integrations accepts 5–3600 seconds (default: 5). It controls webhook delivery, not the five-second accounting and quota poll. Each batch contains accumulated per-client and per-tag deltas. Delivery is asynchronous, with a three-second timeout; failed batches are dropped, not retried. Pending deltas are held in memory and are lost when notification delivery is disabled or the panel stops. A valid HTTP(S) URL is required when the integration is enabled.
+
+
+### Xray restart policy
+
+**Restart Xray on client quota or expiry** is independent of the existing
+disable/delete switch. It can close already accepted sessions for clients
+disabled automatically on the panel or on a managed node. Restarts are coalesced
+per depletion batch and per affected node. Remote restart requests use a bounded
+best-effort call. If the new setting is unset, it inherits the old switch until
+saved explicitly.
+
+**Node traffic fetch timeout** defaults to 4 seconds and accepts values from
+1 to 30 seconds. It applies to the snapshot fetch. Local traffic polling keeps
+its existing cadence.
