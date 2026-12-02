@@ -3,7 +3,7 @@
 set -euo pipefail
 
 repo_root=$(cd "$(dirname "$0")/../.." && pwd)
-installer=${INSTALLER_UNDER_TEST:-"$repo_root/install.sh"}
+installer=${INSTALLER_UNDER_TEST:-"$repo_root/hub/upstream-install-functions.sh"}
 test_dir=$(mktemp -d)
 trap 'rm -rf -- "$test_dir"' EXIT
 
@@ -89,8 +89,9 @@ new_case() {
     export CASE_DIR
     : > "$CASE_DIR/events"
     xui_folder="$CASE_DIR/bin"
+    export XUI_DB_FOLDER="$CASE_DIR/data"
     mkdir -p "$xui_folder"
-    cat > "$xui_folder/x-ui" <<'MOCK'
+    cat > "$xui_folder/connect-hub" <<'MOCK'
 #!/usr/bin/env bash
 set -eu
 if [[ "${1:-}" == migrate ]]; then
@@ -98,7 +99,13 @@ if [[ "${1:-}" == migrate ]]; then
     exit 0
 fi
 case "${2:-}" in
-    -show) printf 'hasDefaultCredential: true\nwebBasePath: /\nport: 2053\n' ;;
+    -show)
+        case "${BASE_PATH_CASE:-fresh}" in
+            short) printf 'hasDefaultCredential: false\nwebBasePath: /a/\nport: 2053\n' ;;
+            failed) printf 'hasDefaultCredential: false\nget webBasePath failed, error info: test\nport: 2053\n' ;;
+            *) printf 'hasDefaultCredential: true\nwebBasePath: /\nport: 2053\n' ;;
+        esac
+        ;;
     -getCert) printf 'cert: \n' ;;
     -getApiToken) printf 'apiToken: test-token\n' ;;
     -username)
@@ -118,10 +125,10 @@ case "${2:-}" in
     *) echo 'Unexpected configuration command' >&2; exit 1 ;;
 esac
 MOCK
-    chmod +x "$xui_folder/x-ui"
+    chmod +x "$xui_folder/connect-hub"
     export red='' green='' blue='' yellow='' plain='' release=ubuntu
     export XUI_USERNAME=test-user XUI_PASSWORD=test-pass XUI_WEB_BASE_PATH=test-path
-    unset XUI_PANEL_PORT SETTING_FAILURE BUSY_PORT RANDOM_NEXT SHUF_FAIL
+    unset XUI_PANEL_PORT SETTING_FAILURE BUSY_PORT RANDOM_NEXT SHUF_FAIL BASE_PATH_CASE SSL_SCHEME SSL_HOST
     PORT_BACKEND=ss
     NONINTERACTIVE=0
 }
@@ -256,6 +263,25 @@ input_eof() {
     [[ ! -f "$CASE_DIR/settings-args" ]]
 }
 
+keep_short_base_path() {
+    new_case
+    export BASE_PATH_CASE=short
+    run_config ''
+    [[ "$status" == 0 ]]
+    [[ ! -f "$CASE_DIR/settings-args" ]]
+    grep -Fq 'http://192.0.2.1:2053/a/' "$CASE_DIR/output"
+    grep -Fxq migrate "$CASE_DIR/events"
+}
+
+fail_on_unreadable_base_path() {
+    new_case
+    export BASE_PATH_CASE=failed
+    run_config ''
+    expect_failure
+    [[ ! -f "$CASE_DIR/settings-args" ]]
+    grep -Fq 'Unable to read webBasePath' "$CASE_DIR/output"
+}
+
 passed=0 failed=0
 check() {
     local name=$1
@@ -297,6 +323,8 @@ for port in '' abc 0 -1 65536 1.5 999999999999999999999; do
 done
 check 'noninteractive busy port fails' noninteractive_busy
 for failure in exit zero partial; do check "settings failure [$failure]" settings_failure "$failure"; done
+check 'preserve a short configured base path' keep_short_base_path
+check 'abort on unreadable base path' fail_on_unreadable_base_path
 check 'EOF at confirmation' input_eof ''
 check 'EOF at custom port' input_eof $'y\n'
 
