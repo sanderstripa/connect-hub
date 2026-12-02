@@ -28,7 +28,6 @@ grep -Fxq 'XUI_ENABLE_FAIL2BAN=false' "$test_dir/iplimit.env"
 [[ $(wc -l < "$test_dir/setup") == 2 ]]
 if CONNECT_HUB_IP_LIMIT=invalid setup_fail2ban_for_lifecycle update; then exit 1; fi
 grep -Fxq 'XUI_ENABLE_FAIL2BAN=false' "$test_dir/iplimit.env"
-release=debian
 command() {
     if [[ "$*" == '-v iptables' || "$*" == '-v ip6tables' ]]; then
         [[ -f "$test_dir/tools" ]]
@@ -36,12 +35,38 @@ command() {
         builtin command "$@"
     fi
 }
-apt-get() {
+install_tools() {
     printf '%s\n' "$*" >> "$test_dir/install"
-    if [[ "$*" == 'install -y iptables' ]]; then touch "$test_dir/tools"; fi
-    return 0
+    touch "$test_dir/tools"
 }
-ensure_iplimit_ban_tools
-ensure_iplimit_ban_tools
-[[ "$(cat "$test_dir/install")" == $'update\ninstall -y iptables' ]]
+apt-get() {
+    if [[ "$*" == update ]]; then
+        printf '%s\n' 'apt-get update' >> "$test_dir/install"
+    else
+        install_tools "apt-get $*"
+    fi
+}
+dnf() { install_tools "dnf $*"; }
+yum() { install_tools "yum $*"; }
+pacman() { install_tools "pacman $*"; }
+apk() { install_tools "apk $*"; }
+check_packages() {
+    local release="$1" VERSION_ID="$2" expected="$3"
+    rm -f -- "$test_dir/tools" "$test_dir/install"
+    ensure_iplimit_ban_tools
+    ensure_iplimit_ban_tools
+    [[ "$(cat "$test_dir/install")" == "$expected" ]]
+}
+for distro in ubuntu debian armbian; do
+    check_packages "$distro" '' $'apt-get update\napt-get install -y iptables'
+done
+for distro in fedora amzn virtuozzo rhel almalinux rocky ol; do
+    check_packages "$distro" '' 'dnf -y install iptables'
+done
+check_packages centos 7 'yum -y install iptables'
+check_packages centos 9 'dnf -y install iptables'
+for distro in arch manjaro parch; do
+    check_packages "$distro" '' 'pacman -Sy --noconfirm iptables'
+done
+check_packages alpine '' 'apk add iptables'
 printf 'PASS: fresh and legacy defaults, persisted consent, opt-out, invalid input and missing iptables tools\n'
