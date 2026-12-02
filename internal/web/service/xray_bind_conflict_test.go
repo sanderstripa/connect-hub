@@ -358,9 +358,25 @@ func TestUnbindableSockets(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = tcp.Close() })
-	udp, err := net.ListenPacket("udp", "0.0.0.0:0")
-	if err != nil {
-		t.Fatal(err)
+	// An ephemeral UDP port can already be in use by TCP (including TIME_WAIT
+	// from another test). Reserve in both namespaces before releasing TCP.
+	var udp net.PacketConn
+	for range 20 {
+		reservation, err := net.Listen("tcp", "0.0.0.0:0")
+		if err != nil {
+			t.Fatal(err)
+		}
+		udp, err = net.ListenPacket("udp", reservation.Addr().String())
+		_ = reservation.Close()
+		if err == nil {
+			break
+		}
+		if !errors.Is(err, syscall.EADDRINUSE) {
+			t.Fatal(err)
+		}
+	}
+	if udp == nil {
+		t.Fatal("could not find a port available for both TCP and UDP")
 	}
 	t.Cleanup(func() { _ = udp.Close() })
 	tcp4, err := net.Listen("tcp4", "0.0.0.0:0")
