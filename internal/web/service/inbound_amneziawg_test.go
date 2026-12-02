@@ -94,6 +94,24 @@ func TestCheckForwardedPortsConflict_CollidesWithPanelPort(t *testing.T) {
 	}
 }
 
+// With XUI_PORT set the panel listens there, not on the stored webPort, so a
+// forward on that port could never bind.
+func TestCheckForwardedPortsConflict_CollidesWithXUIPort(t *testing.T) {
+	setupConflictDB(t)
+	t.Setenv("XUI_PORT", "8443")
+	svc := &InboundService{}
+	ctx, err := svc.loadPortConflictContext(database.GetDB(), nil)
+	if err != nil {
+		t.Fatalf("loadPortConflictContext: %v", err)
+	}
+	if hit := svc.checkForwardedPortsConflict(ctx, "8443"); !strings.Contains(hit, "panel") {
+		t.Fatalf("expected a collision naming the port XUI_PORT makes the panel listen on, got %q", hit)
+	}
+	if hit := svc.checkForwardedPortsConflict(ctx, "2053"); hit != "" {
+		t.Fatalf("unexpected collision on the stored panel port: %q", hit)
+	}
+}
+
 func TestCheckForwardedPortsConflict_CollidesWithEnabledInboundPort(t *testing.T) {
 	setupConflictDB(t)
 	seedInboundConflict(t, "vless-8080", "0.0.0.0", 8080, model.VLESS, `{"network":"tcp"}`, `{}`)
@@ -674,10 +692,10 @@ func TestUpdateCanWithdrawForwardedPorts(t *testing.T) {
 	}
 
 	updated := model.Client{
-		Email:          "fp@x",
-		Enable:         true,
-		AllowedIPs:     []string{"10.8.1.2/32"},
-		ForwardedPorts: "",
+		Email:                   "fp@x",
+		Enable:                  true,
+		AllowedIPs:              []string{"10.8.1.2/32"},
+		ForwardedPorts:          "",
 		ForwardedPortsSpecified: true,
 	}
 	if _, err := svc.Update(inboundSvc, recId, updated, 0); err != nil {
@@ -753,5 +771,31 @@ func TestUpdateKeepsTheRecordsForwardedPortsCurrent(t *testing.T) {
 	}
 	if got := inboundForwardedPorts(t, inboundSvc, ib.Id, "fp@x"); got != "8022" {
 		t.Fatalf("inbound forwardedPorts after a re-save of the record = %q, want 8022", got)
+	}
+}
+
+// The lower-level inbound API also accepts partial metadata edits. It must
+// not interpret an omitted port-forwarding field as a withdrawal.
+func TestInboundClientEditWithoutForwardedPortsKeepsForward(t *testing.T) {
+	setupBulkDB(t)
+	inboundSvc := &InboundService{}
+	svc := &ClientService{}
+	ib, _ := seedForwardedPortsClient(t, "fp@x", "8022")
+	data := &model.Inbound{
+		Id:       ib.Id,
+		Settings: `{"clients":[{"email":"fp@x","enable":true,"comment":"metadata only"}]}`,
+	}
+	if _, err := svc.UpdateInboundClient(inboundSvc, data, "fp@x"); err != nil {
+		t.Fatal(err)
+	}
+	if got := inboundForwardedPorts(t, inboundSvc, ib.Id, "fp@x"); got != "8022" {
+		t.Fatalf("omitted forwardedPorts = %q, want 8022", got)
+	}
+	data.Settings = `{"clients":[{"email":"fp@x","enable":true,"forwardedPorts":""}]}`
+	if _, err := svc.UpdateInboundClient(inboundSvc, data, "fp@x"); err != nil {
+		t.Fatal(err)
+	}
+	if got := inboundForwardedPorts(t, inboundSvc, ib.Id, "fp@x"); got != "" {
+		t.Fatalf("explicit empty forwardedPorts = %q, want none", got)
 	}
 }

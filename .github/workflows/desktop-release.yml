@@ -147,9 +147,26 @@ jobs:
           path: dist
       - name: Upgrade the published 1.0.9 panel and preserve its data
         run: python3 hub/upgrade-1.0.3-smoke.py
+  upgrade-xray:
+    needs: panel-api
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      CONNECT_HUB_UPGRADE_XRAY: '1'
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+      - uses: actions/download-artifact@v6
+        with:
+          name: panel-release-binary
+          path: dist
+      - name: Preserve manually selected Xray and Geodata across the 1.1.1 upgrade
+        run: python3 hub/upgrade-1.0.3-smoke.py
   publish:
     if: github.ref == 'refs/heads/main'
-    needs: [windows, panel-api, upgrade]
+    needs: [windows, panel-api, upgrade, upgrade-xray]
     runs-on: ubuntu-24.04
     permissions:
       contents: write

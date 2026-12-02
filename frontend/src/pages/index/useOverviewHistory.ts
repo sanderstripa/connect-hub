@@ -243,13 +243,12 @@ export function useOverviewHistory(
         // Keep the last successful window when a history request fails.
       }
       if (cancelled) return;
-      const batchHasData =
-        responses.size === SERIES_KEYS.length &&
-        Array.from(responses.values()).some((points) => points.length > 0);
-      if (batchHasData) {
-        setTrend((previous) =>
-          mergeHistory(previous, responses, status.resourceScope, bucketSeconds),
-        );
+      if (responses.size === SERIES_KEYS.length) {
+        if (Array.from(responses.values()).some((points) => points.length > 0)) {
+          setTrend((previous) =>
+            mergeHistory(previous, responses, status.resourceScope, bucketSeconds),
+          );
+        }
       } else if (!seededFallback) {
         // The old endpoint is only queried when the newer batch API is absent.
         // This also preserves the existing live values from Connect Hub.

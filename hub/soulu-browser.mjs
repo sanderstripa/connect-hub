@@ -338,7 +338,7 @@ try{
    ['Authentication','settings#security'],['Telegram Bot','settings#telegram'],
    ['Email','settings#email'],['Discord Bot','settings#discord'],['WeChat notifications','settings#wechat'],
    ['Subscription','settings#subscription'],['Logs','logs'],['AI Assistant','assistant'],
-   ['API Docs','api-docs'],['Update Panel','settings#about'],['Basics','xray#basic'],['Balancers','xray#balancer'],
+   ['API Docs','api-docs'],['About Connect Hub','settings#about'],['Basics','xray#basic'],['Balancers','xray#balancer'],
    ['DNS','xray#dns'],['Advanced','xray#advanced'],
   ]){
    await settingsNav.getByRole('link',{name,exact:true}).click();
@@ -404,12 +404,17 @@ try{
     await page.waitForFunction(()=>{const r=document.querySelector('[role="dialog"]')?.getBoundingClientRect();return r && r.x>=0;});
     const b=await drawer.boundingBox();assert.ok(b.x>=0&&b.x+b.width<=width+1);
     await page.screenshot({path:path.join(cfg.output,'mobile-menu-'+width+'-'+'concept-3'+'.png')});
-    await drawer.getByText('Network',{exact:true}).click();
+    const networkMenu=drawer.locator('.ant-menu-submenu-title').filter({has:page.getByText('Network',{exact:true})});
+    assert.equal(await networkMenu.count(),1);
+    if(await networkMenu.getAttribute('aria-expanded')!=='true')await networkMenu.click();
     const hosts=drawer.getByRole('menuitem',{name:'Hosts',exact:true});
     await Promise.all([page.waitForURL('**/hosts'),hosts.click()]);
     await drawer.waitFor({state:'hidden'});
     await hamburger.click();
     await drawer.waitFor();
+    const integrationsMenu=drawer.locator('.ant-menu-submenu-title').filter({has:page.getByText('Integrations',{exact:true})});
+    assert.equal(await integrationsMenu.count(),1);
+    if(await integrationsMenu.getAttribute('aria-expanded')!=='true')await integrationsMenu.click();
     const apiDocs=drawer.getByRole('menuitem',{name:'API Docs',exact:true});
     await apiDocs.waitFor();
     await drawer.evaluate(async el=>{

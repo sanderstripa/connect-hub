@@ -53,6 +53,7 @@ export default function VersionModal({ open, status, onClose, onBusy }: VersionM
   }
 
   useEffect(() => {
+    // oxlint-disable-next-line react/set-state-in-effect -- The fetch settles the loading state after the request.
     if (open) void fetchVersions();
   }, [open, fetchVersions]);
 

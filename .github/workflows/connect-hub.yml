@@ -19,12 +19,86 @@ concurrency:
   group: connect-hub-${{ github.ref }}-${{ inputs.release_check || false }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
+  postgres-node-counter-reset:
+    if: ${{ !inputs.release_check && !inputs.runtime_artifact_run }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: xui_durable
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d xui_durable"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      XUI_DB_TYPE: postgres
+      XUI_DB_DSN: "host=127.0.0.1 port=5432 user=postgres password=postgres dbname=xui_durable sslmode=disable"
+      CONNECT_HUB_TEST_CORE: '0'
+      CGO_ENABLED: '1'
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - name: Stub embedded frontend for backend regressions
+        run: mkdir -p internal/web/dist && touch internal/web/dist/.gitkeep
+      - name: Execute all four PostgreSQL regressions
+        run: |
+          set -o pipefail
+          go test -p 1 ./internal/web/service ./internal/database -run '^(TestNodeFrozenDip_|TestMigrateNodeClientTrafficDippedWhileFrozenColumn$)' -count=1 -v | tee /tmp/postgres-node-counter-reset.log
+          passed=$(grep -c -- '^--- PASS' /tmp/postgres-node-counter-reset.log || true)
+          test "$passed" -eq 4
+      - name: Verify SQLite imports preserve PostgreSQL host settings
+        env:
+          XUI_TEST_PG_DSN: "host=127.0.0.1 port=5432 user=postgres password=postgres dbname=xui_durable sslmode=disable"
+        run: |
+          go test ./internal/web/service -run '^TestImportSQLiteIntoPostgres(HostSettings|RefusesInboundOnThePanelListener)$' -count=1 -v
+          go test ./internal/database -run '^TestResyncPostgresSequencesSkipsStringIDs$' -count=1 -v
+      - name: Verify the scope of node orphan and expiry repair
+        run: go test ./internal/web/service -run '^Test(SyncOrphanRecoveryScope|LegacySyncOrphanMarksAcrossLinkChanges|ActivationRepairIsScoped|NodeActivationRepairsExpiryWithoutClientReconciliation)Postgres$' -count=1 -v
+      - name: Verify the depletion query against PostgreSQL
+        run: go test ./internal/web/service -run '^TestDepletionQuery' -count=1 -v
+      - name: Verify bulk attachment selection against PostgreSQL
+        run: go test ./internal/web/service -run '^Test(AttachCandidatesSelection|FrozenAttachSelectionFollowsFilter)Postgres$' -count=1 -v
+      - name: Verify snapshot reuse and ownership invalidation against PostgreSQL
+        run: go test ./internal/web/service -run '^TestNodeSnapshot(CachedAliasPreservesTraffic|MergeRevisionTracksExternalOwnership|AliasInvalidCacheFallsBack|AliasQuotaDisableAndRenewal|AliasValidatesEntireMapping)$' -count=1 -v
+  docs-subscription-parity:
+    if: ${{ !inputs.release_check && !inputs.runtime_artifact_run }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+      - name: Install documentation dependencies and run subscription regressions
+        working-directory: docs
+        run: |
+          corepack enable
+          pnpm install --frozen-lockfile
+          pnpm exec vitest run lib/xray/subscription.test.ts
   scripts:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
       - run: for script in install.sh x-ui.sh hub/*.sh; do bash -n "$script" || exit; done; python3 -m py_compile hub/*.py
       - run: python3 -m unittest discover -s hub -p '*_test.py'
+      - run: bash deploy/test/installer-panel-port.sh
+      - run: bash deploy/test/installer-iplimit.sh
+      - name: Install IPv4 and IPv6 IP Limit tools on clean Debian and Ubuntu images
+        timeout-minutes: 8
+        run: |
+          for image in debian:12-slim ubuntu:24.04; do
+            docker run --rm -e GITHUB_ACTIONS -e RUNNER_ENVIRONMENT \
+              -v "$PWD:/source:ro" "$image" bash /source/deploy/test/installer-iplimit.sh --real-packages
+          done
       - run: python3 hub/wizard-smoke.py
       - name: Opt-in BBR and additional swap on this disposable VM only
         run: sudo --preserve-env=GITHUB_ACTIONS,RUNNER_ENVIRONMENT python3 -B hub/system-options-smoke.py
@@ -80,6 +154,16 @@ jobs:
         working-directory: frontend
       - name: Actual shared protocol picker, inbound list and device keys
         run: python3 hub/browser-smoke.py
+      - name: Build Storybook and verify inbound keyboard navigation
+        working-directory: frontend
+        run: |
+          set -euo pipefail
+          npm run build-storybook
+          ./node_modules/.bin/vite preview --outDir storybook-static --host 127.0.0.1 --port 6006 > /tmp/inbound-preview.log 2>&1 &
+          preview_pid=$!
+          trap 'kill "$preview_pid" 2>/dev/null || true' EXIT
+          curl --retry 30 --retry-connrefused --retry-delay 1 --retry-max-time 45 -fsS http://127.0.0.1:6006/iframe.html > /dev/null
+          node tools/check-inbound-keyboard.mjs http://127.0.0.1:6006
       - name: Two actual version changes using the ordinary web update button
         run: python3 hub/web-update-smoke.py
       - uses: actions/upload-artifact@v6
@@ -97,6 +181,26 @@ jobs:
             dist/connect-density-audit.json
             dist/ui-*.png
             dist/ui-refinement-report.json
+  xray-e2e:
+    if: ${{ !inputs.release_check && !inputs.runtime_artifact_run }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      CGO_ENABLED: '1'
+      CONNECT_HUB_TEST_CORE: '0'
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - name: Real Xray core end to end
+        run: |
+          set -o pipefail
+          make xray-e2e 2>&1 | tee /tmp/xray-e2e.log
+          if grep -q -- '_test.go:[0-9]*: .*XRAY_E2E_BINARY' /tmp/xray-e2e.log; then
+            echo "A real-core test skipped because its binary was unavailable."
+            exit 1
+          fi
   windows-installer:
     if: ${{ !inputs.release_check && !inputs.runtime_artifact_run }}
     runs-on: windows-2025
@@ -173,7 +277,9 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: 775b2b0b26a699bb5ae361ce3c78b319ab790991
+          repository: MHSanaei/3x-ui
+          # v3.12.0, including the fixed historical Havana timezone fixture.
+          ref: 0ed4e0355cf1fe94a396d60cb637745a2ded28ec
       - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
@@ -184,7 +290,10 @@ jobs:
         working-directory: frontend
         env:
           STORYBOOK_DISABLE_TELEMETRY: '1'
-      - run: go test -shuffle=on -count=1 ./...
+      - run: |
+          go list ./... | grep -v '/frontend/node_modules/' > /tmp/upstream-go-packages.txt
+          mapfile -t go_packages < /tmp/upstream-go-packages.txt
+          go test -shuffle=on -count=1 "${go_packages[@]}"
   upgrade-alpha2:
     needs: linux
     if: ${{ !inputs.release_check && !inputs.runtime_artifact_run }}

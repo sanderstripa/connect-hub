@@ -14,7 +14,13 @@ with tempfile.TemporaryDirectory(prefix='hub-interactive-') as raw:
         listener.bind(('127.0.0.1',0));chosen_port=listener.getsockname()[1]
     env={**os.environ,'CONNECT_HUB_PREFIX':str(state/'app'),'CONNECT_HUB_DATA':str(state/'data'),'CONNECT_HUB_HOST':'127.0.0.1','CONNECT_HUB_TLS_MODE':'off','XUI_DB_FOLDER':str(state/'data'),'XUI_DB_TYPE':'sqlite','XUI_DB_DSN':'','XUI_LOG_FOLDER':str(state/'log'),'XUI_MAIN_FOLDER':str(package),'XUI_BIN_FOLDER':str(state/'bin')}
     env.pop('XUI_NONINTERACTIVE',None)
-    prompts=[(b'Choose [1]: ',b'1\n'),(b'[y/n]: ',b'y\n'),(b'Please set up the panel port: ',str(chosen_port).encode()+b'\n'),(b'Choose an option (default 2 for IP): ',b'4\n'),(b'[y/N]: ',b'n\n')]
+    prompts=[
+        (b'Choose [1]: ',b'1\n'),
+        (b'Would you like to customize the Panel Port settings? (If not, a random port will be applied) [y/N]: ',b'YES\n'),
+        (b'Please set up the panel port: ',str(chosen_port).encode()+b'\n'),
+        (b'Choose an option (default 2 for IP): ',b'4\n'),
+        (b'Bind the panel to 127.0.0.1 only? (recommended',b'n\n'),
+    ]
     pid,master=pty.fork()
     if pid==0:
         # A controlling terminal still exists, but stdin is not a TTY, exactly
@@ -22,7 +28,7 @@ with tempfile.TemporaryDirectory(prefix='hub-interactive-') as raw:
         stream=os.open(os.devnull,os.O_RDONLY);os.dup2(stream,0);os.close(stream)
         settings=[key+'='+value for key,value in env.items() if key.startswith(('CONNECT_HUB_','XUI_'))]
         os.execvpe('sudo',['sudo','env',*settings,'bash',str(root/'hub/configure.sh')],env)
-    output=bytearray();position=0;deadline=time.monotonic()+90;status=None
+    output=bytearray();position=0;cursor=0;deadline=time.monotonic()+90;status=None
     try:
         while time.monotonic()<deadline:
             ready,_,_=select.select([master],[],[],.25)
@@ -33,8 +39,12 @@ with tempfile.TemporaryDirectory(prefix='hub-interactive-') as raw:
                     raise
                 if not part:break
                 output.extend(part)
-                if position<len(prompts) and prompts[position][0] in output:
-                    os.write(master,prompts[position][1]);position+=1
+                if position<len(prompts):
+                    prompt,response=prompts[position]
+                    start=output.find(prompt,cursor)
+                    if start != -1:
+                        cursor=start+len(prompt)
+                        os.write(master,response);position+=1
             finished,code=os.waitpid(pid,os.WNOHANG)
             if finished:status=code;break
         else:raise AssertionError('Interactive source setup timed out at prompt '+str(position))

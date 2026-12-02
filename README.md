@@ -66,11 +66,11 @@ The copy/paste command uses an available `curl` or `wget`. When neither exists, 
 
 Exactly two visual themes, **light and dark**, follow the Soulu visual style. **Onest** is served locally, including Cyrillic, throughout settings, tables, dialogs, links, logs and configuration editors. No Google Fonts request is needed in the browser.
 
-Host tuning is applied only after explicit installer choices. Updating an existing panel does not repeat BBR/swap changes, and retains its database and device keys.
+Host tuning is applied only after explicit installer choices. Set `CONNECT_HUB_IP_LIMIT=true` to opt in to Fail2ban IP limits during installation, or enable IP Limit from the management menu. The installer stores the choice for future updates. Updating an existing panel does not repeat BBR/swap changes, and retains its database and device keys.
 
 ## Parallel installation and updates
 
-The panel uses its own `/opt/connect-hub`, `/etc/connect-hub`, `/var/log/connect-hub`, account and service. Existing names/paths are refused. Optional swap uses `/var/lib/connect-hub-swap`; optional BBR writes its own `/etc/sysctl.d/90-connect-hub-bbr.conf` and affects system-wide TCP. Both require explicit installer choices. No foreign database, keys or certificates are imported; no firewall, DNS, routes or other services are changed. Internal Xray ports are independently allocated and subscription defaults are preserved with a separate free port. The service runs as root, as in upstream 3x-ui.
+The panel uses its own `/opt/connect-hub`, `/etc/connect-hub`, `/var/log/connect-hub`, account and service. Existing names/paths are refused. Optional swap uses `/var/lib/connect-hub-swap`; optional BBR writes its own `/etc/sysctl.d/90-connect-hub-bbr.conf` and affects system-wide TCP. Both require explicit installer choices. The installer keeps existing databases, keys, certificates, DNS, routes and services. The optional IP Limit jail needs permission to apply its own firewall bans. Internal Xray ports are independently allocated and subscription defaults are preserved with a separate free port. The service runs as root, as in upstream 3x-ui.
 
 Stop only this panel: `sudo systemctl stop connect-hub`.
 
@@ -81,6 +81,10 @@ curl -fsSL https://raw.githubusercontent.com/sanderstripa/connect-hub/main/insta
 ```
 
 Updates retain a complete data backup and restore the previous binary/data after a failed launch. Backups are never automatically deleted. Reinstalling an already installed revision is unnecessary. Web updates install only a checksum-verified Connect Hub release and cannot replace the fork with upstream binaries.
+
+## Community tools
+
+- [3x-ui-exporter](https://github.com/nike38rus/3x-ui-exporter) (MIT) provides a Prometheus exporter and Grafana dashboards for 3x-ui and Xray Core.
 
 ## Build from source
 

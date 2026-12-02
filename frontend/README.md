@@ -44,8 +44,9 @@ production-style links work without round-tripping through Go.
 | `npm run gen:api` | Build `public/openapi.json` from `pages/api-docs/endpoints.ts` |
 | `npm run gen:zod` | Run the Go-side openapigen tool → `src/generated/{zod,types,schemas,examples}.ts` |
 
-CI runs `typecheck`, `lint`, `format:check`, `test`, `build`, and
-`build-storybook` on every PR (see `../.github/workflows/ci.yml`).
+The Connect Hub CI runs `typecheck`, `lint`, the unit and component tests,
+`build`, and the Storybook keyboard check on pull requests. See
+`../.github/workflows/connect-hub.yml`.
 
 ### Inbound accessibility verification
 

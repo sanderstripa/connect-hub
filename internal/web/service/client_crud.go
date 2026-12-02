@@ -594,14 +594,7 @@ func clientWithInboundFlow(c model.Client, ib *model.Inbound) model.Client {
 }
 
 func shadowsocksMethodFromSettings(settings string) string {
-	if settings == "" {
-		return ""
-	}
-	var m map[string]any
-	if err := json.Unmarshal([]byte(settings), &m); err != nil {
-		return ""
-	}
-	method, _ := m["method"].(string)
+	method, _ := settingsField(settings, "method").(string)
 	return method
 }
 
@@ -671,13 +664,14 @@ func normalizeShadowsocksClientKeys(settings string) (string, bool) {
 	if shadowsocksKeyBytes(method) == 0 {
 		return settings, false
 	}
-	var m map[string]any
-	if err := json.Unmarshal([]byte(settings), &m); err != nil {
-		return settings, false
-	}
-	clients, ok := m["clients"].([]any)
-	if !ok {
-		return settings, false
+	return rewriteSettingsClients(settings, func(clients []any) bool {
+		return regenerateMismatchedShadowsocksKeys(method, clients)
+	})
+}
+
+func regenerateMismatchedShadowsocksKeys(method string, clients []any) bool {
+	if shadowsocksKeyBytes(method) == 0 {
+		return false
 	}
 	changed := false
 	for i := range clients {
@@ -689,18 +683,9 @@ func normalizeShadowsocksClientKeys(settings string) (string, bool) {
 			continue
 		}
 		c["password"] = randomShadowsocksClientKey(method)
-		clients[i] = c
 		changed = true
 	}
-	if !changed {
-		return settings, false
-	}
-	m["clients"] = clients
-	bs, err := json.MarshalIndent(m, "", "  ")
-	if err != nil {
-		return settings, false
-	}
-	return string(bs), true
+	return changed
 }
 
 func applyShadowsocksClientMethod(clients []any, settings map[string]any) {
@@ -959,7 +944,16 @@ func (s *ClientService) update(inboundSvc *InboundService, id int, updated model
 		if err := validateAmneziaWGClientWrite(inbound, []model.Client{clientForInbound}, existing.Email); err != nil {
 			return false, fmt.Errorf("inbound %d: %w", ibId, err)
 		}
-		settingsPayload, mErr := json.Marshal(map[string][]model.Client{"clients": {clientWithInboundFlow(clientForInbound, inbound)}})
+		// Keep omitted and explicitly empty forwardedPorts distinct even though
+		// Connect Hub's persisted Client uses a string with omitempty.
+		wireClient := struct {
+			model.Client
+			ForwardedPorts *string `json:"forwardedPorts,omitempty"`
+		}{Client: clientWithInboundFlow(clientForInbound, inbound)}
+		if inbound.Protocol == model.AmneziaWG && forwardedPortsSpecified {
+			wireClient.ForwardedPorts = &clientForInbound.ForwardedPorts
+		}
+		settingsPayload, mErr := json.Marshal(map[string][]any{"clients": {wireClient}})
 		if mErr != nil {
 			return false, mErr
 		}
@@ -1043,14 +1037,10 @@ func (s *ClientService) update(inboundSvc *InboundService, id int, updated model
 			}).Error; err != nil {
 			return needRestart, err
 		}
-		// No inbound left, so UpdateClientStat never runs; re-assert the
-		// enforcement row's off switch here or a re-enabled client stays off.
-		if merged.Enable {
-			if err := database.GetDB().Model(xray.ClientTraffic{}).
-				Where("email = ?", existing.Email).
-				UpdateColumn("enable", true).Error; err != nil {
-				return needRestart, err
-			}
+		// No inbound left, so UpdateInboundClient never syncs the enforcement row the
+		// renewal and auto-disable loops read (#7160).
+		if err := inboundSvc.UpdateClientStat(database.GetDB(), existing.Email, merged.ToClient()); err != nil {
+			return needRestart, err
 		}
 	}
 

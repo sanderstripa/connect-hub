@@ -28,11 +28,12 @@ interface ApiMsg<T = unknown> {
 }
 
 interface GeneralTabProps {
+  section?: 'general' | 'ldap' | 'external-traffic';
   allSetting: AllSetting;
   updateSetting: (patch: Partial<AllSetting>) => void;
 }
 
-export default function GeneralTab({ allSetting, updateSetting }: GeneralTabProps) {
+export default function GeneralTab({ allSetting, updateSetting, section }: GeneralTabProps) {
   const { t } = useTranslation();
   const { isMobile } = useMediaQuery();
 
@@ -179,7 +180,7 @@ export default function GeneralTab({ allSetting, updateSetting }: GeneralTabProp
 
   return (
     <Tabs
-      defaultActiveKey="1"
+      defaultActiveKey={section === 'ldap' ? '6' : section === 'external-traffic' ? '4' : '1'}
       items={[
         {
           key: '1',
@@ -406,6 +407,27 @@ export default function GeneralTab({ allSetting, updateSetting }: GeneralTabProp
 
               <SettingListItem
                 paddings="small"
+                title={t('pages.settings.restartXrayOnClientDepleted')}
+              >
+                <Switch
+                  aria-label={t('pages.settings.restartXrayOnClientDepleted')}
+                  checked={allSetting.restartXrayOnClientDepleted}
+                  onChange={(v) => updateSetting({ restartXrayOnClientDepleted: v })}
+                />
+              </SettingListItem>
+              <SettingListItem paddings="small" title={t('pages.settings.nodeTrafficFetchTimeout')}>
+                <InputNumber
+                  min={1}
+                  max={30}
+                  precision={0}
+                  aria-label={t('pages.settings.nodeTrafficFetchTimeout')}
+                  value={allSetting.nodeTrafficFetchTimeout}
+                  onChange={onNumber((v) => updateSetting({ nodeTrafficFetchTimeout: v }))}
+                />
+              </SettingListItem>
+
+              <SettingListItem
+                paddings="small"
                 title={t('pages.settings.inboundListOrder')}
                 badge={
                   <DefaultSettingTag
@@ -560,6 +582,19 @@ export default function GeneralTab({ allSetting, updateSetting }: GeneralTabProp
                   value={allSetting.externalTrafficInformURI}
                   placeholder="(http|https)://domain[:port]/path/"
                   onChange={(e) => updateSetting({ externalTrafficInformURI: e.target.value })}
+                />
+              </SettingListItem>
+              <SettingListItem
+                paddings="small"
+                title={t('pages.settings.externalTrafficInformInterval')}
+              >
+                <InputNumber
+                  min={5}
+                  max={3600}
+                  precision={0}
+                  aria-label={t('pages.settings.externalTrafficInformInterval')}
+                  value={allSetting.externalTrafficInformInterval}
+                  onChange={onNumber((v) => updateSetting({ externalTrafficInformInterval: v }))}
                 />
               </SettingListItem>
             </>
@@ -822,7 +857,7 @@ export default function GeneralTab({ allSetting, updateSetting }: GeneralTabProp
             </>
           ),
         },
-      ]}
+      ].filter(({ key }) => !section || (section === 'ldap' ? key === '6' : section === 'external-traffic' ? key === '4' : key !== '4' && key !== '6'))}
     />
   );
 }

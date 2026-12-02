@@ -730,3 +730,33 @@ func TestNodeTransportGivesUpOnAStalledTLSHandshake(t *testing.T) {
 		t.Fatal("the stalled handshake's connection is still open")
 	}
 }
+
+func TestNodeRedirectLimitAndOrigin(t *testing.T) {
+	first, err := http.NewRequest(http.MethodGet, "https://node.example:443/a", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	redirect, err := http.NewRequest(http.MethodGet, "https://node.example:443/b", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := NoCrossHostRedirect(redirect, []*http.Request{first}); err != nil {
+		t.Fatalf("same-origin redirect: %v", err)
+	}
+	via := make([]*http.Request, 10)
+	for i := range via {
+		via[i] = first
+	}
+	if err := NoCrossHostRedirect(redirect, via); err != http.ErrUseLastResponse {
+		t.Fatalf("redirect limit = %v", err)
+	}
+	for _, target := range []string{"http://node.example:443/b", "https://other.example:443/b", "https://node.example:444/b"} {
+		next, err := http.NewRequest(http.MethodGet, target, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := NoCrossHostRedirect(next, []*http.Request{first}); err == nil {
+			t.Errorf("accepted redirect to %s", target)
+		}
+	}
+}

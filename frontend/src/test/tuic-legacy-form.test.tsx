@@ -54,7 +54,9 @@ describe('TUIC legacy edit and raw profile precedence', () => {
     const warning = screen.getByText(
       'Mihomo disables certificate verification when importing these links. Use YAML instead.',
     );
-    expect(uriToggle.getAttribute('aria-describedby')).toBe(warning.id);
+    const description = uriToggle.getAttribute('aria-describedby');
+    expect(description).toBeTruthy();
+    expect(document.getElementById(description!)?.contains(warning)).toBe(true);
     const exportLink = () =>
       new URL(
         genTuicLink({

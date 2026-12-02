@@ -338,6 +338,7 @@ export default function ClientFormModal({
 
   useEffect(() => {
     if (!open) return;
+    // oxlint-disable-next-line react/set-state-in-effect -- Reset modal state together with the external form on opening.
     setIpsModalOpen(false);
     setHwidsModalOpen(false);
 
@@ -913,14 +914,11 @@ export default function ClientFormModal({
         className="client-form-modal"
         width={720}
         zIndex={CLIENT_FORM_MODAL_Z_INDEX}
-        style={{ top: 20 }}
-        styles={{
-          body: { maxHeight: 'calc(100vh - 160px)', overflowY: 'auto', overflowX: 'hidden' },
-        }}
+        classNames={{ body: 'client-form-modal-body', container: 'client-form-modal-container' }}
         onCancel={close}
         afterClose={() => setActiveTab('basic')}
         footer={
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <div className="client-form-actions">
             {isEdit && resetTraffic && (
               <Popconfirm
                 title={t('pages.inbounds.resetTraffic')}
@@ -949,7 +947,7 @@ export default function ClientFormModal({
                 {t('pages.clients.usageHistory')}
               </Button>
             )}
-            <div style={{ marginInlineStart: 'auto', display: 'flex', gap: 8 }}>
+            <div className="client-form-submit-actions">
               <Button onClick={close}>{t('cancel')}</Button>
               <Button type="primary" loading={submitting} onClick={onSubmit}>
                 {isEdit ? t('save') : t('create')}

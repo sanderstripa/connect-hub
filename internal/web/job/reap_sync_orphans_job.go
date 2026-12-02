@@ -1,14 +1,17 @@
 package job
 
 import (
+	"sync"
+
 	"github.com/mhsanaei/3x-ui/v3/internal/logger"
 	"github.com/mhsanaei/3x-ui/v3/internal/web/service"
 )
 
-// ReapSyncOrphansJob hard-deletes the clients the node-snapshot sweep only
-// soft-orphaned, once enough clean merges have agreed they are really gone.
+// ReapSyncOrphansJob repairs legacy activation expiries before reaping detached clients.
 type ReapSyncOrphansJob struct {
-	clientService service.ClientService
+	mu               sync.Mutex
+	clientService    service.ClientService
+	activationCursor int
 }
 
 func NewReapSyncOrphansJob() *ReapSyncOrphansJob {
@@ -16,6 +19,16 @@ func NewReapSyncOrphansJob() *ReapSyncOrphansJob {
 }
 
 func (j *ReapSyncOrphansJob) Run() {
+	if !j.mu.TryLock() {
+		return
+	}
+	defer j.mu.Unlock()
+
+	if next, err := j.clientService.RepairClientActivationExpiries(j.activationCursor); err != nil {
+		logger.Warning("repair client activation expiries failed:", err)
+	} else {
+		j.activationCursor = next
+	}
 	reaped, err := j.clientService.ReapSyncOrphans()
 	if err != nil {
 		logger.Warning("reap sync orphans failed:", err)

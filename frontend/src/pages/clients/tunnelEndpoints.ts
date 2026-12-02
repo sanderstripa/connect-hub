@@ -1,4 +1,4 @@
-import { hostEndpointsFor, type HostEndpoint } from '@/lib/hosts/host-link';
+import { allHostsExcluded, hostEndpointsFor, type HostEndpoint } from '@/lib/hosts/host-link';
 import { preferPublicHost, resolveShareHost } from '@/lib/xray/inbound-link';
 import type { InboundOption } from '@/hooks/useClients';
 import type { HostRecord } from '@/schemas/api/host';
@@ -12,6 +12,7 @@ export function tunnelConfigEndpoints(
   publicHost: string,
   subType: 'raw' | 'clash' = 'raw',
 ): (HostEndpoint | undefined)[] {
+  if (allHostsExcluded(hosts, inbound.id, subType)) return [];
   const defaultDest = resolveShareHost(
     inbound,
     inbound.nodeAddress ?? '',

@@ -33,7 +33,8 @@ const (
 	CapWireguardDevices = "wg-devices"
 	// NodeCaps is the full CapsHeader value this build advertises.
 	CapAWGPing = "awg-ping4"
-	NodeCaps   = CapZstd + "," + CapAmneziaWGKernel + "," + CapAWGPing + "," + CapPreserveClientTraffic + "," + CapWireguardDevices
+	CapTrafficSnapshot = "traffic-snapshot-v1"
+	NodeCaps           = CapZstd + "," + CapAmneziaWGKernel + "," + CapAWGPing + "," + CapPreserveClientTraffic + "," + CapWireguardDevices + "," + CapTrafficSnapshot
 
 	// maxDecodeBytes bounds in-memory decompression to defuse a zstd bomb from
 	// an (authenticated) node-API caller.

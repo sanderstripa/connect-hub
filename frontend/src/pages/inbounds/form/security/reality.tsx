@@ -1,4 +1,5 @@
 import { useState, useId } from 'react';
+import { NativeSelect } from '@/components/form/NativeSelect';
 import { useFormContext, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import {
@@ -133,11 +134,8 @@ export default function RealityForm({
         name={['streamSettings', 'realitySettings', 'settings', 'fingerprint']}
         label="uTLS"
       >
-        <Select
-          options={Object.values(UTLS_FINGERPRINT).map((fp) => ({
-            value: fp,
-            label: fp,
-          }))}
+        <NativeSelect
+          options={Object.values(UTLS_FINGERPRINT).map((fp) => ({ value: fp, label: fp }))}
         />
       </FormField>
       <Form.Item

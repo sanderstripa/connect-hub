@@ -41,6 +41,11 @@ func saturatingAdd(a, b int64) int64 {
 	return a + b
 }
 
+// AddTrafficTx writes outbound deltas in the caller's transaction.
+func (s *OutboundService) AddTrafficTx(tx *gorm.DB, traffics []*xray.Traffic) error {
+	return s.addOutboundTraffic(tx, traffics)
+}
+
 func (s *OutboundService) addOutboundTraffic(tx *gorm.DB, traffics []*xray.Traffic) error {
 	if len(traffics) == 0 {
 		return nil

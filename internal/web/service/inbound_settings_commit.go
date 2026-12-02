@@ -150,12 +150,63 @@ func mergeClientLists(base, ours, current []any) []any {
 
 // keepStoredClients puts the stored client list back into an inbound save's
 // payload: clients change through the client endpoints, never this form.
-func keepStoredClients(payload, stored string) string {
-	kept, err := keepStoredClientsMatching(payload, stored, nil)
-	if err != nil {
-		return payload
+func keepStoredClients(payload, stored map[string]any) bool {
+	storedClients, has := stored["clients"]
+	if reflect.DeepEqual(payload["clients"], storedClients) {
+		return false
 	}
-	return kept
+	if has {
+		payload["clients"] = storedClients
+	} else {
+		delete(payload, "clients")
+	}
+	return true
+}
+
+// stampClientTimestamps fills a missing created_at / updated_at from the stored entry of
+// the same email, or created_at with now: an inbound save never bumps a client's stamps.
+func stampClientTimestamps(clients, stored []any, now int64) bool {
+	storedCreated := make(map[string]int64, len(stored))
+	storedUpdated := make(map[string]int64, len(stored))
+	for _, entry := range stored {
+		m, ok := entry.(map[string]any)
+		if !ok {
+			continue
+		}
+		email, ok := m["email"].(string)
+		if !ok {
+			continue
+		}
+		if v, ok := m["created_at"].(json.Number); ok {
+			storedCreated[email], _ = v.Int64()
+		}
+		if v, ok := m["updated_at"].(json.Number); ok {
+			storedUpdated[email], _ = v.Int64()
+		}
+	}
+	changed := false
+	for _, entry := range clients {
+		m, ok := entry.(map[string]any)
+		if !ok {
+			continue
+		}
+		email, _ := m["email"].(string)
+		if _, has := m["created_at"]; !has {
+			if v := storedCreated[email]; v > 0 {
+				m["created_at"] = v
+			} else {
+				m["created_at"] = now
+			}
+			changed = true
+		}
+		if _, has := m["updated_at"]; !has {
+			if v := storedUpdated[email]; v > 0 {
+				m["updated_at"] = v
+				changed = true
+			}
+		}
+	}
+	return changed
 }
 
 func decodeInboundSettingsObject(raw string) (map[string]any, error) {

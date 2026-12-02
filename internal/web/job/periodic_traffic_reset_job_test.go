@@ -6,6 +6,7 @@ import (
 
 	"github.com/mhsanaei/3x-ui/v3/internal/database"
 	"github.com/mhsanaei/3x-ui/v3/internal/database/model"
+	"github.com/mhsanaei/3x-ui/v3/internal/xray"
 )
 
 func TestMonthlyResetDue(t *testing.T) {
@@ -73,5 +74,50 @@ func TestPeriodicTrafficResetReenablesQuotaDisabledInbound(t *testing.T) {
 				t.Fatalf("inbound enable = %v after its reset, want %v", got.Enable, tc.want)
 			}
 		})
+	}
+}
+
+func TestPeriodicTrafficResetPreservesClientTrafficAndHistory(t *testing.T) {
+	initResetJobDB(t)
+	db := database.GetDB()
+	inbound := model.Inbound{
+		UserId: 1, Enable: true, Port: 41210, Protocol: model.VLESS, Tag: "preserve-client-traffic",
+		TrafficReset: "daily", Up: 600, Down: 500, PreserveClientTraffic: new(true),
+		Settings: `{"clients":[]}`,
+	}
+	if err := db.Create(&inbound).Error; err != nil {
+		t.Fatal(err)
+	}
+	client := xray.ClientTraffic{InboundId: inbound.Id, Email: "preserve@example.test", Enable: true, Up: 40, Down: 60}
+	if err := db.Create(&client).Error; err != nil {
+		t.Fatal(err)
+	}
+	window := model.ClientTrafficWindow{Email: client.Email, At: 12345, Up: 10, Down: 20, Reason: "reset"}
+	if err := db.Create(&window).Error; err != nil {
+		t.Fatal(err)
+	}
+
+	NewPeriodicTrafficResetJob("daily", time.UTC).Run()
+
+	var storedInbound model.Inbound
+	if err := db.First(&storedInbound, inbound.Id).Error; err != nil {
+		t.Fatal(err)
+	}
+	if storedInbound.Up != 0 || storedInbound.Down != 0 {
+		t.Fatalf("inbound counters: got (%d, %d), want (0, 0)", storedInbound.Up, storedInbound.Down)
+	}
+	var storedClient xray.ClientTraffic
+	if err := db.First(&storedClient, client.Id).Error; err != nil {
+		t.Fatal(err)
+	}
+	if storedClient.Up != client.Up || storedClient.Down != client.Down {
+		t.Fatalf("client counters: got (%d, %d), want (%d, %d)", storedClient.Up, storedClient.Down, client.Up, client.Down)
+	}
+	var history []model.ClientTrafficWindow
+	if err := db.Where("email = ?", client.Email).Find(&history).Error; err != nil {
+		t.Fatal(err)
+	}
+	if len(history) != 1 || history[0] != window {
+		t.Fatalf("client history changed: got %+v, want %+v", history, window)
 	}
 }

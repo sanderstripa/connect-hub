@@ -61,8 +61,44 @@ try {
  const links=await page.request.get(cfg.url+'panel/api/clients/links/browser-phone');
  const exported=await links.json();if(!exported.success||!JSON.stringify(exported.obj).includes('sudoku://'))throw Error('No native share link');
  await page.screenshot({path:cfg.output+'/native-sudoku-client-qr.png',fullPage:true});
+ const statusFixtures=[
+  {email:'browser-expiring', expiryTime:Date.now()+86_400_000, state:'expiring'},
+  {email:'browser-depleted', expiryTime:Date.now()-86_400_000, state:'depleted'},
+ ];
+ const inboundId=result.obj.id;
+ const csrf=(await (await page.request.get(cfg.url+'csrf-token')).json()).obj;
+ for(const {email,expiryTime} of statusFixtures){
+  const response=await page.request.post(cfg.url+'panel/api/clients/add',{
+   headers:{'X-CSRF-Token':csrf},data:{client:{email,enable:true,expiryTime},inboundIds:[inboundId]},
+  });
+  const msg=await response.json();
+  if(!msg.success)throw Error('Could not create client status fixture: '+msg.msg);
+ }
+ async function checkStatusColors(mobile){
+  for(const {email,state} of statusFixtures){
+   const selector=mobile?`.client-card.is-${state}`:`tr.client-row-${state}`;
+   const element=page.locator(selector).filter({has:page.getByText(email,{exact:true})});
+   await element.waitFor();
+   const colors=await element.evaluate((el,{mobile,state})=>{
+    const surface=mobile?el:[...el.cells].find(cell=>cell.textContent.includes('browser-'));
+    const token=state==='expiring'?'--ant-color-warning-bg':'--ant-color-error-bg';
+    const reference=document.createElement('span');
+    reference.style.backgroundColor='var('+token+')';
+    surface.append(reference);
+    const values=[getComputedStyle(surface).backgroundColor,getComputedStyle(reference).backgroundColor];
+    reference.remove();
+    return values;
+   },{mobile,state});
+   if(colors[0]==='rgba(0, 0, 0, 0)'||colors[0]!==colors[1])throw Error('Unexpected '+state+' client background: '+colors.join(' / '));
+  }
+ }
  await page.goto(cfg.url+'panel/connections');await row.waitFor();
- await row.click();await page.locator('#connection-keys').getByRole('button',{name:'Settings',exact:true}).click();modal=page.getByRole('dialog');
+ await row.click();
+ await checkStatusColors(false);
+ await page.setViewportSize({width:390,height:844});
+ await checkStatusColors(true);
+ await page.setViewportSize({width:1440,height:1000});
+ await page.locator('#connection-keys').getByRole('button',{name:'Settings',exact:true}).click();modal=page.getByRole('dialog');
  await modal.getByRole('textbox',{name:'Remark',exact:true}).fill('Unified Sudoku edited');
  await modal.getByRole('button',{name:'Save Changes',exact:true}).click();await modal.waitFor({state:'hidden'});
  await page.locator('#connection-inbounds .inbound-card-title').filter({hasText:'Unified Sudoku edited'}).first().waitFor();

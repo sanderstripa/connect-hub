@@ -107,9 +107,27 @@ else
  mkdir -p "$data/integrations";touch "$data/.connect-hub-owned"
 fi
 cp -a "$tmp/connect-hub" "$target"
-# Preserve administrator-added bin assets exactly as upstream does. Bundled
-# files are always taken from the new verified release; runtime configs are
-# regenerated. Only this Connect Hub installation's previous release is read.
+# Preserve the administrator's independently managed Xray and geodata.
+# Other bundled sidecars come from the verified release; runtime configs are regenerated.
+if ((update));then
+ [[ -d $old/bin && ! -L $old/bin ]] || die 'Previous managed bin directory is missing or unsafe'
+ case "$(uname -m)" in
+  x86_64) xray_asset=xray-linux-amd64;;
+  aarch64) xray_asset=xray-linux-arm64;;
+  *) die 'Unsupported architecture for Xray migration';;
+ esac
+ [[ -f $old/bin/$xray_asset && ! -L $old/bin/$xray_asset && -x $old/bin/$xray_asset && -s $old/bin/$xray_asset ]] || die 'Previous Xray is missing or unsafe; refusing a silent version change'
+ [[ -f $target/bin/$xray_asset && ! -L $target/bin/$xray_asset ]] || die 'New package is missing the expected Xray executable'
+ install -m 0755 "$old/bin/$xray_asset" "$target/bin/$xray_asset"
+ for geo in geoip.dat geosite.dat;do
+  if [[ -e $old/bin/$geo || -L $old/bin/$geo ]];then
+   [[ -f $old/bin/$geo && ! -L $old/bin/$geo && -s $old/bin/$geo ]] || die "Previous $geo is unsafe; refusing a silent replacement"
+   install -m 0644 "$old/bin/$geo" "$target/bin/$geo"
+  fi
+ done
+ printf 'Retained installed Xray and available Geodata / Версия Xray и Geodata сохранены.\n'
+fi
+# Preserve additional administrator-added bin assets from the previous release.
 if ((update)) && [[ -d $old/bin ]];then
  while IFS= read -r -d '' asset;do
   relative=${asset#"$old/bin/"}
@@ -220,6 +238,7 @@ Environment=XUI_NODE_TOKEN_KEY_FILE=$data/node_token_key.json
 Environment=CONNECT_HUB_INTEGRATIONS_DIR=$data/integrations
 Environment=CONNECT_HUB_NATIVE_INSTALL=1
 EnvironmentFile=-$data/panel.env
+EnvironmentFile=-$data/iplimit.env
 EnvironmentFile=-$data/integrations.env
 Restart=on-failure
 RestartSec=5s
@@ -252,6 +271,11 @@ EOF
  # Keep a familiar management command, scoped to this installation only.
  if [[ -e /usr/local/bin/connect-hub ]] && ! grep -q 'Connect Hub modifications' /usr/local/bin/connect-hub;then die 'Refusing to replace a foreign connect-hub command';fi
  install -m 0755 "$target/x-ui.sh" /usr/local/bin/connect-hub
+ iplimit_mode=install
+ if ((update));then iplimit_mode=update;fi
+ if ! bash "$target/x-ui.sh" setup-fail2ban "$iplimit_mode";then
+  printf '%s\n' 'IP Limit setup did not finish. Check it with the Connect Hub management menu.' >&2
+ fi
  cert_settings=$("$target/connect-hub" setting -getCert true)
  if [[ ! -f $data/.upstream-configured ]] && ! grep -q '^cert: .' <<< "$cert_settings";then
   . "$target/hub/setup-ssl.sh"
