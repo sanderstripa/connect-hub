@@ -61,7 +61,7 @@ type User struct {
 
 // Inbound represents an Xray inbound configuration with traffic statistics and settings.
 type Inbound struct {
-	SnapshotRevision string `json:"-" gorm:"->;not null;default:''"`
+	SnapshotRevision     string               `json:"-" gorm:"->;not null;default:''"`
 	Id                   int                  `json:"id" form:"id" gorm:"primaryKey;autoIncrement" example:"1"`                                                                                                     // Unique identifier
 	UserId               int                  `json:"-"`                                                                                                                                                            // Associated user ID
 	Up                   int64                `json:"up" form:"up"`                                                                                                                                                 // Upload traffic in bytes
@@ -604,11 +604,16 @@ func StripVlessInboundEncryption(settings string) (string, bool) {
 	if settings == "" {
 		return settings, false
 	}
-	var parsed map[string]any
-	if err := json.Unmarshal([]byte(settings), &parsed); err != nil {
+	// Looking for the key at the top level first skips the client list instead of decoding it.
+	var top map[string]json.RawMessage
+	if err := json.Unmarshal([]byte(settings), &top); err != nil {
 		return settings, false
 	}
-	if _, has := parsed["encryption"]; !has {
+	if _, has := top["encryption"]; !has {
+		return settings, false
+	}
+	var parsed map[string]any
+	if err := json.Unmarshal([]byte(settings), &parsed); err != nil {
 		return settings, false
 	}
 	delete(parsed, "encryption")
@@ -1043,7 +1048,7 @@ type Client struct {
 }
 
 type ClientRecord struct {
-	SnapshotRevision string `json:"-" gorm:"->;not null;default:''"`
+	SnapshotRevision  string            `json:"-" gorm:"->;not null;default:''"`
 	Id                int               `json:"id" gorm:"primaryKey;autoIncrement"`
 	Email             string            `json:"email" gorm:"uniqueIndex;not null"`
 	SubID             string            `json:"subId" gorm:"index;column:sub_id"`

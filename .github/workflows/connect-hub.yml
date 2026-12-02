@@ -83,6 +83,7 @@ jobs:
       - run: for script in install.sh x-ui.sh hub/*.sh; do bash -n "$script" || exit; done; python3 -m py_compile hub/*.py
       - run: python3 -m unittest discover -s hub -p '*_test.py'
       - run: bash deploy/test/installer-panel-port.sh
+      - run: bash deploy/test/installer-iplimit.sh
       - run: python3 hub/wizard-smoke.py
       - name: Opt-in BBR and additional swap on this disposable VM only
         run: sudo --preserve-env=GITHUB_ACTIONS,RUNNER_ENVIRONMENT python3 -B hub/system-options-smoke.py

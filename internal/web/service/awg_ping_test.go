@@ -243,7 +243,7 @@ func TestAWGPingKernelChangeCannotHidePolicyInOmittedMirror(t *testing.T) {
 	}
 	updated := *ib
 	updated.Settings = string(raw)
-	if err := (&InboundService{}).validateUpdatedInboundClients(&updated, ib); err == nil {
+	if err := validateUpdatedInboundClients(database.GetDB(), &updated, nil, nil); err == nil {
 		t.Fatal("kernel mode bypassed canonical ping policy")
 	}
 }

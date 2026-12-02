@@ -60,33 +60,28 @@ func inboundTransports(protocol model.Protocol, streamSettings, settings string)
 	// a few protocols carry their L4 choice in settings instead of (or in
 	// addition to) streamSettings: SS / Tunnel via a CSV field that wins
 	// outright, Mixed via an additive udp boolean.
-	if settings != "" {
-		var st map[string]any
-		if json.Unmarshal([]byte(settings), &st) == nil {
-			switch protocol {
-			case model.Shadowsocks, model.Tunnel:
-				key := "network"
-				if protocol == model.Tunnel {
-					key = "allowedNetwork"
-				}
-				if n, ok := st[key].(string); ok && n != "" {
-					bits = 0
-					for part := range strings.SplitSeq(n, ",") {
-						switch strings.TrimSpace(part) {
-						case "tcp":
-							bits |= transportTCP
-						case "udp":
-							bits |= transportUDP
-						}
-					}
-				}
-			case model.Mixed:
-				// socks/http "mixed" inbound: settings.udp=true means it
-				// also relays udp on the same port (socks5 udp associate).
-				if udpOn, _ := st["udp"].(bool); udpOn {
+	switch protocol {
+	case model.Shadowsocks, model.Tunnel:
+		key := "network"
+		if protocol == model.Tunnel {
+			key = "allowedNetwork"
+		}
+		if n, ok := settingsField(settings, key).(string); ok && n != "" {
+			bits = 0
+			for part := range strings.SplitSeq(n, ",") {
+				switch strings.TrimSpace(part) {
+				case "tcp":
+					bits |= transportTCP
+				case "udp":
 					bits |= transportUDP
 				}
 			}
+		}
+	case model.Mixed:
+		// socks/http "mixed" inbound: settings.udp=true means it
+		// also relays udp on the same port (socks5 udp associate).
+		if udpOn, _ := settingsField(settings, "udp").(bool); udpOn {
+			bits |= transportUDP
 		}
 	}
 
@@ -286,26 +281,38 @@ func (s *InboundService) checkPortConflict(inbound *model.Inbound, ignoreId int)
 func checkPortConflictTx(db *gorm.DB, inbound *model.Inbound, ignoreId int) (*portConflictDetail, error) {
 	if inbound.NodeID == nil {
 		var managed []model.Inbound
-		if err := db.Where("protocol = ? AND node_id IS NULL AND id <> ?", model.Sudoku, ignoreId).Find(&managed).Error; err != nil { return nil, err }
+		if err := db.Where("protocol = ? AND node_id IS NULL AND id <> ?", model.Sudoku, ignoreId).Find(&managed).Error; err != nil {
+			return nil, err
+		}
 		ports := []int{inbound.Port}
 		if inbound.Protocol == model.Sudoku {
 			settings, err := sudoku.DecodeSettings(inbound.Settings)
-			if err != nil { return nil, err }
+			if err != nil {
+				return nil, err
+			}
 			ports = append(ports, settings.Options().ManagedPorts()...)
 			for _, port := range settings.Options().ManagedPorts() {
 				probe := *inbound
 				probe.Port = port
 				probe.Listen = ""
-				if conflict, err := checkPortConflictWithoutTunnels(db, &probe, ignoreId); err != nil || conflict != nil { return conflict, err }
-				if conflict, err := tunnelPortConflict(db, &probe); err != nil || conflict != nil { return conflict, err }
+				if conflict, err := checkPortConflictWithoutTunnels(db, &probe, ignoreId); err != nil || conflict != nil {
+					return conflict, err
+				}
+				if conflict, err := tunnelPortConflict(db, &probe); err != nil || conflict != nil {
+					return conflict, err
+				}
 			}
 		}
 		for _, other := range managed {
 			s, err := sudoku.DecodeSettings(other.Settings)
-			if err != nil { return nil, err }
+			if err != nil {
+				return nil, err
+			}
 			for _, port := range s.Options().ManagedPorts() {
 				for _, candidate := range ports {
-					if candidate == port { return &portConflictDetail{InboundID:other.Id, Remark:other.Remark, Tag:other.Tag, Port:port, Transports:transportTCP}, nil }
+					if candidate == port {
+						return &portConflictDetail{InboundID: other.Id, Remark: other.Remark, Tag: other.Tag, Port: port, Transports: transportTCP}, nil
+					}
 				}
 			}
 		}

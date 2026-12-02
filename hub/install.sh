@@ -238,6 +238,7 @@ Environment=XUI_NODE_TOKEN_KEY_FILE=$data/node_token_key.json
 Environment=CONNECT_HUB_INTEGRATIONS_DIR=$data/integrations
 Environment=CONNECT_HUB_NATIVE_INSTALL=1
 EnvironmentFile=-$data/panel.env
+EnvironmentFile=-$data/iplimit.env
 EnvironmentFile=-$data/integrations.env
 Restart=on-failure
 RestartSec=5s
@@ -270,6 +271,11 @@ EOF
  # Keep a familiar management command, scoped to this installation only.
  if [[ -e /usr/local/bin/connect-hub ]] && ! grep -q 'Connect Hub modifications' /usr/local/bin/connect-hub;then die 'Refusing to replace a foreign connect-hub command';fi
  install -m 0755 "$target/x-ui.sh" /usr/local/bin/connect-hub
+ iplimit_mode=install
+ if ((update));then iplimit_mode=update;fi
+ if ! bash "$target/x-ui.sh" setup-fail2ban "$iplimit_mode";then
+  printf '%s\n' 'IP Limit setup did not finish. Check it with the Connect Hub management menu.' >&2
+ fi
  cert_settings=$("$target/connect-hub" setting -getCert true)
  if [[ ! -f $data/.upstream-configured ]] && ! grep -q '^cert: .' <<< "$cert_settings";then
   . "$target/hub/setup-ssl.sh"
