@@ -338,6 +338,7 @@ export default function ClientFormModal({
 
   useEffect(() => {
     if (!open) return;
+    // oxlint-disable-next-line react/set-state-in-effect -- Reset modal state together with the external form on opening.
     setIpsModalOpen(false);
     setHwidsModalOpen(false);
 

@@ -163,6 +163,7 @@ export default function SecurityTab({ allSetting, updateSetting, saveSetting, se
   }, [fetchApiTokens]);
 
   useEffect(() => {
+    // oxlint-disable-next-line react/set-state-in-effect -- The fetch settles the loading state after the request.
     void fetchApiTokens();
   }, [fetchApiTokens]);
 

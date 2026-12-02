@@ -64,6 +64,7 @@ export default function DnsTab({ templateSettings, setTemplateSettings }: DnsTab
   useEffect(() => {
     if (!dnsEnabled) {
       lastWrittenHostsRef.current = '{}';
+      // oxlint-disable-next-line react/set-state-in-effect -- Clear the local draft when the external DNS configuration is disabled.
       setHostsList([]);
       return;
     }
