@@ -87,3 +87,18 @@ it('keeps container-scoped CPU history empty when that metric is unavailable', a
     expect(result.current.series.mem).toEqual([5]);
   });
 });
+
+it('keeps live samples and skips legacy requests when the batched history is empty', async () => {
+  get.mockResolvedValue({
+    success: true,
+    obj: Object.fromEntries(metricKeys.map((key) => [key, []])),
+  });
+  const status = new Status({ netIO: { up: 100, down: 200 } });
+
+  const { result } = renderHook(() => useOverviewHistory(status, true, 720));
+  await act(async () => {});
+
+  expect(result.current.series.netUp).toEqual([100]);
+  expect(result.current.series.netDown).toEqual([200]);
+  expect(get.mock.calls.map((call) => call[0])).toEqual(['/panel/api/server/overviewHistory/720']);
+});
