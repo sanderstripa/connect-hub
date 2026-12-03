@@ -181,7 +181,7 @@ jobs:
           done
           echo 'Sudodroid window did not render' >&2
           exit 1
-  ios-anywhere-import:
+  anywhere-link-parser:
     runs-on: xcode-27
     timeout-minutes: 25
     steps:
@@ -189,7 +189,7 @@ jobs:
       - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
-      - name: Import a Connect Hub link using Anywhere on the iOS simulator
+      - name: Check Anywhere’s Swift parser against a Connect Hub link
         shell: bash
         run: |
           set -euo pipefail
@@ -198,40 +198,9 @@ jobs:
           git -C "$anywhere" fetch --quiet --depth 1 \
             https://github.com/NodePassProject/Anywhere.git 8b1ec05bc5e0e2d4e477d9aced0b9832bbeff61d
           git -C "$anywhere" checkout --quiet --detach FETCH_HEAD
-          # The published project references a routing database package unavailable without
-          # GitHub credentials. The import test exercises the real parser with an empty database.
-          rules="$anywhere/Packages/AnywhereRules"
-          mkdir -p "$rules/Sources/AnywhereRules"
-          cat >"$rules/Package.swift" <<'SWIFT'
-          // swift-tools-version: 6.4
-          import PackageDescription
-          let package = Package(
-              name: "AnywhereRules",
-              products: [.library(name: "AnywhereRules", targets: ["AnywhereRules"])],
-              targets: [.target(name: "AnywhereRules")]
-          )
-          SWIFT
-          cat >"$rules/Sources/AnywhereRules/AnywhereRules.swift" <<'SWIFT'
-          import Foundation
-          public enum AnywhereRules {
-              public static let databaseURL: URL? = nil
-          }
-          SWIFT
-          python3 - "$anywhere/Anywhere.xcodeproj/project.pbxproj" <<'PYTHON'
-          import re, sys
-          from pathlib import Path
-          project = Path(sys.argv[1])
-          data, count = re.subn(
-              r'isa = XCRemoteSwiftPackageReference;\s*repositoryURL = "https://github\.com/hiDandelion/AnywhereRules\.git";\s*requirement = \{[^}]*\};',
-              'isa = XCLocalSwiftPackageReference;\n\t\t\trelativePath = Packages/AnywhereRules;',
-              project.read_text(),
-          )
-          assert count == 1, "Expected the pinned AnywhereRules package requirement"
-          project.write_text(data)
-          PYTHON
           fixture_dir=$(mktemp -d hub/sudoku-ios-XXXXXX)
           fixture="$fixture_dir/main.go"
-          trap 'rm -f "$fixture"; rmdir "$fixture_dir"' EXIT
+          trap 'rm -f "$fixture" "$fixture_dir/Parser.swift" "$fixture_dir/main.swift" "$fixture_dir/anywhere-parser"; rmdir "$fixture_dir"' EXIT
           cat >"$fixture" <<'GO'
           package main
 
@@ -252,37 +221,43 @@ jobs:
           }
           GO
           link=$(go run "$fixture")
-          cat >"$anywhere/Anywhere Tests/ConnectHubSudokuImportTests.swift" <<SWIFT
-          import Testing
-          @testable import Anywhere
+          # Isolate the unchanged Sudoku parser from the app's unavailable assets and rules package.
+          shared="$anywhere/Shared"
+          protocols="$shared/Networking/Protocols"
+          python3 - "$protocols/Core/ProxyConfiguration+URLParsing.swift" "$fixture_dir/Parser.swift" <<'PYTHON'
+          import sys
+          from pathlib import Path
+          code = Path(sys.argv[1]).read_text()
+          start = code.index("    private static func parseSudoku(")
+          end = code.index("    private static func parseTrojan(", start)
+          method = code[start:end].replace("private static func", "static func", 1)
+          Path(sys.argv[2]).write_text("import Foundation\nextension ProxyConfiguration {\n" + method + "}\n")
+          PYTHON
+          cat >"$fixture_dir/main.swift" <<'SWIFT'
+          import Foundation
 
-          struct ConnectHubSudokuImportTests {
-              @Test func importsConnectHubSudokuLink() throws {
-                  let parsed = try ProxyConfiguration.parse(url: "$link")
-                  #expect(parsed.serverAddress == "127.0.0.1")
-                  #expect(parsed.serverPort == 18443)
-                  guard case let .sudoku(config) = parsed.outbound else {
-                      Issue.record("Expected a Sudoku outbound")
-                      return
-                  }
-                  #expect(config.key == String(repeating: "12", count: 32))
-                  #expect(config.aeadMethod.rawValue == "aes-128-gcm")
-                  #expect(config.asciiMode.shortLinkToken == "ascii")
-              }
+          enum AnywhereError: Error {
+              enum Parse { case invalidURL(String) }
+              case parse(Parse)
           }
+
+          struct ProxyConfiguration {
+              enum Outbound { case sudoku(SudokuConfiguration) }
+              let name: String
+              let serverAddress: String
+              let serverPort: UInt16
+              let outbound: Outbound
+          }
+
+          let parsed = try ProxyConfiguration.parseSudoku(url: CommandLine.arguments[1])
+          precondition(parsed.serverAddress == "127.0.0.1" && parsed.serverPort == 18443)
+          guard case let .sudoku(config) = parsed.outbound else { fatalError("Expected a Sudoku outbound") }
+          precondition(config.key == String(repeating: "12", count: 32))
+          precondition(config.aeadMethod.rawValue == "aes-128-gcm")
+          precondition(config.asciiMode.shortLinkToken == "ascii")
+          print("Anywhere Swift Sudoku parser accepted the Connect Hub link")
           SWIFT
-          device=$(xcrun simctl list devices available --json | python3 -c '
-          import json, sys
-          runtimes = json.load(sys.stdin)["devices"]
-          for runtime, devices in sorted(runtimes.items(), reverse=True):
-              if ".iOS-" not in runtime:
-                  continue
-              for device in devices:
-                  if device["name"].startswith("iPhone") and device["isAvailable"]:
-                      print(device["udid"])
-                      sys.exit(0)
-          sys.exit("No iPhone simulator available")
-          ')
-          xcodebuild test -project "$anywhere/Anywhere.xcodeproj" -scheme Anywhere \
-            -destination "id=$device" -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO \
-            -only-testing:"Anywhere Tests/ConnectHubSudokuImportTests"
+          swiftc "$fixture_dir/main.swift" "$fixture_dir/Parser.swift" \
+            "$protocols/Sudoku/SudokuConfiguration.swift" "$shared/Utilities/Data+init.swift" \
+            -o "$fixture_dir/anywhere-parser"
+          "$fixture_dir/anywhere-parser" "$link"
