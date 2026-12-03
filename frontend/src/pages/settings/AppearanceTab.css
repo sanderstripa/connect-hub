@@ -36,6 +36,7 @@
 }
 
 .appearance-options { max-inline-size: 760px; }
+.appearance-palette-grid { grid-auto-rows: 1fr; }
 @container (min-width: 760px) {
   .appearance-palette-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
@@ -94,6 +95,8 @@
 .appearance-choice:has(input:checked) .appearance-check { display: grid; }
 .appearance-label,
 .appearance-palette-label {
+  position: relative;
+  z-index: 2;
   display: flex;
   gap: 6px;
   align-items: center;
