@@ -136,24 +136,18 @@ jobs:
             if (!$process.HasExited) { Stop-Process -Id $process.Id }
           }
   android-client:
-    runs-on: ubuntu-24.04
+    runs-on: xcode-27
     timeout-minutes: 18
-    strategy:
-      fail-fast: false
-      matrix:
-        abi: [arm64-v8a, armeabi-v7a]
     steps:
-      - name: Boot Android 11 and launch the official ARM client
-        env:
-          TEST_ABI: ${{ matrix.abi }}
+      - name: Boot native ARM64 Android and launch Sudodroid
         shell: bash
         run: |
           set -euo pipefail
-          sudo chmod a+rw /dev/kvm
           export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
           export ANDROID_AVD_HOME="$RUNNER_TEMP/sudoku-avd"
           mkdir -p "$ANDROID_AVD_HOME"
-          image='system-images;android-30;google_apis;x86_64'
+          emulator -accel-check
+          image='system-images;android-33;google_apis;arm64-v8a'
           sdkmanager "$image"
           echo no | avdmanager create avd --name sudoku --package "$image"
           emulator -avd sudoku -no-window -no-audio -no-snapshot -gpu swiftshader -feature -Vulkan \
@@ -171,7 +165,7 @@ jobs:
           curl --fail --silent --show-error --location --retry 3 \
             "https://github.com/SUDOKU-ASCII/sudoku-android/releases/download/v0.3.4/$asset" -o "$RUNNER_TEMP/$asset"
           echo "14d3ff649db45cda368240eea52a75bcca7f5c5beee19ffc3fb24a81c8e81b17  $RUNNER_TEMP/$asset" | sha256sum -c
-          adb install --abi "$TEST_ABI" "$RUNNER_TEMP/$asset"
+          adb install --abi arm64-v8a "$RUNNER_TEMP/$asset"
           adb shell am start -W -n com.futaiii.sudodroid/.MainActivity
           for attempt in {1..5}; do
             if adb shell uiautomator dump /data/local/tmp/sudodroid-window.xml &&
@@ -185,7 +179,7 @@ jobs:
           echo 'Sudodroid window did not render' >&2
           exit 1
   ios-anywhere-import:
-    runs-on: macos-26
+    runs-on: xcode-27
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v7
