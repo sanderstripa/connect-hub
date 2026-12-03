@@ -13,6 +13,11 @@ on:
   pull_request:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      replace_tag_commit:
+        description: Current release tag commit SHA when rebuilding the same version
+        type: string
+        default: ''
 permissions:
   contents: read
 concurrency:
@@ -166,15 +171,35 @@ jobs:
       - name: Publish the tested panel and installer together
         env:
           GH_TOKEN: ${{ github.token }}
+          REPLACE_TAG_COMMIT: ${{ inputs.replace_tag_commit }}
         run: |
           version=$(node -p "require('./apps/windows-installer/package.json').version")
           tag="v${version}"
           cp panel-assets/connect-hub-linux-amd64.tar.gz release-assets/
           cat panel-assets/SHA256SUMS >> release-assets/SHA256SUMS
           cp hub/RELEASE.md release-notes.md
+          (cd release-assets && sha256sum -c SHA256SUMS)
           if gh release view "$tag" >/dev/null 2>&1; then
-            echo 'A release already exists for this installer version; refusing to replace published binaries.'
-            exit 1
+            tag_ref="refs/tags/$tag"
+            current=$(git ls-remote --refs origin "$tag_ref" | cut -f1)
+            if [[ ! "$REPLACE_TAG_COMMIT" =~ ^[a-f0-9]{40}$ || "$current" != "$REPLACE_TAG_COMMIT" ]]; then
+              echo 'Replacing a published release requires a manual run with the current tag commit SHA.'
+              exit 1
+            fi
+            if [[ $(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$tag" --jq .immutable) != false ]]; then
+              echo 'The release must be mutable.'
+              exit 1
+            fi
+            mkdir original-release
+            gh release download "$tag" --dir original-release --pattern 'Connect-Hub-Setup.exe' --pattern 'connect-hub-linux-amd64.tar.gz' --pattern SHA256SUMS
+            (cd original-release && sha256sum -c SHA256SUMS)
+            if ! gh release upload "$tag" release-assets/{Connect-Hub-Setup.exe,connect-hub-linux-amd64.tar.gz,SHA256SUMS} --clobber ||
+               ! git push --force-with-lease="$tag_ref:$current" origin "$GITHUB_SHA:$tag_ref"; then
+              gh release upload "$tag" original-release/{Connect-Hub-Setup.exe,connect-hub-linux-amd64.tar.gz,SHA256SUMS} --clobber
+              exit 1
+            fi
+            gh release edit "$tag" --notes-file release-notes.md --latest=true
+            exit 0
           fi
           gh release create "$tag" release-assets/Connect-Hub-Setup.exe release-assets/connect-hub-linux-amd64.tar.gz release-assets/SHA256SUMS --target "$GITHUB_SHA" --title "Connect Hub ${version}" --notes-file release-notes.md --latest=true
   public-install:

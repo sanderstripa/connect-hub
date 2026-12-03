@@ -5,6 +5,9 @@ import { useTranslation } from 'react-i18next';
 import { Drawer, Menu, Tooltip } from 'antd';
 import {
   ApiOutlined,
+  ArrowLeftOutlined,
+  ExperimentOutlined,
+  UserOutlined,
   ApartmentOutlined,
   CloudServerOutlined,
   ClusterOutlined,
@@ -141,7 +144,7 @@ export default function AppSidebar({ header = false }: { header?: boolean }) {
       { key: '/logs', icon: <FileTextOutlined aria-hidden />, label: t('menu.logs') },
       { key: '/assistant', icon: <RobotOutlined aria-hidden />, label: t('menu.assistant') },
       { key: '/api-docs', icon: <ApiOutlined aria-hidden />, label: t('menu.apiDocs') },
-      { key: '/hub', icon: <ToolOutlined aria-hidden />, label: 'Connect Labs' },
+      { key: '/hub', icon: <ExperimentOutlined aria-hidden />, label: 'Connect Labs' },
     );
     return children;
   }, [t, showSubFormats, showSubBalancers]);
@@ -460,6 +463,56 @@ export default function AppSidebar({ header = false }: { header?: boolean }) {
     );
   }
 
+  if (settingsMenu === 'tiles' && settingsActive) {
+    const groups = [
+      { ...network, label: network.title },
+      { ...xray, label: t('menu.networkCores') },
+      ...settingsGroups.map((entry) => entry.key === 'subscriptions'
+        ? { ...entry, label: t('menu.settingsSubscriptionTile', { defaultValue: 'Subscription' }) }
+        : entry),
+    ];
+    const group = pathname === '/settings'
+      ? groups.find(({ key }) => hash === `#menu-${key}`)
+      : undefined;
+    const back = (to: string, label: React.ReactNode) => (
+      <Link className="settings-tile-back" to={to}>
+        <ArrowLeftOutlined aria-hidden />
+        <span>{label}</span>
+      </Link>
+    );
+    if (pathname === '/settings' && (!hash || hash.startsWith('#menu-'))) {
+      const tiles = group?.children ?? [
+        { ...entries['/settings#general'], label: t('menu.settingsPanelTile', { defaultValue: 'Panel' }) },
+        entries['/settings#appearance'],
+        { ...entries['/settings#security'], icon: <UserOutlined aria-hidden />, label: t('menu.settingsAccountTile', { defaultValue: 'Account' }) },
+        ...groups.map(({ key, label, icon }) => ({
+          key: `/settings#menu-${key}`, label, icon,
+        })),
+        ...standaloneSettings,
+      ];
+      return (
+        <nav className="settings-tile-page" aria-label={settingsItem.title}>
+          {group && back('/settings', settingsItem.title)}
+          <h1>{group?.label ?? settingsItem.title}</h1>
+          <div className="settings-tile-grid">
+            {tiles.map(({ key, icon, label }) => (
+              <Link key={key} to={key} className="settings-tile">
+                {icon}
+                <span>{label}</span>
+              </Link>
+            ))}
+          </div>
+        </nav>
+      );
+    }
+    const parent = groups.find(({ children }) => children.some(({ key }) => key === selected || key === pathname));
+    return (
+      <div className="settings-subpage-navigation settings-tile-subpage">
+        {back(parent ? `/settings#menu-${parent.key}` : '/settings', parent?.label ?? settingsItem.title)}
+      </div>
+    );
+  }
+
   if (isMobile && settingsActive)
     return (
       <>
@@ -477,11 +530,7 @@ export default function AppSidebar({ header = false }: { header?: boolean }) {
           rootClassName="mobile-navigation-drawer"
         >
           <nav id="mobile-navigation" aria-label={t('menu.navigation')}>
-            {settingsMenu === 'tiles' ? (
-              <div className="mobile-settings-tiles" data-view={settingsMenu}>
-                {settingsSections()}
-              </div>
-            ) : <Menu
+            <Menu
               mode="inline"
               selectedKeys={[selected, pathname]}
               defaultOpenKeys={[
@@ -502,7 +551,7 @@ export default function AppSidebar({ header = false }: { header?: boolean }) {
                 ...standaloneSettings,
               ]}
               onClick={({ key }) => openLink(key)}
-            />}
+            />
             <div className="mobile-nav-utilities">
               <button
                 type="button"
