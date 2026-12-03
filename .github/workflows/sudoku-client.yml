@@ -55,3 +55,36 @@ jobs:
             printf "%s\n" "$stats"
             grep -Eq "dropped [1-9][0-9]*" <<< "$stats"
           ' _ "$RUNNER_TEMP/sudoku-tests"
+  linux-desktop:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Install graphical test dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends dbus-x11 libwebkit2gtk-4.1-0 xauth xdotool xvfb
+      - name: Verify the official Sudoku Desktop window opens
+        shell: bash
+        run: |
+          set -euo pipefail
+          fixture=$(mktemp -d)
+          cd "$fixture"
+          asset=sudoku4x4_v0.2.5_linux-amd64.tar.gz
+          curl --fail --silent --show-error --location --retry 3 \
+            "https://github.com/SUDOKU-ASCII/sudoku-desktop/releases/download/v0.2.5/$asset" -o "$asset"
+          echo "d7906271ee3abc2bd8e2e899e30c3c9b9ae7bfca469ce9cc5ed229a0106e346e  $asset" | sha256sum -c
+          tar -xzf "$asset"
+          app=$(find "$fixture" -type f -name sudoku4x4 -print -quit)
+          test -x "$app"
+          mkdir -p home runtime
+          chmod 700 runtime
+          export HOME="$fixture/home" XDG_RUNTIME_DIR="$fixture/runtime"
+          xvfb-run -a dbus-run-session -- bash -euo pipefail -c '
+            "$1" >desktop.log 2>&1 &
+            desktop=$!
+            trap "kill $desktop 2>/dev/null || true; cat desktop.log" EXIT
+            window=$(timeout 45s xdotool search --sync --onlyvisible --name "4x4 sudoku" | head -n 1)
+            xdotool getwindowname "$window"
+            xdotool getwindowgeometry "$window"
+            kill -0 "$desktop"
+          ' _ "$app"
