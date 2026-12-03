@@ -139,7 +139,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 18
     steps:
-      - name: Boot Android 11 and launch the official ARM client
+      - name: Boot Android 13 and launch the official ARM client
         shell: bash
         run: |
           set -euo pipefail
@@ -147,12 +147,12 @@ jobs:
           export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
           export ANDROID_AVD_HOME="$RUNNER_TEMP/sudoku-avd"
           mkdir -p "$ANDROID_AVD_HOME"
-          image='system-images;android-30;google_apis;x86_64'
+          image='system-images;android-33;google_apis;x86_64'
           sdkmanager "$image"
           echo no | avdmanager create avd --name sudoku --package "$image"
-          emulator -avd sudoku -no-window -no-audio -no-snapshot -gpu swiftshader_indirect \
+          emulator -avd sudoku -no-window -no-audio -no-snapshot -gpu swiftshader -feature -Vulkan \
             >"$RUNNER_TEMP/sudoku-emulator.log" 2>&1 &
-          trap 'adb emu kill || true; tail -45 "$RUNNER_TEMP/sudoku-emulator.log"' EXIT
+          trap 'adb logcat -b crash -d -t 80 || true; adb emu kill || true; tail -25 "$RUNNER_TEMP/sudoku-emulator.log"' EXIT
           timeout 240s adb wait-for-device
           for attempt in {1..120}; do
             if [[ $(adb shell getprop sys.boot_completed | tr -d '\r') == 1 ]]; then break; fi
@@ -167,6 +167,14 @@ jobs:
           echo "14d3ff649db45cda368240eea52a75bcca7f5c5beee19ffc3fb24a81c8e81b17  $RUNNER_TEMP/$asset" | sha256sum -c
           adb install "$RUNNER_TEMP/$asset"
           adb shell am start -W -n com.futaiii.sudodroid/.MainActivity
-          adb shell uiautomator dump >/dev/null
-          adb shell cat /sdcard/window.xml >"$RUNNER_TEMP/sudoku-window.xml"
-          grep -q 'package="com.futaiii.sudodroid"' "$RUNNER_TEMP/sudoku-window.xml"
+          for attempt in {1..5}; do
+            if adb shell uiautomator dump /data/local/tmp/sudodroid-window.xml &&
+               adb shell cat /data/local/tmp/sudodroid-window.xml >"$RUNNER_TEMP/sudoku-window.xml" &&
+               grep -q 'package="com.futaiii.sudodroid"' "$RUNNER_TEMP/sudoku-window.xml"; then
+              echo 'Sudodroid window rendered'
+              exit 0
+            fi
+            sleep 2
+          done
+          echo 'Sudodroid window did not render' >&2
+          exit 1
