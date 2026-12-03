@@ -1,5 +1,5 @@
 import { act, fireEvent, screen } from '@testing-library/react';
-import { MemoryRouter } from 'react-router';
+import { Link, MemoryRouter } from 'react-router';
 import { expect, it, vi } from 'vitest';
 import AppSidebar from '@/layouts/AppSidebar';
 import AppearanceTab from '@/pages/settings/AppearanceTab';
@@ -75,6 +75,7 @@ it('restores independent settings and keeps Connect Labs accessible in both desk
         <AppSidebar header />
         <AppSidebar />
         <AppearanceTab />
+        <Link to="/settings">Settings index</Link>
       </MemoryRouter>,
     );
   }
@@ -86,7 +87,10 @@ it('restores independent settings and keeps Connect Labs accessible in both desk
     fireEvent.click(screen.getByRole('radio', { name: 'Tiles' }));
     fireEvent.click(screen.getByRole('radio', { name: /Sand Dollar/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Appearance' }));
-    expect(settings.getAttribute('data-view')).toBe('tiles');
+    expect(settings.isConnected).toBe(false);
+    expect(screen.queryByRole('link', { name: 'Connect Labs' })).toBeNull();
+    fireEvent.click(screen.getByRole('link', { name: 'Settings index' }));
+    expect(screen.getByRole('navigation', { name: 'Settings' }).className).toBe('settings-tile-page');
     expect(screen.getByRole('link', { name: 'Connect Labs' }).getAttribute('href')).toBe('/hub');
     first.unmount();
 

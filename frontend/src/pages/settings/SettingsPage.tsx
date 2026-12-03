@@ -66,7 +66,7 @@ function scrollTarget() {
 
 export default function SettingsPage() {
   const { t } = useTranslation();
-  const { isDark, isUltra, antdThemeConfig } = useTheme();
+  const { isDark, isUltra, settingsMenu, antdThemeConfig } = useTheme();
   const { isMobile } = useMediaQuery();
   const [modal, modalContextHolder] = Modal.useModal();
   const [messageApi, messageContextHolder] = message.useMessage();
@@ -89,6 +89,7 @@ export default function SettingsPage() {
   const [alertVisible, setAlertVisible] = useState(true);
   const location = useLocation();
   const slug = location.hash.replace(/^#/, '');
+  const tileIndex = settingsMenu === 'tiles' && (!slug || slug.startsWith('menu-'));
   const activeSlug = tabSlugs.includes(slug) ? slug : 'general';
 
   async function onSave() {
@@ -228,12 +229,14 @@ export default function SettingsPage() {
       {messageContextHolder}
       {modalContextHolder}
       <Layout className={pageClass}>
-        <AppSidebar />
+        {!tileIndex && <AppSidebar />}
 
         <Layout className="content-shell">
           <Layout.Content id="content-layout" className="content-area">
-            {isMobile && <MobileSettingsNavigationTrigger />}
-            {activeSlug === 'about' ? (
+            {isMobile && settingsMenu === 'list' && <MobileSettingsNavigationTrigger />}
+            {tileIndex ? (
+              <AppSidebar />
+            ) : activeSlug === 'about' ? (
               <AboutTab />
             ) : activeSlug === 'appearance' ? (
               <AppearanceTab />
