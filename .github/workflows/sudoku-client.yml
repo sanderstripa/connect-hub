@@ -5,6 +5,7 @@ on:
     paths:
       - .github/workflows/sudoku-client.yml
       - hub/build-sudoku.py
+      - hub/sudoku-desktop-smoke.mjs
       - hub/dependencies.json
       - hub/third-party/sudoku-*.patch
   workflow_dispatch:
@@ -113,6 +114,7 @@ jobs:
     runs-on: windows-2025
     timeout-minutes: 8
     steps:
+      - uses: actions/checkout@v7
       - name: Verify the official Sudoku Desktop window opens
         shell: pwsh
         run: |
@@ -122,6 +124,8 @@ jobs:
           if ((Get-FileHash $desktop -Algorithm SHA256).Hash -ne 'e0099f08ca347de5c9e5e148d796acee6d2b96b822506a5b8c383d427898da94') {
             throw 'Sudoku Desktop SHA-256 mismatch'
           }
+          $env:SUDOKU_DESKTOP_DEBUG_PORT = '29339'
+          $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = '--remote-debugging-port=29339 --remote-debugging-address=127.0.0.1'
           $process = Start-Process -FilePath $desktop -WorkingDirectory $env:RUNNER_TEMP -PassThru
           try {
             $deadline = (Get-Date).AddSeconds(60)
@@ -130,6 +134,8 @@ jobs:
               if ($process.HasExited) { throw "Sudoku Desktop exited with code $($process.ExitCode)" }
               if ($process.MainWindowHandle -ne [IntPtr]::Zero -and $process.MainWindowTitle -eq '4x4 sudoku') {
                 Write-Output "Visible Sudoku Desktop window: $($process.MainWindowTitle)"
+                node hub/sudoku-desktop-smoke.mjs
+                if ($LASTEXITCODE -ne 0) { throw 'Sudoku Desktop profile import failed' }
                 return
               }
               Start-Sleep -Milliseconds 500
