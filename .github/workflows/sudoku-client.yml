@@ -120,3 +120,37 @@ jobs:
           } finally {
             if (!$process.HasExited) { Stop-Process -Id $process.Id }
           }
+  android-client:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - name: Boot Android 11 and launch the official ARM client
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo chmod a+rw /dev/kvm
+          export ANDROID_AVD_HOME="$RUNNER_TEMP/sudoku-avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          image='system-images;android-30;google_apis;x86_64'
+          sdkmanager "$image"
+          echo no | avdmanager create avd --name sudoku --package "$image"
+          emulator -avd sudoku -no-window -no-audio -no-snapshot -gpu swiftshader_indirect \
+            >"$RUNNER_TEMP/sudoku-emulator.log" 2>&1 &
+          trap 'adb emu kill || true; tail -45 "$RUNNER_TEMP/sudoku-emulator.log"' EXIT
+          timeout 240s adb wait-for-device
+          for attempt in {1..120}; do
+            if [[ $(adb shell getprop sys.boot_completed | tr -d '\r') == 1 ]]; then break; fi
+            sleep 2
+          done
+          test "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1
+          adb shell getprop ro.product.cpu.abilist
+          adb shell input keyevent 82
+          asset=sudodroid-v0.3.4-universal.apk
+          curl --fail --silent --show-error --location --retry 3 \
+            "https://github.com/SUDOKU-ASCII/sudoku-android/releases/download/v0.3.4/$asset" -o "$RUNNER_TEMP/$asset"
+          echo "14d3ff649db45cda368240eea52a75bcca7f5c5beee19ffc3fb24a81c8e81b17  $RUNNER_TEMP/$asset" | sha256sum -c
+          adb install "$RUNNER_TEMP/$asset"
+          adb shell am start -W -n com.futaiii.sudodroid/.MainActivity
+          adb shell uiautomator dump >/dev/null
+          adb shell cat /sdcard/window.xml >"$RUNNER_TEMP/sudoku-window.xml"
+          grep -q 'package="com.futaiii.sudodroid"' "$RUNNER_TEMP/sudoku-window.xml"
