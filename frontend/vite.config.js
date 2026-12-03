@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { themeCSS, themeTokens, DEFAULT_PALETTE, THEME_MODE_KEY, DARK_MEDIA_QUERY } from './src/lib/theme-palettes.ts';
+import { themeCSS, themeTokens, DEFAULT_PALETTE, PALETTE_IDS, PALETTE_KEY, THEME_MODE_KEY, DARK_MEDIA_QUERY } from './src/lib/theme-palettes.ts';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import fs from 'node:fs';
@@ -206,16 +206,25 @@ const SWAGGER_ONLY_DEPS = [
 
 
 function paletteBootstrapPlugin() {
+  const backgrounds = Object.fromEntries(PALETTE_IDS.map((id) => [
+    id, [themeTokens(id, false).bg, themeTokens(id, true).bg],
+  ]));
   const source = `
     const root = document.documentElement;
+    const backgrounds = ${JSON.stringify(backgrounds)};
     let mode;
-    try { mode = localStorage.getItem(${JSON.stringify(THEME_MODE_KEY)}); } catch {}
+    let palette;
+    try {
+      mode = localStorage.getItem(${JSON.stringify(THEME_MODE_KEY)});
+      palette = localStorage.getItem(${JSON.stringify(PALETTE_KEY)});
+    } catch {}
+    if (!Object.hasOwn(backgrounds, palette)) palette = "${DEFAULT_PALETTE}";
     const dark = mode === 'dark' || (mode === 'system' && matchMedia(${JSON.stringify(DARK_MEDIA_QUERY)}).matches);
-    root.dataset.palette = "${DEFAULT_PALETTE}";
+    root.dataset.palette = palette;
     root.dataset.mode = dark ? 'dark' : 'light';
     const meta = document.createElement('meta');
     meta.name = 'theme-color';
-    meta.content = dark ? '${themeTokens(DEFAULT_PALETTE, true).bg}' : '${themeTokens().bg}';
+    meta.content = backgrounds[palette][dark ? 1 : 0];
     document.head.append(meta);
   `;
   const fileName='assets/palette-bootstrap-'+createHash('sha256').update(source).digest('hex').slice(0,12)+'.js';

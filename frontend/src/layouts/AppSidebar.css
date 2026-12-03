@@ -179,3 +179,57 @@
 @media (prefers-reduced-motion: reduce) {
   .mobile-nav-utilities :is(button, a) { transition: none; }
 }
+
+[data-view="tiles"]:is(.settings-navigation, .mobile-settings-tiles) :is(section, .settings-network-links) {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+[data-view="tiles"]:is(.settings-navigation, .mobile-settings-tiles) :is(h3, h4) {
+  grid-column: 1 / -1;
+}
+
+[data-view="tiles"]:is(.settings-navigation, .mobile-settings-tiles) a {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  text-align: center;
+  gap: 4px;
+  min-height: 65px;
+  margin: 0;
+  padding: 6px 3px;
+  border: 1px solid var(--control-border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text-primary);
+  font-size: 12px;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+[data-view="tiles"]:is(.settings-navigation, .mobile-settings-tiles) a:is(:hover, [aria-current="page"]) {
+  background: var(--accent-subtle);
+  border-color: var(--accent);
+}
+
+[data-view="tiles"]:is(.settings-navigation, .mobile-settings-tiles) a .settings-nav-chevron {
+  display: none;
+}
+
+.mobile-settings-tiles { padding: 0 0 12px; }
+
+.mobile-settings-tiles :is(h3, h4) {
+  margin: 8px 0 0;
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.mobile-settings-tiles summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 4px;
+  cursor: pointer;
+}

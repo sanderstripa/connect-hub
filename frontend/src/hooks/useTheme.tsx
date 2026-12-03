@@ -2,34 +2,42 @@ import { createContext, useContext, useLayoutEffect, useEffect, useMemo, useStat
 import type { ReactNode } from 'react';
 import { theme as antdTheme } from 'antd';
 import type { ThemeConfig } from 'antd';
-import { DEFAULT_PALETTE, DARK_MEDIA_QUERY, THEME_MODE_KEY, parseThemeMode, themeTokens, themeVariables } from '@/lib/theme-palettes';
-import type { PaletteId, ThemeMode } from '@/lib/theme-palettes';
+import { DEFAULT_PALETTE, DARK_MEDIA_QUERY, THEME_MODE_KEY, PALETTE_KEY, SETTINGS_MENU_KEY, parsePalette, parseSettingsMenu, parseThemeMode, themeTokens, themeVariables } from '@/lib/theme-palettes';
+import type { PaletteId, SettingsMenuView, ThemeMode } from '@/lib/theme-palettes';
 import '@/styles/connect-brand.css';
 import '@/styles/connect-density.css';
 import '@/styles/connect-dark.css';
 export const ACCENT_CHOICES = { graphite: '#252629' } as const;
 export type AccentChoice = keyof typeof ACCENT_CHOICES;
 
-function readThemeMode(): ThemeMode {
+function readPreference(key: string) {
   try {
-    return parseThemeMode(localStorage.getItem(THEME_MODE_KEY));
+    return localStorage.getItem(key);
   } catch {
-    return 'light';
+    return null;
   }
 }
 
-function applyDom(dark: boolean) {
+function savePreference(key: string, value: string) {
+  try {
+    localStorage.setItem(key, value);
+  } catch {
+    // Appearance still works for the current page if storage is blocked.
+  }
+}
+
+function applyDom(palette: PaletteId, dark: boolean) {
   const root = document.documentElement;
   const mode = dark ? 'dark' : 'light';
-  root.dataset.palette = DEFAULT_PALETTE;
+  root.dataset.palette = palette;
   root.dataset.mode = mode;
-  for (const [key, value] of Object.entries(themeVariables(DEFAULT_PALETTE, dark))) {
+  for (const [key, value] of Object.entries(themeVariables(palette, dark))) {
     root.style.setProperty('--' + key, value);
   }
   document.body.classList.toggle('dark', dark);
   document.body.classList.toggle('light', !dark);
   root.style.colorScheme = mode;
-  const background = themeTokens(DEFAULT_PALETTE, dark).bg;
+  const background = themeTokens(palette, dark).bg;
   root.style.backgroundColor = background;
   document.body.style.backgroundColor = background;
   let themeMeta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
@@ -44,10 +52,10 @@ function applyDom(dark: boolean) {
 export function buildAntdThemeConfig(
   dark = false,
   _legacyUltra = false,
-  _palette: PaletteId = DEFAULT_PALETTE,
+  palette: PaletteId = DEFAULT_PALETTE,
   _accent?: string,
 ): ThemeConfig {
-  const colors = themeTokens(DEFAULT_PALETTE, dark);
+  const colors = themeTokens(palette, dark);
   const {bg,surface:card,text,secondary:muted,border,accent:primary}=colors;
   const config: ThemeConfig = {
     hashed: false, cssVar: { key: 'xui' }, algorithm: dark ? antdTheme.darkAlgorithm : antdTheme.defaultAlgorithm,
@@ -100,15 +108,21 @@ const ThemeContext = createContext<{
   isUltra: boolean;
   mode: ThemeMode;
   setMode: (mode: ThemeMode) => void;
+  palette: PaletteId;
+  setPalette: (palette: PaletteId) => void;
+  settingsMenu: SettingsMenuView;
+  setSettingsMenu: (view: SettingsMenuView) => void;
   antdThemeConfig: ThemeConfig;
 } | null>(null);
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
-  const [mode, setMode] = useState(readThemeMode);
+  const [mode, setMode] = useState(() => parseThemeMode(readPreference(THEME_MODE_KEY)));
+  const [palette, setPalette] = useState(() => parsePalette(readPreference(PALETTE_KEY)));
+  const [settingsMenu, setSettingsMenu] = useState(() => parseSettingsMenu(readPreference(SETTINGS_MENU_KEY)));
   const media = useMemo(() => window.matchMedia(DARK_MEDIA_QUERY), []);
   const [systemDark, setSystemDark] = useState(media.matches);
   const isDark = mode === 'dark' || (mode === 'system' && systemDark);
-  const antdThemeConfig = useMemo(() => buildAntdThemeConfig(isDark), [isDark]);
+  const antdThemeConfig = useMemo(() => buildAntdThemeConfig(isDark, false, palette), [isDark, palette]);
 
   useEffect(() => {
     const onChange = (event: MediaQueryListEvent) => setSystemDark(event.matches);
@@ -116,19 +130,23 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     return () => media.removeEventListener('change', onChange);
   }, [media]);
 
-  useLayoutEffect(() => applyDom(isDark), [isDark]);
+  useLayoutEffect(() => applyDom(palette, isDark), [palette, isDark]);
 
-  function changeMode(next: ThemeMode) {
+  const changeMode = (next: ThemeMode) => {
     setMode(next);
-    try {
-      localStorage.setItem(THEME_MODE_KEY, next);
-    } catch {
-      // Theme switching still works when browser storage is blocked.
-    }
-  }
+    savePreference(THEME_MODE_KEY, next);
+  };
+  const changePalette = (next: PaletteId) => {
+    setPalette(next);
+    savePreference(PALETTE_KEY, next);
+  };
+  const changeSettingsMenu = (next: SettingsMenuView) => {
+    setSettingsMenu(next);
+    savePreference(SETTINGS_MENU_KEY, next);
+  };
 
   return (
-    <ThemeContext.Provider value={{ isDark, isUltra: false, mode, setMode: changeMode, antdThemeConfig }}>
+    <ThemeContext.Provider value={{ isDark, isUltra: false, mode, setMode: changeMode, palette, setPalette: changePalette, settingsMenu, setSettingsMenu: changeSettingsMenu, antdThemeConfig }}>
       {children}
     </ThemeContext.Provider>
   );
@@ -143,5 +161,6 @@ export function useTheme() {
 export function useChartTheme() {
   const appearance = useContext(ThemeContext);
   const isDark = appearance?.isDark ?? false;
-  return { palette: DEFAULT_PALETTE, colors: themeTokens(DEFAULT_PALETTE, isDark), isDark };
+  const palette = appearance?.palette ?? DEFAULT_PALETTE;
+  return { palette, colors: themeTokens(palette, isDark), isDark };
 }

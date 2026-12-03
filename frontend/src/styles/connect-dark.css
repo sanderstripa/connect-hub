@@ -108,3 +108,36 @@ body.dark .connections-workspace .inbound-card:not(.is-selected) {
 body.dark .connections-workspace .inbound-card.is-selected {
   border-color: var(--text-secondary);
 }
+
+html[data-palette^="pantone-"] body {
+  --hub-card: linear-gradient(148deg, var(--surface-raised), var(--surface));
+  --hub-light: linear-gradient(165deg, var(--surface-raised), var(--surface-hover));
+  --hub-page-background: linear-gradient(145deg, var(--surface-hover), var(--app-bg)) fixed;
+  --hub-secondary: var(--control-bg);
+  --hub-secondary-hover: var(--surface-hover);
+  --hub-secondary-pressed: var(--surface-raised);
+}
+
+html[data-palette^="pantone-"] body .panel-app .app-header {
+  background: var(--surface-raised);
+}
+
+html[data-palette^="pantone-"] body .panel-app .desktop-navigation .header-nav-indicator,
+html[data-palette^="pantone-"] body .header-utilities .header-control[aria-current="page"],
+html[data-palette^="pantone-"] body .ant-switch.ant-switch-checked {
+  background: var(--button-bg);
+}
+
+html[data-palette^="pantone-"] body .header-control[aria-current="page"],
+html[data-palette^="pantone-"] body .header-control[aria-current="page"] > .anticon {
+  color: var(--accent-foreground);
+}
+
+html[data-palette^="pantone-"] body .ant-switch.ant-switch-checked .ant-switch-handle::before {
+  background: var(--accent-foreground) !important;
+}
+
+html[data-palette^="pantone-"] body .settings-navigation[data-view="list"] a[aria-current="page"] {
+  background: var(--accent-subtle);
+  color: var(--text-primary);
+}

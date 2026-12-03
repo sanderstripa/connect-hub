@@ -48,7 +48,7 @@ const REPO_URL = 'https://github.com/sanderstripa/connect-hub';
 export default function AppSidebar({ header = false }: { header?: boolean }) {
   const { t } = useTranslation();
   const { isMobile } = useMediaQuery();
-  const { isDark, setMode } = useTheme();
+  const { isDark, setMode, settingsMenu } = useTheme();
   const appearanceLabel = t('pages.settings.appearance', { defaultValue: 'Appearance' });
   const nextThemeLabel = isDark
     ? t('pages.settings.themeLight', { defaultValue: 'Light' })
@@ -223,10 +223,11 @@ export default function AppSidebar({ header = false }: { header?: boolean }) {
   const entries = Object.fromEntries([...settingsChildren, ...network.children, ...xrayChildren].map((entry) => [entry.key, entry]));
   const selectEntries = (keys: string[]) => keys.flatMap((key) => entries[key] ? [entries[key]] : []);
   const primarySettings = selectEntries(['/settings#general', '/settings#appearance', '/settings#security']);
+  const standaloneSettings = selectEntries(['/hub', '/settings#about']);
   const settingsGroups = [
     { key: 'subscriptions', label: t('pages.settings.subSettings'), icon: <CloudServerOutlined aria-hidden />, children: selectEntries(['/settings#subscription', '/settings#subscription-formats', '/settings#subscription-balancers', '/settings#subscription-chains']) },
     { key: 'integrations', label: t('menu.integrations', { defaultValue: 'Integrations' }), icon: <ApiOutlined aria-hidden />, children: selectEntries(['/settings#telegram', '/settings#discord', '/settings#wechat', '/settings#email', '/settings#ldap', '/settings#external-traffic', '/settings#api', '/api-docs', '/assistant']) },
-    { key: 'maintenance', label: t('menu.maintenance', { defaultValue: 'Maintenance' }), icon: <ToolOutlined aria-hidden />, children: selectEntries(['/logs', '/hub']) },
+    { key: 'maintenance', label: t('menu.maintenance', { defaultValue: 'Maintenance' }), icon: <ToolOutlined aria-hidden />, children: selectEntries(['/logs']) },
   ];
   const selected =
     pathname +
@@ -415,6 +416,50 @@ export default function AppSidebar({ header = false }: { header?: boolean }) {
     );
   }
 
+  function settingsLink(key: string) {
+    const entry = entries[key];
+    if (!entry) return null;
+    return (
+      <Link key={key} to={key} onClick={isMobile ? () => setMobileOpen(false) : undefined} aria-current={selected === key ? 'page' : undefined}>
+        {entry.icon}
+        <span>{entry.label}</span>
+        {network.children.some((item) => item.key === key) && (
+          <RightOutlined className="settings-nav-chevron" aria-hidden />
+        )}
+      </Link>
+    );
+  }
+
+  function settingsSections() {
+    return (
+      <>
+        <section>{primarySettings.map(({ key }) => settingsLink(key))}</section>
+        <details className="settings-network" open={network.active || undefined}>
+          <summary>
+            {network.icon}
+            <span>{network.title}</span>
+            <RightOutlined className="settings-nav-chevron" aria-hidden />
+          </summary>
+          <div className="settings-network-links">
+            {network.children.map(({ key }) => settingsLink(key))}
+          </div>
+        </details>
+        <section>
+          <h3>{t('menu.networkCores')}</h3>
+          <h4>Xray</h4>
+          {xrayChildren.map(({ key }) => settingsLink(key))}
+        </section>
+        {settingsGroups.map((group) => (
+          <section key={group.key}>
+            <h3>{group.label}</h3>
+            {group.children.map(({ key }) => settingsLink(key))}
+          </section>
+        ))}
+        <section>{standaloneSettings.map(({ key }) => settingsLink(key))}</section>
+      </>
+    );
+  }
+
   if (isMobile && settingsActive)
     return (
       <>
@@ -432,7 +477,11 @@ export default function AppSidebar({ header = false }: { header?: boolean }) {
           rootClassName="mobile-navigation-drawer"
         >
           <nav id="mobile-navigation" aria-label={t('menu.navigation')}>
-            <Menu
+            {settingsMenu === 'tiles' ? (
+              <div className="mobile-settings-tiles" data-view={settingsMenu}>
+                {settingsSections()}
+              </div>
+            ) : <Menu
               mode="inline"
               selectedKeys={[selected, pathname]}
               defaultOpenKeys={[
@@ -450,10 +499,10 @@ export default function AppSidebar({ header = false }: { header?: boolean }) {
                 },
                 { key: xray.key, label: t('menu.networkCores'), icon: xray.icon, children: xray.children },
                 ...settingsGroups,
-                ...selectEntries(['/settings#about']),
+                ...standaloneSettings,
               ]}
               onClick={({ key }) => openLink(key)}
-            />
+            />}
             <div className="mobile-nav-utilities">
               <button
                 type="button"
@@ -480,47 +529,13 @@ export default function AppSidebar({ header = false }: { header?: boolean }) {
     );
   if (!settingsActive) return null;
 
-  function settingsLink(key: string) {
-    const entry = entries[key];
-    if (!entry) return null;
-    return (
-      <Link key={key} to={key} aria-current={selected === key ? 'page' : undefined}>
-        {entry.icon}
-        <span>{entry.label}</span>
-        {network.children.some((item) => item.key === key) && (
-          <RightOutlined className="settings-nav-chevron" aria-hidden />
-        )}
-      </Link>
-    );
-  }
-
   if (isMobile) return null;
 
   return (
-    <nav className="settings-navigation" aria-label={t('menu.settings')}>
+    <nav className="settings-navigation" data-view={settingsMenu} aria-label={t('menu.settings')}>
       <div className="settings-navigation-inner">
         <h2>{t('menu.settings')}</h2>
-        <section>{primarySettings.map(({ key }) => settingsLink(key))}</section>
-        <details className="settings-network" open={network.active || undefined}>
-          <summary>
-            {network.icon}
-            <span>{network.title}</span>
-            <RightOutlined className="settings-nav-chevron" aria-hidden />
-          </summary>
-          {network.children.map(({ key }) => settingsLink(key))}
-        </details>
-        <section>
-          <h3>{t('menu.networkCores')}</h3>
-          <h4>Xray</h4>
-          {xrayChildren.map(({ key }) => settingsLink(key))}
-        </section>
-        {settingsGroups.map((group) => (
-          <section key={group.key}>
-            <h3>{group.label}</h3>
-            {group.children.map(({ key }) => settingsLink(key))}
-          </section>
-        ))}
-        <section>{settingsLink('/settings#about')}</section>
+        {settingsSections()}
       </div>
     </nav>
   );
