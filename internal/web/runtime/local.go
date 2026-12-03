@@ -29,6 +29,7 @@ type LocalDeps struct {
 	SetNeedRestart   func()
 	RequestReconcile func()
 	EchoGate         amneziawgnet.EchoGate
+	SnapshotProcess  func() *xray.Process
 }
 
 type Local struct {
@@ -66,6 +67,13 @@ func (l *Local) withAPI(fn func(api *xray.XrayAPI) error) error {
 		return err
 	}
 	return fn(api)
+}
+
+func (l *Local) snapshotProcess() *xray.Process {
+	if l.deps.SnapshotProcess == nil {
+		return nil
+	}
+	return l.deps.SnapshotProcess()
 }
 
 func (l *Local) AddInbound(_ context.Context, ib *model.Inbound) error {
@@ -110,19 +118,38 @@ func (l *Local) AddInbound(_ context.Context, ib *model.Inbound) error {
 		}
 		return err
 	}
-	body, err := json.MarshalIndent(ib.GenXrayInboundConfig(), "", "  ")
+	config := ib.GenXrayInboundConfig()
+	body, err := json.MarshalIndent(config, "", "  ")
 	if err != nil {
 		return err
 	}
+	process := l.snapshotProcess()
 	if err := l.withAPI(func(api *xray.XrayAPI) error {
 		return api.AddInbound(body)
 	}); err != nil {
 		return err
 	}
+	if process != nil && process == l.snapshotProcess() {
+		process.PutInbound(config)
+	}
 	if instance, ok := vkturn.InstanceFromInbound(ib); ok {
 		return vkturn.GetManager().Ensure(instance)
 	}
 	return nil
+}
+
+// CheckAddInbound reports why AddInbound could not hand ib to the core, without
+// touching the core: a replace asks it before removing the handler that still serves.
+func (l *Local) CheckAddInbound(ib *model.Inbound) error {
+	switch ib.Protocol {
+	case model.Sudoku, model.MTProto, model.AmneziaWG, model.TUIC:
+		return nil
+	}
+	body, err := json.MarshalIndent(ib.GenXrayInboundConfig(), "", "  ")
+	if err != nil {
+		return err
+	}
+	return xray.CheckAddInbound(body)
 }
 
 func (l *Local) DelInbound(_ context.Context, ib *model.Inbound) error {
@@ -151,9 +178,14 @@ func (l *Local) DelInbound(_ context.Context, ib *model.Inbound) error {
 		}
 		return nil
 	}
-	return l.withAPI(func(api *xray.XrayAPI) error {
+	process := l.snapshotProcess()
+	err := l.withAPI(func(api *xray.XrayAPI) error {
 		return api.DelInbound(ib.Tag)
 	})
+	if err == nil && process != nil && process == l.snapshotProcess() {
+		process.DropInbound(ib.Tag)
+	}
+	return err
 }
 
 func (l *Local) UpdateInbound(ctx context.Context, oldIb, newIb *model.Inbound) error {

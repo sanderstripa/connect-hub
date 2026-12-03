@@ -60,33 +60,28 @@ func inboundTransports(protocol model.Protocol, streamSettings, settings string)
 	// a few protocols carry their L4 choice in settings instead of (or in
 	// addition to) streamSettings: SS / Tunnel via a CSV field that wins
 	// outright, Mixed via an additive udp boolean.
-	if settings != "" {
-		var st map[string]any
-		if json.Unmarshal([]byte(settings), &st) == nil {
-			switch protocol {
-			case model.Shadowsocks, model.Tunnel:
-				key := "network"
-				if protocol == model.Tunnel {
-					key = "allowedNetwork"
-				}
-				if n, ok := st[key].(string); ok && n != "" {
-					bits = 0
-					for part := range strings.SplitSeq(n, ",") {
-						switch strings.TrimSpace(part) {
-						case "tcp":
-							bits |= transportTCP
-						case "udp":
-							bits |= transportUDP
-						}
-					}
-				}
-			case model.Mixed:
-				// socks/http "mixed" inbound: settings.udp=true means it
-				// also relays udp on the same port (socks5 udp associate).
-				if udpOn, _ := st["udp"].(bool); udpOn {
+	switch protocol {
+	case model.Shadowsocks, model.Tunnel:
+		key := "network"
+		if protocol == model.Tunnel {
+			key = "allowedNetwork"
+		}
+		if n, ok := settingsField(settings, key).(string); ok && n != "" {
+			bits = 0
+			for part := range strings.SplitSeq(n, ",") {
+				switch strings.TrimSpace(part) {
+				case "tcp":
+					bits |= transportTCP
+				case "udp":
 					bits |= transportUDP
 				}
 			}
+		}
+	case model.Mixed:
+		// socks/http "mixed" inbound: settings.udp=true means it
+		// also relays udp on the same port (socks5 udp associate).
+		if udpOn, _ := settingsField(settings, "udp").(bool); udpOn {
+			bits |= transportUDP
 		}
 	}
 
@@ -211,34 +206,46 @@ type portConflictDetail struct {
 	VKTurn bool
 	// ForwardedBy is the peer whose port forward holds Port, when that is the
 	// reason for the conflict.
-	ForwardedBy string
-	Transports  transportBits
+	ForwardedBy   string
+	Transports    transportBits
+	PanelListener string
 }
 
-// String renders the detail as a single-line, user-facing summary.
-func (d *portConflictDetail) String() string {
-	name := d.Remark
+func inboundLabel(remark, tag string, id int) string {
+	name := remark
 	if name == "" {
-		name = d.Tag
+		name = tag
 	}
-	if name == "" {
-		name = fmt.Sprintf("#%d", d.InboundID)
-	} else if d.InboundID > 0 {
-		name = fmt.Sprintf("'%s' (#%d)", name, d.InboundID)
-	} else {
-		// reserved/system inbounds (e.g. the Xray API) have no DB id.
-		name = fmt.Sprintf("'%s'", name)
+	switch {
+	case name == "":
+		return fmt.Sprintf("#%d", id)
+	case id > 0:
+		return fmt.Sprintf("'%s' (#%d)", name, id)
+	default:
+		return fmt.Sprintf("'%s'", name)
 	}
-	listen := d.Listen
+}
+
+func listenLabel(listen string) string {
 	if isAnyListen(listen) {
-		listen = "*"
+		return "*"
 	}
+	return listen
+}
+
+func (d *portConflictDetail) String() string {
+	name := inboundLabel(d.Remark, d.Tag, d.InboundID)
+	listen := listenLabel(d.Listen)
 	port := fmt.Sprintf("port %d", d.Port)
 	if d.Relay {
 		port = fmt.Sprintf("relay port %d", d.Port)
 	}
 	if d.VKTurn {
 		port = fmt.Sprintf("VK TURN port %d", d.Port)
+	}
+	if d.PanelListener != "" {
+		return fmt.Sprintf("%s (%s) already used by this panel's own %s on %s",
+			port, transportTagSuffix(d.Transports), d.PanelListener, listen)
 	}
 	if d.ForwardedBy != "" {
 		return fmt.Sprintf("%s (%s) already forwarded on inbound %s on %s by its client %s",
@@ -286,26 +293,38 @@ func (s *InboundService) checkPortConflict(inbound *model.Inbound, ignoreId int)
 func checkPortConflictTx(db *gorm.DB, inbound *model.Inbound, ignoreId int) (*portConflictDetail, error) {
 	if inbound.NodeID == nil {
 		var managed []model.Inbound
-		if err := db.Where("protocol = ? AND node_id IS NULL AND id <> ?", model.Sudoku, ignoreId).Find(&managed).Error; err != nil { return nil, err }
+		if err := db.Where("protocol = ? AND node_id IS NULL AND id <> ?", model.Sudoku, ignoreId).Find(&managed).Error; err != nil {
+			return nil, err
+		}
 		ports := []int{inbound.Port}
 		if inbound.Protocol == model.Sudoku {
 			settings, err := sudoku.DecodeSettings(inbound.Settings)
-			if err != nil { return nil, err }
+			if err != nil {
+				return nil, err
+			}
 			ports = append(ports, settings.Options().ManagedPorts()...)
 			for _, port := range settings.Options().ManagedPorts() {
 				probe := *inbound
 				probe.Port = port
 				probe.Listen = ""
-				if conflict, err := checkPortConflictWithoutTunnels(db, &probe, ignoreId); err != nil || conflict != nil { return conflict, err }
-				if conflict, err := tunnelPortConflict(db, &probe); err != nil || conflict != nil { return conflict, err }
+				if conflict, err := checkPortConflictWithoutTunnels(db, &probe, ignoreId); err != nil || conflict != nil {
+					return conflict, err
+				}
+				if conflict, err := tunnelPortConflict(db, &probe); err != nil || conflict != nil {
+					return conflict, err
+				}
 			}
 		}
 		for _, other := range managed {
 			s, err := sudoku.DecodeSettings(other.Settings)
-			if err != nil { return nil, err }
+			if err != nil {
+				return nil, err
+			}
 			for _, port := range s.Options().ManagedPorts() {
 				for _, candidate := range ports {
-					if candidate == port { return &portConflictDetail{InboundID:other.Id, Remark:other.Remark, Tag:other.Tag, Port:port, Transports:transportTCP}, nil }
+					if candidate == port {
+						return &portConflictDetail{InboundID: other.Id, Remark: other.Remark, Tag: other.Tag, Port: port, Transports: transportTCP}, nil
+					}
 				}
 			}
 		}
@@ -358,6 +377,16 @@ func checkPortConflictWithoutTunnels(db *gorm.DB, inbound *model.Inbound, ignore
 			Port:       inbound.Port,
 			Transports: transportTCP,
 		}, nil
+	}
+
+	if inbound.NodeID == nil {
+		listeners, err := livePanelListeners(db)
+		if err != nil {
+			return nil, err
+		}
+		if held := panelListenerClaiming(listeners, inbound); held != nil {
+			return held.conflict(), nil
+		}
 	}
 
 	// Local embedded inbounds reserve an automatically assigned Xray SOCKS relay port.

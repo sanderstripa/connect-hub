@@ -154,3 +154,16 @@ test('toggles the shared appearance immediately and persists explicit choices', 
   expect(screen.getByTestId('location').textContent).toBe('/');
   expect(view.container.querySelector('.header-settings-label')).toBeNull();
 });
+
+test('groups integration settings and exposes the same existing routes without duplicates', async () => {
+  const view = await renderSidebar();
+  fireEvent.click(screen.getByRole('link', { name: 'Settings' }));
+  const nav = view.container.querySelector('.settings-navigation')!;
+  const links = Array.from(nav.querySelectorAll('a')).map((link) => link.getAttribute('href'));
+  expect(new Set(links).size).toBe(links.length);
+  for (const path of ['/settings#ldap', '/settings#external-traffic', '/settings#api', '/settings#subscription-chains', '/settings#about', '/api-docs', '/assistant', '/logs']) {
+    expect(links).toContain(path);
+  }
+  fireEvent.click(screen.getByRole('link', { name: 'LDAP' }));
+  expect(screen.getByTestId('location').textContent).toBe('/settings#ldap');
+});

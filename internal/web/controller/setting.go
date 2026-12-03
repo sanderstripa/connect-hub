@@ -2,6 +2,7 @@ package controller
 
 import (
 	"errors"
+	"net"
 	"net/http"
 	"strconv"
 	"strings"
@@ -234,8 +235,22 @@ func (a *SettingController) updateUser(c *gin.Context) {
 
 // restartPanel restarts the panel service after a delay.
 func (a *SettingController) restartPanel(c *gin.Context) {
-	err := a.panelService.RestartPanel(time.Second * 3)
-	jsonMsg(c, I18nWeb(c, "pages.settings.restartPanelSuccess"), err)
+	nextPort, err := a.settingService.GetListenPort()
+	if err != nil {
+		jsonMsg(c, I18nWeb(c, "pages.settings.restartPanelSuccess"), err)
+		return
+	}
+	answer := struct {
+		Port     int  `json:"port"`
+		TLS      bool `json:"tls"`
+		NextPort int  `json:"nextPort"`
+		NextTLS  bool `json:"nextTls"`
+	}{TLS: c.Request.TLS != nil, NextPort: nextPort, NextTLS: a.settingService.DirectHTTPSConfigured()}
+	if addr, ok := c.Request.Context().Value(http.LocalAddrContextKey).(*net.TCPAddr); ok {
+		answer.Port = addr.Port
+	}
+	err = a.panelService.RestartPanel(time.Second * 3)
+	jsonMsgObj(c, I18nWeb(c, "pages.settings.restartPanelSuccess"), answer, err)
 }
 
 // getDefaultXrayConfig retrieves the default Xray configuration.

@@ -1041,31 +1041,20 @@ func (s *Server) sendUDPPacketFragments(
 			if err != nil {
 				return err
 			}
-			if _, err := stream.Write(frame.Bytes()); err != nil {
-				stream.CancelWrite(0)
-				// QUIC peers can cancel their one-shot response stream just
-				// after consuming a packet. Preserve the long-lived UDP
-				// association; otherwise the following datagram is lost.
-				if ctx.Err() != nil {
-					return ctx.Err()
-				}
-				if strings.Contains(err.Error(), "canceled stream") {
-					continue
-				}
-				return err
+			_, err = stream.Write(frame.Bytes())
+			if err == nil {
+				err = stream.Close()
 			}
-			if err := stream.Close(); err != nil {
-				// A peer can cancel an individual receive stream immediately
-				// after reading its UDP packet. quic-go may then report that
-				// the stream was canceled when Close races with CancelRead.
-				// This must not terminate the long-lived UDP association:
-				// the next UDP response must still be read and forwarded.
+			if err != nil {
 				if ctx.Err() != nil {
+					stream.CancelWrite(0)
 					return ctx.Err()
 				}
-				if !strings.Contains(err.Error(), "canceled stream") {
-					return err
+				if peerStoppedStream(stream) {
+					return nil
 				}
+				stream.CancelWrite(0)
+				return err
 			}
 			continue
 		}
@@ -1074,6 +1063,13 @@ func (s *Server) sendUDPPacketFragments(
 		}
 	}
 	return nil
+}
+
+// peerStoppedStream reports a STOP_SENDING: the peer dropped that one packet, while its
+// association lives on. Close reports it untyped, so the stream's own cause is read.
+func peerStoppedStream(stream *quic.SendStream) bool {
+	var stopped *quic.StreamError
+	return errors.As(context.Cause(stream.Context()), &stopped) && stopped.Remote
 }
 
 // Close gracefully stops the server and releases all network resources.

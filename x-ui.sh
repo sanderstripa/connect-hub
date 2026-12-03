@@ -593,7 +593,14 @@ set_port() {
         LOGD "Cancelled"
         before_show_menu
     else
-        ${xui_folder}/connect-hub setting -port ${port}
+        local output
+        output=$("${xui_folder}/connect-hub" setting -port "${port}" 2>&1)
+        echo "$output"
+        if ! grep -Fxq "Port set successfully: ${port}" <<< "$output"; then
+            LOGE "The port was not changed."
+            before_show_menu
+            return
+        fi
         echo -e "The port is set, Please restart the panel now, and use the new port ${green}${port}${plain} to access web panel"
         confirm_restart
     fi
@@ -2278,7 +2285,7 @@ iplimit_main() {
             show_menu
             ;;
         1)
-            confirm "Proceed with installation of Fail2ban & IP Limit?" "y"
+            confirm "Enable host-wide IP Limit bans and restart the panel?" "n"
             if [[ $? == 0 ]]; then
                 install_iplimit
             else
@@ -2353,6 +2360,53 @@ iplimit_main() {
             iplimit_main
             ;;
     esac
+}
+
+iplimit_preference_file() {
+    printf '%s/iplimit.env\n' "${XUI_DB_FOLDER:-/etc/connect-hub}"
+}
+
+persist_iplimit_preference() {
+    local choice="$1" path temp
+    path=$(iplimit_preference_file) || return 1
+    temp=$(mktemp "${path}.XXXXXX") || return 1
+    if ! printf 'XUI_ENABLE_FAIL2BAN=%s\n' "$choice" > "$temp" || ! mv -fT -- "$temp" "$path"; then
+        rm -f -- "$temp"
+        return 1
+    fi
+}
+
+setup_fail2ban_for_lifecycle() {
+    local mode="$1" choice path
+    path=$(iplimit_preference_file) || return 1
+    case "$mode" in
+        enable) choice=true ;;
+        install | update)
+            choice="${CONNECT_HUB_IP_LIMIT:-}"
+            if [[ -z "$choice" && -f "$path" ]]; then
+                choice=$(sed -n 's/^XUI_ENABLE_FAIL2BAN=//p' "$path")
+            elif [[ -z "$choice" && ${XUI_ENABLE_FAIL2BAN+x} ]]; then
+                if [[ "$XUI_ENABLE_FAIL2BAN" == true ]]; then choice=true; else choice=false; fi
+            elif [[ -z "$choice" && "$mode" == update ]]; then
+                # A legacy install may already run a manually configured jail.
+                return 0
+            fi
+            choice="${choice:-false}"
+            ;;
+        *) LOGE "Invalid IP Limit setup mode: $mode"; return 1 ;;
+    esac
+    case "$choice" in
+        true | false) ;;
+        *) LOGE "CONNECT_HUB_IP_LIMIT must be true or false."; return 1 ;;
+    esac
+    persist_iplimit_preference "$choice" || return 1
+    [[ "$choice" == true ]] || return 0
+    if [[ -f /etc/fail2ban/jail.d/connect-hub-ipl.conf ]] &&
+        fail2ban-client status connect-hub-ipl > /dev/null 2>&1; then
+        ensure_iplimit_ban_tools
+        return
+    fi
+    XUI_ENABLE_FAIL2BAN=true setup_fail2ban_iplimit
 }
 
 setup_fail2ban_iplimit() {
@@ -2478,6 +2532,8 @@ setup_fail2ban_iplimit() {
         systemctl enable fail2ban
     fi
 
+    fail2ban-client status connect-hub-ipl > /dev/null 2>&1 || return 1
+
     echo -e "${green}IP Limit installed and configured successfully!${plain}\n"
     return 0
 }
@@ -2486,7 +2542,11 @@ setup_fail2ban_iplimit() {
 # setup and then returns to the menu. The non-interactive installer path uses
 # setup_fail2ban_iplimit directly via `connect-hub setup-fail2ban`.
 install_iplimit() {
-    setup_fail2ban_iplimit
+    if setup_fail2ban_for_lifecycle enable; then
+        if check_status; then restart 0; fi
+    else
+        LOGE "IP Limit setup did not finish."
+    fi
     before_show_menu
 }
 
@@ -2596,9 +2656,37 @@ show_banlog() {
     fail2ban-client status connect-hub-ipl || echo -e "${yellow}Unable to get jail status${plain}"
 }
 
+iplimit_ban_tools_present() {
+    command -v iptables > /dev/null 2>&1 && command -v ip6tables > /dev/null 2>&1
+}
+
+# The connect-hub-ipl action bans with iptables and ip6tables, which Debian and Ubuntu do not
+# install with fail2ban; without them a ban is listed by fail2ban and never applied.
+ensure_iplimit_ban_tools() {
+    iplimit_ban_tools_present && return 0
+    case "${release}" in
+        ubuntu | debian | armbian) apt-get update && apt-get install -y iptables ;;
+        fedora | amzn | virtuozzo | rhel | almalinux | rocky | ol) dnf -y install iptables ;;
+        centos)
+            if [[ "${VERSION_ID}" =~ ^7 ]]; then yum -y install iptables; else dnf -y install iptables; fi
+            ;;
+        arch | manjaro | parch) pacman -Sy --noconfirm iptables ;;
+        alpine) apk add iptables ;;
+    esac
+    if ! iplimit_ban_tools_present; then
+        LOGE "IP Limit bans need iptables and ip6tables, which could not be installed."
+        return 1
+    fi
+    # Bans recorded while the tools were missing get their rules when the jail restarts.
+    if fail2ban-client status connect-hub-ipl > /dev/null 2>&1; then
+        fail2ban-client restart connect-hub-ipl > /dev/null || return 1
+    fi
+}
+
 create_iplimit_jails() {
     # Use default bantime if not passed => 30 minutes
     local bantime="${1:-30}"
+    ensure_iplimit_ban_tools || return 1
     [[ $bantime =~ ^[0-9]+$ ]] || return 1
     local owned_file
     for owned_file in /etc/fail2ban/jail.d/connect-hub-ipl.conf /etc/fail2ban/filter.d/connect-hub-ipl.conf /etc/fail2ban/action.d/connect-hub-ipl.conf;do
@@ -2783,9 +2871,15 @@ SSH_port_forwarding() {
             fi
             ;;
         2)
-            ${xui_folder}/connect-hub setting -listenIP 0.0.0.0 > /dev/null 2>&1
-            echo -e "${green}Listen IP has been cleared.${plain}"
-            restart
+            local cleared
+            cleared=$("${xui_folder}/connect-hub" setting -listenIP 0.0.0.0 2>&1)
+            if grep -Fxq "listen 0.0.0.0 set successfully" <<< "$cleared"; then
+                echo -e "${green}Listen IP has been cleared.${plain}"
+                restart
+            else
+                echo "$cleared"
+                LOGE "The listen IP was not cleared."
+            fi
             ;;
         0)
             show_menu
@@ -3754,7 +3848,7 @@ if [[ $# -gt 0 ]]; then
             check_install 0 && show_banlog 0
             ;;
         "setup-fail2ban")
-            setup_fail2ban_iplimit
+            setup_fail2ban_for_lifecycle "${2:-enable}"
             ;;
         "update")
             check_install 0 && update 0

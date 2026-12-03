@@ -32,7 +32,7 @@ if [[ $EUID != 0 && " $* " != *' --no-service '* ]];then
  sudo -v || die 'sudo authorization failed; run from a root shell.'
  runner=(sudo env "CONNECT_HUB_DOMAIN=${CONNECT_HUB_DOMAIN:-}" "CONNECT_HUB_ACME_EMAIL=${CONNECT_HUB_ACME_EMAIL:-}")
  if [[ -n ${CONNECT_HUB_TLS_MODE+x} ]];then runner+=("CONNECT_HUB_TLS_MODE=$CONNECT_HUB_TLS_MODE");fi
- for option in LANGUAGE HOST NONINTERACTIVE INTRO_SHOWN;do
+ for option in LANGUAGE HOST NONINTERACTIVE INTRO_SHOWN IP_LIMIT;do
   own_name=CONNECT_HUB_$option
   if [[ -n ${!own_name+x} ]];then runner+=("$own_name=${!own_name}");fi
  done

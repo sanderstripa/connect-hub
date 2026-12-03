@@ -122,6 +122,7 @@ var nodeSyncScopeAllow = map[string]map[string]struct{}{
 	"/tunnels/sync":                {http.MethodPost: {}},
 	"/server/status":               {http.MethodGet: {}},
 	"/inbounds/list":               {http.MethodGet: {}},
+	"/inbounds/trafficSnapshot":    {http.MethodGet: {}},
 	"/inbounds/add":                {http.MethodPost: {}},
 	"/inbounds/del/:id":            {http.MethodPost: {}},
 	"/inbounds/update/:id":         {http.MethodPost: {}},

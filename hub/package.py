@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Package an already-built native Linux panel with checksum-pinned sidecars."""
-import hashlib,io,json,os,pathlib,shutil,subprocess,tarfile,urllib.request,zipfile
+import hashlib,io,json,os,pathlib,shutil,subprocess,tarfile,zipfile
+from download import download
 root=pathlib.Path(__file__).resolve().parent.parent
 arch={'x86_64':'amd64','aarch64':'arm64'}.get(os.uname().machine)
 if not arch:raise SystemExit('Only native Linux amd64/arm64 builds are supported')
@@ -13,7 +14,7 @@ subprocess.run(['go','run','./tools/wattunnel-release','-target',f'linux-{arch}'
 lock=json.loads((root/'hub/dependencies.json').read_text())
 for kind,name in [('xray','xray'),('mtg','mtg-multi')]:
  entry=lock[kind][arch]
- data=urllib.request.urlopen(urllib.request.Request(entry['url'],headers={'User-Agent':'Connect-Hub-build'}),timeout=120).read()
+ data=download(entry['url'])
  if hashlib.sha256(data).hexdigest()!=entry['sha256']:raise SystemExit(f'{kind} checksum mismatch')
  if kind=='xray':
   with zipfile.ZipFile(io.BytesIO(data)) as z:
@@ -40,7 +41,7 @@ nginx=stage/'bin'/f'nginx-linux-{arch}'
 runpy.run_path(str(root/'hub/build-nginx.py'))['build'](nginx,stage,lock['nginxSource'])
 (stage/'bin'/'nginx.sha256').write_text(hashlib.sha256(nginx.read_bytes()).hexdigest())
 source=lock['sudokuSource']
-data=urllib.request.urlopen(source['url'],timeout=120).read()
+data=download(source['url'])
 if hashlib.sha256(data).hexdigest()!=source['sha256']:raise SystemExit('Sudoku source checksum mismatch')
 (stage/'SUDOKU-original-source.tar.gz').write_bytes(data)
 with tarfile.open(fileobj=io.BytesIO(data)) as t:

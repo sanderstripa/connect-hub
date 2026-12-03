@@ -14,7 +14,7 @@ import (
 
 // seedUsageHistoryClient seeds a local VLESS inbound hosting one client and a
 // live traffic row with the given counters, ready for a reset/renew/delete.
-func seedUsageHistoryClient(t *testing.T, inboundSvc *InboundService, email, uid string, up, down int64) *model.Inbound {
+func seedUsageHistoryClient(t *testing.T, email, uid string, up, down int64) *model.Inbound {
 	t.Helper()
 	setupBulkDB(t)
 	svc := &ClientService{}
@@ -62,7 +62,7 @@ func changesOf(t *testing.T, email string) []model.ClientChangeLog {
 // the live row, and leave lifetime = archived + live in GetUsageHistory.
 func TestResetArchivesClosedWindow(t *testing.T) {
 	inboundSvc := &InboundService{}
-	ib := seedUsageHistoryClient(t, inboundSvc, "reset-win@example.test", "44444444-1111-4111-8111-111111111111", 100, 200)
+	ib := seedUsageHistoryClient(t, "reset-win@example.test", "44444444-1111-4111-8111-111111111111", 100, 200)
 
 	if _, err := inboundSvc.ResetClientTraffic(ib.Id, "reset-win@example.test"); err != nil {
 		t.Fatalf("ResetClientTraffic: %v", err)
@@ -92,7 +92,7 @@ func TestResetArchivesClosedWindow(t *testing.T) {
 // Bulk reset archives only the rows that actually carried usage.
 func TestBulkResetArchivesUsedWindowsOnly(t *testing.T) {
 	inboundSvc := &InboundService{}
-	seedUsageHistoryClient(t, inboundSvc, "bulk-used@example.test", "55555555-2222-4222-8222-222222222222", 10, 5)
+	seedUsageHistoryClient(t, "bulk-used@example.test", "55555555-2222-4222-8222-222222222222", 10, 5)
 	svc := &ClientService{}
 
 	// A second zero-usage client on its own inbound.
@@ -167,7 +167,7 @@ func TestAutoRenewArchivesRenewWindowAndLogsExpiry(t *testing.T) {
 // Deleting a client's stats archives its counters and logs a "deleted" event.
 func TestDelClientStatArchivesDeletedWindow(t *testing.T) {
 	inboundSvc := &InboundService{}
-	seedUsageHistoryClient(t, inboundSvc, "del-win@example.test", "88888888-5555-4555-8555-555555555555", 50, 25)
+	seedUsageHistoryClient(t, "del-win@example.test", "88888888-5555-4555-8555-555555555555", 50, 25)
 
 	db := database.GetDB()
 	if err := db.Transaction(func(tx *gorm.DB) error {
@@ -206,7 +206,7 @@ func TestDelClientStatArchivesDeletedWindow(t *testing.T) {
 // no-op save logs nothing.
 func TestUpdateLogsChangedFieldsOnly(t *testing.T) {
 	inboundSvc := &InboundService{}
-	seedUsageHistoryClient(t, inboundSvc, "upd-log@example.test", "99999999-6666-4666-8666-666666666666", 0, 0)
+	seedUsageHistoryClient(t, "upd-log@example.test", "99999999-6666-4666-8666-666666666666", 0, 0)
 	svc := &ClientService{}
 
 	rec, err := svc.GetRecordByEmail(nil, "upd-log@example.test")
@@ -250,7 +250,7 @@ func TestUpdateLogsChangedFieldsOnly(t *testing.T) {
 // Bulk enable/disable logs an "enable" row only for the clients that flipped.
 func TestBulkSetEnableLogsOnlyFlippedClients(t *testing.T) {
 	inboundSvc := &InboundService{}
-	seedUsageHistoryClient(t, inboundSvc, "bulk-en-a@example.test", "aaaaaaaa-7777-4777-8777-777777777777", 0, 0)
+	seedUsageHistoryClient(t, "bulk-en-a@example.test", "aaaaaaaa-7777-4777-8777-777777777777", 0, 0)
 	svc := &ClientService{}
 	clientB := model.Client{Email: "bulk-en-b@example.test", ID: "bbbbbbbb-8888-4888-8888-888888888888", SubID: "bulk-en-b@example.test", Enable: true}
 	ib2 := mkInbound(t, 54505, model.VLESS, clientsSettings(t, []model.Client{clientB}))
@@ -280,7 +280,7 @@ func TestBulkSetEnableLogsOnlyFlippedClients(t *testing.T) {
 // and records the rename itself once.
 func TestRenameMigratesClientHistory(t *testing.T) {
 	inboundSvc := &InboundService{}
-	ib := seedUsageHistoryClient(t, inboundSvc, "old-name@example.test", "cccccccc-9999-4999-8999-999999999999", 7, 9)
+	ib := seedUsageHistoryClient(t, "old-name@example.test", "cccccccc-9999-4999-8999-999999999999", 7, 9)
 	svc := &ClientService{}
 
 	// Close one window so there is history to migrate.
@@ -321,8 +321,7 @@ func TestRenameMigratesClientHistory(t *testing.T) {
 // A client with no windows, nodes or changes reads back as all zeros and
 // empty (non-nil) slices.
 func TestGetUsageHistoryEmpty(t *testing.T) {
-	inboundSvc := &InboundService{}
-	seedUsageHistoryClient(t, inboundSvc, "fresh@example.test", "dddddddd-aaaa-4aaa-8aaa-aaaaaaaaaaaa", 0, 0)
+	seedUsageHistoryClient(t, "fresh@example.test", "dddddddd-aaaa-4aaa-8aaa-aaaaaaaaaaaa", 0, 0)
 
 	history, err := (&ClientService{}).GetUsageHistory("fresh@example.test")
 	if err != nil {
@@ -338,8 +337,7 @@ func TestGetUsageHistoryEmpty(t *testing.T) {
 
 // GetUsageHistory must report the node's own accumulated up/down, separated.
 func TestGetUsageHistoryReportsNodeUsage(t *testing.T) {
-	inboundSvc := &InboundService{}
-	seedUsageHistoryClient(t, inboundSvc, "node-usage@example.test", "eeeeeeee-bbbb-4bbb-8bbb-bbbbbbbbbbbb", 0, 0)
+	seedUsageHistoryClient(t, "node-usage@example.test", "eeeeeeee-bbbb-4bbb-8bbb-bbbbbbbbbbbb", 0, 0)
 	db := database.GetDB()
 
 	node := &model.Node{
@@ -367,8 +365,7 @@ func TestGetUsageHistoryReportsNodeUsage(t *testing.T) {
 }
 
 func TestGetUsageHistoryJSONShape(t *testing.T) {
-	inboundSvc := &InboundService{}
-	seedUsageHistoryClient(t, inboundSvc, "shape@example.test", "ffffffff-cccc-4ccc-8ccc-cccccccccccc", 0, 0)
+	seedUsageHistoryClient(t, "shape@example.test", "ffffffff-cccc-4ccc-8ccc-cccccccccccc", 0, 0)
 
 	history, err := (&ClientService{}).GetUsageHistory("shape@example.test")
 	if err != nil {
@@ -393,7 +390,7 @@ func TestGetUsageHistoryJSONShape(t *testing.T) {
 // per-inbound delete handles them, the final cleanup sees nothing left.
 func TestDeleteArchivesAttachedClientCountersOnce(t *testing.T) {
 	inboundSvc := &InboundService{}
-	seedUsageHistoryClient(t, inboundSvc, "del-attached@example.test", "01010101-aaaa-4aaa-8aaa-aaaaaaaaaaaa", 400, 300)
+	seedUsageHistoryClient(t, "del-attached@example.test", "01010101-aaaa-4aaa-8aaa-aaaaaaaaaaaa", 400, 300)
 	svc := &ClientService{}
 
 	rec, err := svc.GetRecordByEmail(nil, "del-attached@example.test")
@@ -421,7 +418,7 @@ func TestDeleteArchivesAttachedClientCountersOnce(t *testing.T) {
 // counters in the final cleanup, so nothing is dropped or double-counted.
 func TestDeleteArchivesDetachedClientCounters(t *testing.T) {
 	inboundSvc := &InboundService{}
-	seedUsageHistoryClient(t, inboundSvc, "del-detached@example.test", "02020202-bbbb-4bbb-8bbb-bbbbbbbbbbbb", 90, 60)
+	seedUsageHistoryClient(t, "del-detached@example.test", "02020202-bbbb-4bbb-8bbb-bbbbbbbbbbbb", 90, 60)
 	svc := &ClientService{}
 
 	// Detach: drop the inbound link so the per-inbound delete never runs.
@@ -454,7 +451,7 @@ func TestDeleteArchivesDetachedClientCounters(t *testing.T) {
 // window and one deleted event per email, never a duplicate.
 func TestBulkDeleteArchivesSurvivingCounters(t *testing.T) {
 	inboundSvc := &InboundService{}
-	seedUsageHistoryClient(t, inboundSvc, "bulk-del-a@example.test", "03030303-cccc-4ccc-8ccc-cccccccccccc", 10, 20)
+	seedUsageHistoryClient(t, "bulk-del-a@example.test", "03030303-cccc-4ccc-8ccc-cccccccccccc", 10, 20)
 	svc := &ClientService{}
 	clientB := model.Client{Email: "bulk-del-b@example.test", ID: "04040404-dddd-4ddd-8ddd-dddddddddddd", SubID: "bulk-del-b@example.test", Enable: true}
 	ib2 := mkInbound(t, 54509, model.VLESS, clientsSettings(t, []model.Client{clientB}))
@@ -503,7 +500,7 @@ func TestBulkDeleteArchivesSurvivingCounters(t *testing.T) {
 // "renamed" reason without logging a deletion event.
 func TestDelClientStatRenamedArchivesWithoutDeletedEvent(t *testing.T) {
 	inboundSvc := &InboundService{}
-	seedUsageHistoryClient(t, inboundSvc, "del-rename@example.test", "05050505-eeee-4eee-8eee-eeeeeeeeeeee", 15, 8)
+	seedUsageHistoryClient(t, "del-rename@example.test", "05050505-eeee-4eee-8eee-eeeeeeeeeeee", 15, 8)
 
 	db := database.GetDB()
 	if err := db.Transaction(func(tx *gorm.DB) error {
