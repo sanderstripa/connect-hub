@@ -11,3 +11,35 @@
 .settings-mobile-menu {
   margin-block-end: 10px;
 }
+
+.settings-page .settings-editor {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.settings-page .settings-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.settings-page .settings-toolbar-message {
+  flex: 1 1 24rem;
+  min-width: 0;
+}
+
+.settings-page .settings-toolbar .ant-space {
+  flex-wrap: wrap;
+}
+
+.settings-page .settings-content-card {
+  min-width: 0;
+  box-shadow: none;
+}
+
+.settings-page .settings-content-card > .ant-card-body {
+  padding: clamp(12px, 2vw, 24px);
+}

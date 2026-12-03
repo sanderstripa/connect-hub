@@ -449,6 +449,7 @@ export default function CleanIpPage() {
     remove,
     refetchHosts,
     restrictedSaved.length,
+    setSaving,
     messageApi,
     t,
   ]);
@@ -496,6 +497,7 @@ export default function CleanIpPage() {
     fragment,
     update,
     bulkCreate,
+    setSaving,
     refetchHosts,
     messageApi,
     t,

@@ -1,6 +1,8 @@
 package database
 
 import (
+	"bytes"
+	"log"
 	"os"
 	"testing"
 
@@ -11,6 +13,36 @@ import (
 	"gorm.io/gorm"
 	"gorm.io/gorm/logger"
 )
+
+func TestResyncPostgresSequencesSkipsStringIDs(t *testing.T) {
+	dsn := os.Getenv("XUI_TEST_PG_DSN")
+	if dsn == "" {
+		t.Skip("set XUI_TEST_PG_DSN to a reachable PostgreSQL instance")
+	}
+	var messages bytes.Buffer
+	db, err := gorm.Open(postgres.Open(dsn), &gorm.Config{
+		Logger: logger.New(log.New(&messages, "", 0), logger.Config{LogLevel: logger.Error}),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	pool, err := db.DB()
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = pool.Close() })
+	if err := db.Transaction(func(tx *gorm.DB) error {
+		if err := tx.Exec("CREATE TEMP TABLE tuic_traffic_receipts (id text PRIMARY KEY)").Error; err != nil {
+			return err
+		}
+		return resyncPostgresSequences(tx, []any{&model.TuicTrafficReceipt{}})
+	}); err != nil {
+		t.Fatalf("sequence reset: %v\n%s", err, messages.String())
+	}
+	if messages.Len() != 0 {
+		t.Fatalf("unexpected sequence query error: %s", messages.String())
+	}
+}
 
 func TestMigrateData_CompositeKeyTableLargerThanBatch(t *testing.T) {
 	dsn := os.Getenv("XUI_TEST_PG_DSN")

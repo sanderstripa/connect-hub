@@ -38,6 +38,7 @@ var salamanderWarningSeen sync.Map
 // SubService provides business logic for generating subscription links and managing subscription data.
 type SubService struct {
 	address                 string
+	configuredPublicHost    string
 	remarkTemplate          string
 	datepicker              string
 	wireguardDevice         string
@@ -51,6 +52,8 @@ type SubService struct {
 	// omitServerDescription drops the ?serverDescription= tail, which only Happ
 	// and INCY read; other clients show it in the node name (#7105).
 	omitServerDescription bool
+	// Shadowrocket needs base64url userinfo for Shadowsocks 2022.
+	ss2022Base64Userinfo bool
 	// usageShown emits info once per subscription identity, including twins.
 	// PrepareForRequest resets this per-request state.
 	usageShown                 map[string]bool
@@ -106,6 +109,8 @@ type SubService struct {
 	tuicByInbound            map[int]*tuicLinkInstance
 	amneziaWGServerByInbound map[int]*amneziawg.ServerSettings
 	chainPlans               map[chainPlanKey]*chainPlan
+	// Browser pages collect labels for links that cannot carry a remark fragment.
+	linkRemarks map[string]string
 }
 
 // TUIC link generation should decode each inbound once, not once per peer.
@@ -150,9 +155,11 @@ func (s *SubService) ForWireguardDevice(id string) *SubService {
 // SubService instance. HTTP handlers should call ForRequest instead so the
 // controller's shared base service is never mutated by concurrent requests.
 func (s *SubService) PrepareForRequest(host string) {
+	settings := s.settingService.GetSubscriptionRenderSettings()
+	s.configuredPublicHost = settings.PublicHost
 	if !isRoutableHost(host) {
-		if d := s.configuredPublicHost(); d != "" {
-			host = d
+		if s.configuredPublicHost != "" {
+			host = s.configuredPublicHost
 		} else if isLoopbackHost(host) {
 			host = "localhost"
 		}
@@ -176,15 +183,11 @@ func (s *SubService) PrepareForRequest(host string) {
 	s.clientGroupIndexLoaded = false
 	s.rendered = 0
 	s.wireguardDeviceSelected = false
-	mode, _ := s.settingService.GetSubHostSortMode()
-	s.hostsFirst = mode == "hosts-first"
+	s.hostsFirst = settings.HostSortMode == "hosts-first"
 	s.loadNodes()
-	s.loadRemarkSettings()
-	s.subCalendarExpireInclusive, _ = s.settingService.GetSubCalendarExpireInclusive()
-	s.calendarExpireLocation = nil
-	if s.subCalendarExpireInclusive {
-		s.calendarExpireLocation, _ = s.settingService.GetTimeLocation()
-	}
+	s.loadRemarkSettings(settings)
+	s.subCalendarExpireInclusive = settings.CalendarExpireInclusive
+	s.calendarExpireLocation = settings.CalendarExpireLocation
 }
 
 // primeLinkClients caches clients (first occurrence per email, matching the
@@ -344,11 +347,8 @@ func (s *SubService) amneziaWGServerForLink(inbound *model.Inbound) *amneziawg.S
 	return parsed.Server
 }
 
-// loadRemarkSettings populates the per-request remark formatting state so
-// every subscription format — raw, JSON, Clash — renders remarks the same way
-// (the date formatter reads datepicker). Loading it only in getSubs left
-// JSON/Clash with the zero value.
-func (s *SubService) loadRemarkSettings() {
+// loadRemarkSettings keeps the base remark fallbacks when settings are empty or unreadable.
+func (s *SubService) loadRemarkSettings(settings service.SubscriptionRenderSettings) {
 	if s.datepicker == "" {
 		s.datepicker = "gregorian"
 	}
@@ -358,31 +358,21 @@ func (s *SubService) loadRemarkSettings() {
 	if s.subTrafficDepletedTemplate == "" {
 		s.subTrafficDepletedTemplate = service.DefaultSubTrafficDepletedTemplate
 	}
-	if datepicker, err := s.settingService.GetDatepicker(); err == nil && datepicker != "" {
-		s.datepicker = datepicker
+	if settings.Datepicker != "" {
+		s.datepicker = settings.Datepicker
 	}
-	if enabled, err := s.settingService.GetSubShowIdentityOnAllLinks(); err == nil && enabled {
-		s.showIdentityOnAllLinks = enabled
+	if settings.ShowIdentityOnAllLinks {
+		s.showIdentityOnAllLinks = true
 	}
-	if enabled, err := s.settingService.GetSubInfoNodeEnable(); err == nil && enabled {
-		s.subInfoNodeEnable = enabled
+	if settings.InfoNodeEnabled {
+		s.subInfoNodeEnable = true
 	}
-	if tmpl, err := s.settingService.GetSubExpiredTemplate(); err == nil && tmpl != "" {
-		s.subExpiredTemplate = tmpl
+	if settings.ExpiredTemplate != "" {
+		s.subExpiredTemplate = settings.ExpiredTemplate
 	}
-	if tmpl, err := s.settingService.GetSubTrafficDepletedTemplate(); err == nil && tmpl != "" {
-		s.subTrafficDepletedTemplate = tmpl
+	if settings.TrafficDepletedTemplate != "" {
+		s.subTrafficDepletedTemplate = settings.TrafficDepletedTemplate
 	}
-}
-
-func (s *SubService) configuredPublicHost() string {
-	if d, err := s.settingService.GetSubDomain(); err == nil && d != "" {
-		return d
-	}
-	if d, err := s.settingService.GetWebDomain(); err == nil && d != "" {
-		return d
-	}
-	return ""
 }
 
 func isRoutableHost(host string) bool {
@@ -621,14 +611,15 @@ func (s *SubService) getSubs(subId string) ([]string, []string, int64, xray.Clie
 		// Host overrides apply AFTER fallback projection so a host's
 		// address/TLS wins over the projected master stream.
 		var hostEps []map[string]any
+		var hostsClosed bool
 		if !s.hostsFirst {
-			hostEps = s.hostEndpoints(inbound, "raw")
+			hostEps, hostsClosed = s.hostEndpointsWithClosure(inbound, "raw")
 		}
 		for _, client := range clients {
 			if client.Enable {
 				hasEnabledClient = true
 			}
-			if s.rendered.spent() {
+			if hostsClosed || s.rendered.spent() {
 				seenEmails[client.Email] = struct{}{}
 				continue
 			}
@@ -732,7 +723,10 @@ func (s *SubService) inboundLinks(inbound *model.Inbound) []string {
 	}
 	s.primeLinkClients(inbound.Id, clients, true)
 	s.projectThroughFallbackMaster(inbound)
-	hostEps := s.hostEndpoints(inbound, "raw")
+	hostEps, hostsClosed := s.hostEndpointsWithClosure(inbound, "raw")
+	if hostsClosed {
+		return nil
+	}
 	var out []string
 	seen := make(map[string]struct{}, len(clients))
 	for _, client := range clients {
@@ -1180,11 +1174,16 @@ func (s *SubService) genWireguardLink(inbound *model.Inbound, email string) stri
 	if ka := client.KeepAliveSeconds(); ka > 0 {
 		params["keepalive"] = strconv.Itoa(ka)
 	}
+	if finalmask, ok := unmarshalStreamSettings(inbound.StreamSettings)["finalmask"].(map[string]any); ok {
+		applyFinalMaskParams(finalmask, params)
+	}
 	endpoints := s.advertisedEndpoints(inbound)
 	links := make([]string, 0, len(endpoints))
 	for _, e := range endpoints {
 		link := fmt.Sprintf("wireguard://%s@%s", encodeUserinfo(client.PrivateKey), joinHostPort(e.Address, e.Port))
-		links = append(links, buildLinkWithParams(link, params, s.endpointRemark(inbound, email, e.ep, "")))
+		epParams := cloneStringMap(params)
+		applyEndpointFinalMask(e, epParams)
+		links = append(links, buildLinkWithParams(link, epParams, s.endpointRemark(inbound, email, e.ep, "")))
 	}
 	return strings.Join(links, "\n")
 }
@@ -1339,11 +1338,15 @@ func (s *SubService) genMtprotoLink(inbound *model.Inbound, email string) string
 	endpoints := s.advertisedEndpoints(inbound)
 	links := make([]string, 0, len(endpoints))
 	for _, endpoint := range endpoints {
-		links = append(links, buildLinkWithParams("tg://proxy", map[string]string{
+		link := buildLinkWithParams("tg://proxy", map[string]string{
 			"server": endpoint.Address,
 			"port":   fmt.Sprintf("%d", endpoint.Port),
 			"secret": resolved.Secret,
-		}, ""))
+		}, "")
+		if s.linkRemarks != nil {
+			s.linkRemarks[link] = s.endpointRemark(inbound, email, endpoint.ep, "")
+		}
+		links = append(links, link)
 	}
 	return strings.Join(links, "\n")
 }
@@ -1639,7 +1642,9 @@ func (s *SubService) genShadowsocksLink(inbound *model.Inbound, email string) st
 	// SIP002 userinfo is base64(method:password). For SIP022 (2022-blake3-*) the
 	// userinfo MUST NOT be base64-encoded; method and password are percent-encoded.
 	var userInfo string
-	if strings.HasPrefix(method, "2022") {
+	if strings.HasPrefix(method, "2022") && s.ss2022Base64Userinfo {
+		userInfo = base64.RawURLEncoding.EncodeToString(fmt.Appendf(nil, "%s:%s:%s", method, inboundPassword, client.Password))
+	} else if strings.HasPrefix(method, "2022") {
 		userInfo = fmt.Sprintf("%s:%s:%s",
 			url.QueryEscape(method),
 			url.QueryEscape(inboundPassword),
@@ -1938,8 +1943,8 @@ func (s *SubService) resolveInboundAddress(inbound *model.Inbound) string {
 			return c
 		}
 	}
-	if d := s.configuredPublicHost(); d != "" {
-		return d
+	if s.configuredPublicHost != "" {
+		return s.configuredPublicHost
 	}
 	return s.address
 }
@@ -3424,6 +3429,7 @@ type PageData struct {
 	SubAnnounce   string
 	Result        []string
 	Emails        []string
+	LinkRemarks   []string
 }
 
 // ResolveRequest extracts scheme, host, and header information from an HTTP request.
@@ -3572,6 +3578,7 @@ func (s *SubService) BuildPageData(subId string, hostHeader string, traffic xray
 
 	pageLinks := make([]string, 0, len(subs))
 	pageEmails := make([]string, 0, len(subs))
+	pageRemarks := make([]string, 0, len(subs))
 	for i, sub := range subs {
 		email := ""
 		if i < len(emails) {
@@ -3580,6 +3587,7 @@ func (s *SubService) BuildPageData(subId string, hostHeader string, traffic xray
 		for _, link := range splitLinkLines(sub) {
 			pageLinks = append(pageLinks, link)
 			pageEmails = append(pageEmails, email)
+			pageRemarks = append(pageRemarks, s.linkRemarks[link])
 		}
 	}
 
@@ -3607,6 +3615,7 @@ func (s *SubService) BuildPageData(subId string, hostHeader string, traffic xray
 		SubSupportUrl: subSupportUrl,
 		Result:        pageLinks,
 		Emails:        pageEmails,
+		LinkRemarks:   pageRemarks,
 	}
 }
 

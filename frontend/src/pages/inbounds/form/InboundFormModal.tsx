@@ -485,6 +485,7 @@ export default function InboundFormModal({
         : buildAddModeValues();
     methods.reset(initial);
     realityWatchDraft.current = null;
+    savedInboundId.current = null;
     setScanResult(null);
     setActiveTab('basic');
     const initialTag = (initial.tag ?? '') as string;
@@ -654,8 +655,12 @@ export default function InboundFormModal({
       const msg = await HttpUtil.post(url, payload);
       if (msg?.success) {
         const obj = msg.obj as { id?: number; Id?: number } | null;
-        const masterId = mode === 'edit' ? dbInbound!.id : (obj?.id ?? obj?.Id ?? 0);
-        if (isFallbackHost && masterId) await saveFallbacks(masterId);
+        const masterId = existingId ?? obj?.id ?? obj?.Id ?? 0;
+        if (mode === 'add' && masterId) savedInboundId.current = masterId;
+        if (isFallbackHost && masterId && !(await saveFallbacks(masterId))) {
+          messageApi.error(t('pages.inbounds.fallbacks.saveFailed'));
+          return;
+        }
         const watch = realityWatchDraft.current;
         if (mode === 'add' && masterId && parsed.data.streamSettings?.security === 'reality' && watch && (watch.auto || watch.spares.length)) {
           const saveWatch = await HttpUtil.post(`/panel/api/realityWatch/save/${masterId}`, watch, {

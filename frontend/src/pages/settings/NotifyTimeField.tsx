@@ -41,8 +41,8 @@ export function composeRunTime(s: RunTime): string {
   return s.mode;
 }
 
-// Custom is seeded with the six-field ("second minute hour day month weekday")
-// equivalent of the current selection, so the admin edits a real expression.
+// Preserve elapsed-time descriptors: cron field steps reset at field boundaries.
+// Calendar macros can be represented as equivalent six-field expressions.
 export function toCrontab(s: RunTime): string {
   switch (s.mode) {
     case '@hourly':
@@ -53,12 +53,8 @@ export function toCrontab(s: RunTime): string {
       return '0 0 0 * * 0';
     case '@monthly':
       return '0 0 0 1 * *';
-    case 'every': {
-      const n = Math.max(1, s.num || 1);
-      if (s.unit === 's') return `*/${n} * * * * *`;
-      if (s.unit === 'm') return `0 */${n} * * * *`;
-      return `0 0 */${n} * * *`;
-    }
+    case 'every':
+      return composeRunTime(s);
     default:
       return s.custom;
   }

@@ -1,6 +1,6 @@
 import InfinityIcon from '@/components/ui/InfinityIcon';
 import { CLIENT_GROUPS_UI_ENABLED } from '@/lib/client-groups-ui';
-import { lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { useLocation, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
@@ -501,11 +501,16 @@ export default function ClientsPage({ embedded = false, explorer = false, inboun
     return () => window.clearTimeout(handle);
   }, [searchKey]);
 
-  useEffect(() => {
-    // Reset to page 1 whenever a filter or sort changes — otherwise an empty
-    // result set on a high page number leaves the user staring at "no clients".
+  const [pageFilter, setPageFilter] = useState({ debouncedSearch, filters, sortColumn, sortOrder });
+  if (
+    pageFilter.debouncedSearch !== debouncedSearch ||
+    pageFilter.filters !== filters ||
+    pageFilter.sortColumn !== sortColumn ||
+    pageFilter.sortOrder !== sortOrder
+  ) {
+    setPageFilter({ debouncedSearch, filters, sortColumn, sortOrder });
     setCurrentPage(1);
-  }, [debouncedSearch, filters, sortColumn, sortOrder]);
+  }
 
   // The node filter maps onto inbound ids client-side (#4997): the paging API
   // already accepts an inbound CSV, so nodes never have to reach the backend.
@@ -565,12 +570,15 @@ export default function ClientsPage({ embedded = false, explorer = false, inboun
   // traffic push replaces the row object of every client whose counters moved,
   // so the memo would miss on exactly the rows that are busy. Reading through
   // the ref also means a modal opened mid-poll shows current usage.
-  const rowsByEmail = useRef(new Map<string, ClientRecord>());
-  rowsByEmail.current = useMemo(() => {
+  const visibleRowsByEmail = useMemo(() => {
     const map = new Map<string, ClientRecord>();
     for (const c of clients) map.set(c.email, c);
     return map;
   }, [clients]);
+  const rowsByEmail = useRef(visibleRowsByEmail);
+  useLayoutEffect(() => {
+    rowsByEmail.current = visibleRowsByEmail;
+  }, [visibleRowsByEmail]);
 
   const onlineSet = useMemo(() => new Set(onlines || []), [onlines]);
   const inboundsById = useMemo(() => {
@@ -1326,7 +1334,7 @@ export default function ClientsPage({ embedded = false, explorer = false, inboun
   }
 
   const detailClient = infoOpen ? infoClient : qrOpen ? qrClient : editingClient;
-  const detailRow = detailClient ? rowsByEmail.current.get(detailClient.email) ?? detailClient : null;
+  const detailRow = detailClient ? visibleRowsByEmail.get(detailClient.email) ?? detailClient : null;
   const showingDetail = explorer && (infoOpen || qrOpen || formOpen);
   function backToKeys() { setInfoOpen(false); setQrOpen(false); setFormOpen(false); }
   return (
@@ -1860,7 +1868,9 @@ export default function ClientsPage({ embedded = false, explorer = false, inboun
                                           tabIndex={0}
                                           aria-label={t('pages.clients.clientInfo')}
                                           onClick={() => onShowInfo(row.email)}
-                                          onKeyDown={activateOnKey(() => onShowInfo(row.email))}
+                                          onKeyDown={(event) => {
+                                            activateOnKey(() => onShowInfo(row.email))(event);
+                                          }}
                                         />
                                       </Tooltip>
                                       <Switch

@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strconv"
 	"time"
 
 	"github.com/mhsanaei/3x-ui/v3/internal/wattunnel"
@@ -47,17 +48,9 @@ func run(target, out string) error {
 	defer cancel()
 	client := &http.Client{Timeout: 2 * time.Minute}
 	for _, asset := range []string{name, "SHA256SUMS", "SHA256SUMS.sig"} {
-		req, err := http.NewRequestWithContext(ctx, http.MethodGet, "https://github.com/JohnWatsoon/WatTunnel/releases/download/v"+wattunnel.Version+"/"+asset, nil)
+		resp, err := openReleaseAsset(ctx, client, "https://github.com/JohnWatsoon/WatTunnel/releases/download/v"+wattunnel.Version+"/"+asset)
 		if err != nil {
-			return err
-		}
-		resp, err := client.Do(req)
-		if err != nil {
-			return err
-		}
-		if resp.StatusCode != http.StatusOK {
-			resp.Body.Close()
-			return fmt.Errorf("download %s: HTTP %d", asset, resp.StatusCode)
+			return fmt.Errorf("download %s: %w", asset, err)
 		}
 		f, err := os.OpenFile(filepath.Join(dir, asset), os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
 		if err != nil {
@@ -100,4 +93,49 @@ func run(target, out string) error {
 	}
 	fmt.Println("verified WatTunnel", wattunnel.Version, target)
 	return nil
+}
+
+// openReleaseAsset retries transient failures from release redirects. The
+// caller still verifies the signed checksums before promoting any binary.
+func openReleaseAsset(ctx context.Context, client *http.Client, assetURL string) (*http.Response, error) {
+	var lastErr error
+	for attempt := 0; attempt < 3; attempt++ {
+		if attempt > 0 {
+			timer := time.NewTimer(time.Duration(1<<(attempt-1)) * time.Second)
+			select {
+			case <-ctx.Done():
+				timer.Stop()
+				return nil, ctx.Err()
+			case <-timer.C:
+			}
+		}
+		req, err := http.NewRequestWithContext(ctx, http.MethodGet, assetURL, nil)
+		if err != nil {
+			return nil, err
+		}
+		req.Header.Set("Cache-Control", "no-cache")
+		if attempt > 0 {
+			q := req.URL.Query()
+			q.Set("connect_hub_retry", strconv.FormatInt(time.Now().UnixNano(), 10))
+			req.URL.RawQuery = q.Encode()
+		}
+		resp, err := client.Do(req)
+		if err != nil {
+			lastErr = err
+			if ctx.Err() != nil {
+				return nil, ctx.Err()
+			}
+			continue
+		}
+		if resp.StatusCode == http.StatusOK {
+			return resp, nil
+		}
+		status := resp.StatusCode
+		resp.Body.Close()
+		lastErr = fmt.Errorf("HTTP %d", status)
+		if status != 618 && status != http.StatusTooManyRequests && (status < 500 || status >= 600) {
+			return nil, lastErr
+		}
+	}
+	return nil, lastErr
 }

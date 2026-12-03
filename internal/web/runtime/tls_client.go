@@ -161,6 +161,9 @@ func newNodeTransport(tlsCfg *tls.Config) *http.Transport {
 // requests (including their bearer tokens and client certificates) to another
 // origin, or downgrading HTTPS requests to plaintext.
 func NoCrossHostRedirect(req *http.Request, via []*http.Request) error {
+	if len(via) >= 10 {
+		return http.ErrUseLastResponse
+	}
 	if len(via) == 0 {
 		return nil
 	}

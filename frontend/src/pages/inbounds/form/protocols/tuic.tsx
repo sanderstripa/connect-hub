@@ -257,7 +257,7 @@ export default function TuicFields() {
         valueProp="checked"
         extra={
           disableSni && (
-            <Typography.Text type="warning" id={`${uid}-uri-warning`}>
+            <Typography.Text type="warning">
               {t('pages.xray.tuic.disableSniInUriWarning')}
             </Typography.Text>
           )
@@ -266,7 +266,6 @@ export default function TuicFields() {
         <Switch
           disabled={!disableSni}
           aria-label={t('pages.xray.tuic.disableSniInUri')}
-          aria-describedby={disableSni ? `${uid}-uri-warning` : undefined}
         />
       </FormField>
 

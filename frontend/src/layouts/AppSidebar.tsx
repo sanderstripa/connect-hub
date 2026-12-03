@@ -113,6 +113,10 @@ export default function AppSidebar({ header = false }: { header?: boolean }) {
         icon: <CloudServerOutlined aria-hidden />,
         label: t('pages.settings.subSettings'),
       },
+      { key: '/settings#ldap', icon: <ApartmentOutlined aria-hidden />, label: 'LDAP' },
+      { key: '/settings#external-traffic', icon: <GlobalOutlined aria-hidden />, label: t('pages.settings.externalTraffic') },
+      { key: '/settings#api', icon: <ApiOutlined aria-hidden />, label: t('pages.nodes.apiToken') },
+      { key: '/settings#about', icon: <CloudServerOutlined aria-hidden />, label: t('menu.aboutHub', { defaultValue: 'About Connect Hub' }) },
     ];
     if (showSubFormats) {
       children.push({
@@ -127,11 +131,17 @@ export default function AppSidebar({ header = false }: { header?: boolean }) {
         icon: <ApartmentOutlined aria-hidden />,
         label: t('pages.settings.subBalancers.menu'),
       });
+      children.push({
+        key: '/settings#subscription-chains',
+        icon: <SwapOutlined aria-hidden />,
+        label: t('pages.settings.chainProxies.menu'),
+      });
     }
     children.push(
       { key: '/logs', icon: <FileTextOutlined aria-hidden />, label: t('menu.logs') },
       { key: '/assistant', icon: <RobotOutlined aria-hidden />, label: t('menu.assistant') },
       { key: '/api-docs', icon: <ApiOutlined aria-hidden />, label: t('menu.apiDocs') },
+      { key: '/hub', icon: <ToolOutlined aria-hidden />, label: 'Connect Labs' },
     );
     return children;
   }, [t, showSubFormats, showSubBalancers]);
@@ -208,8 +218,16 @@ export default function AppSidebar({ header = false }: { header?: boolean }) {
   const settingsItem = {
     title: t('menu.settings'),
     icon: <SettingOutlined aria-hidden />,
-    active: ['/settings', '/logs', '/assistant', '/api-docs'].includes(pathname),
+    active: ['/settings', '/logs', '/assistant', '/api-docs', '/hub'].includes(pathname),
   };
+  const entries = Object.fromEntries([...settingsChildren, ...network.children, ...xrayChildren].map((entry) => [entry.key, entry]));
+  const selectEntries = (keys: string[]) => keys.flatMap((key) => entries[key] ? [entries[key]] : []);
+  const primarySettings = selectEntries(['/settings#general', '/settings#appearance', '/settings#security']);
+  const settingsGroups = [
+    { key: 'subscriptions', label: t('pages.settings.subSettings'), icon: <CloudServerOutlined aria-hidden />, children: selectEntries(['/settings#subscription', '/settings#subscription-formats', '/settings#subscription-balancers', '/settings#subscription-chains']) },
+    { key: 'integrations', label: t('menu.integrations', { defaultValue: 'Integrations' }), icon: <ApiOutlined aria-hidden />, children: selectEntries(['/settings#telegram', '/settings#discord', '/settings#wechat', '/settings#email', '/settings#ldap', '/settings#external-traffic', '/settings#api', '/api-docs', '/assistant']) },
+    { key: 'maintenance', label: t('menu.maintenance', { defaultValue: 'Maintenance' }), icon: <ToolOutlined aria-hidden />, children: selectEntries(['/logs', '/hub']) },
+  ];
   const selected =
     pathname +
     (hash || (pathname === '/settings' ? '#general' : pathname === '/xray' ? '#basic' : ''));
@@ -417,17 +435,22 @@ export default function AppSidebar({ header = false }: { header?: boolean }) {
             <Menu
               mode="inline"
               selectedKeys={[selected, pathname]}
-              defaultOpenKeys={network.active ? [network.key] : []}
+              defaultOpenKeys={[
+                ...(network.active ? [network.key] : []),
+                ...(xray.active ? [xray.key] : []),
+                ...settingsGroups.filter((group) => group.children.some((entry) => entry.key === selected)).map((group) => group.key),
+              ]}
               items={[
-                settingsChildren[0],
+                ...primarySettings,
                 {
                   key: network.key,
                   label: network.title,
                   icon: network.icon,
                   children: network.children,
                 },
-                ...settingsChildren.slice(1),
-                { key: xray.key, label: xray.title, icon: xray.icon, children: xray.children },
+                { key: xray.key, label: t('menu.networkCores'), icon: xray.icon, children: xray.children },
+                ...settingsGroups,
+                ...selectEntries(['/settings#about']),
               ]}
               onClick={({ key }) => openLink(key)}
             />
@@ -457,41 +480,6 @@ export default function AppSidebar({ header = false }: { header?: boolean }) {
     );
   if (!settingsActive) return null;
 
-  const sectionKeys = [
-    ['/settings#general', '/settings#security', '/settings#appearance'],
-    ['/settings#telegram', '/settings#email', '/settings#discord', '/settings#wechat'],
-    [
-      '/settings#subscription',
-      '/settings#subscription-formats',
-      '/settings#subscription-balancers',
-      '/settings#subscription-chains',
-    ],
-    ['/logs', '/assistant', '/api-docs'],
-    ['/settings#about'],
-  ];
-  const labels = [
-    t('pages.settings.panelSettings'),
-    t('pages.settings.notifications'),
-    t('pages.settings.subSettings'),
-    t('pages.index.diagnostics'),
-    t('pages.index.currentPanelVersion'),
-  ];
-  const entries: Record<string, { label: React.ReactNode; icon?: React.ReactNode }> = {};
-  for (const item of [...settingsChildren, ...network.children, ...xrayChildren]) {
-    entries[item.key] = item;
-  }
-  if (showSubBalancers) {
-    entries['/settings#subscription-chains'] = {
-      label: t('pages.settings.chainProxies.menu'),
-      icon: <SwapOutlined aria-hidden />,
-    };
-  }
-
-  entries['/settings#about'] = {
-    label: t('pages.index.updatePanel'),
-    icon: <CloudServerOutlined aria-hidden />,
-  };
-
   function settingsLink(key: string) {
     const entry = entries[key];
     if (!entry) return null;
@@ -512,7 +500,7 @@ export default function AppSidebar({ header = false }: { header?: boolean }) {
     <nav className="settings-navigation" aria-label={t('menu.settings')}>
       <div className="settings-navigation-inner">
         <h2>{t('menu.settings')}</h2>
-        <section>{sectionKeys[0].map(settingsLink)}</section>
+        <section>{primarySettings.map(({ key }) => settingsLink(key))}</section>
         <details className="settings-network" open={network.active || undefined}>
           <summary>
             {network.icon}
@@ -521,17 +509,18 @@ export default function AppSidebar({ header = false }: { header?: boolean }) {
           </summary>
           {network.children.map(({ key }) => settingsLink(key))}
         </details>
-        {sectionKeys.slice(1).map((keys, index) => (
-          <section key={keys[0]}>
-            <h3>{labels[index + 1]}</h3>
-            {keys.map(settingsLink)}
-          </section>
-        ))}
         <section>
           <h3>{t('menu.networkCores')}</h3>
           <h4>Xray</h4>
-          {['/xray#basic', '/xray#balancer', '/xray#dns', '/xray#advanced'].map(settingsLink)}
+          {xrayChildren.map(({ key }) => settingsLink(key))}
         </section>
+        {settingsGroups.map((group) => (
+          <section key={group.key}>
+            <h3>{group.label}</h3>
+            {group.children.map(({ key }) => settingsLink(key))}
+          </section>
+        ))}
+        <section>{settingsLink('/settings#about')}</section>
       </div>
     </nav>
   );

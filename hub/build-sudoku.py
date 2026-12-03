@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """Build the pinned original Sudoku source plus the disclosed compatible patches."""
-import hashlib, io, json, os, pathlib, subprocess, tarfile, tempfile, urllib.request
+import hashlib, io, json, os, pathlib, subprocess, tarfile, tempfile
+from download import download
 
 root = pathlib.Path(__file__).resolve().parent.parent
 
 def build(destination):
     source=json.loads((root/'hub/dependencies.json').read_text())['sudokuSource']
-    data=urllib.request.urlopen(source['url'],timeout=120).read()
+    data=download(source['url'])
     if hashlib.sha256(data).hexdigest()!=source['sha256']:raise RuntimeError('Sudoku source checksum mismatch')
     with tempfile.TemporaryDirectory(prefix='connect-hub-sudoku-') as temp:
         folder=pathlib.Path(temp)

@@ -65,6 +65,7 @@ func migrationModels() []any {
 		&model.ChainProxy{},
 		&model.ChainSelector{},
 		&model.TuicTrafficReceipt{},
+		&model.XrayTrafficReceipt{},
 		&model.ClientTrafficWindow{},
 		&model.ClientChangeLog{},
 	}
@@ -294,21 +295,21 @@ func resetPostgresSequences(dst *gorm.DB) error {
 	return resyncPostgresSequences(dst, migrationModels())
 }
 
-// resyncPostgresSequences sets each model's id sequence to MAX(id); idempotent. Id-less
-// composite-PK tables are skipped — Postgres rejects MAX(id) at parse time and logs it (#5665).
+// resyncPostgresSequences sets each owned id sequence to MAX(id). Tables with
+// composite keys and tables with string IDs have no sequence to resynchronize.
 func resyncPostgresSequences(db *gorm.DB, models []any) error {
 	for _, m := range models {
 		t, ok := tableWithIdColumn(db, m)
 		if !ok {
 			continue
 		}
-		// t comes from the trusted model set parsed by GORM, not user input, so
-		// interpolating it as an identifier is safe. We ignore errors per-table.
-		_ = db.Exec(
-			`SELECT setval(pg_get_serial_sequence(?, 'id'), COALESCE((SELECT MAX(id) FROM "`+t+`"), 1), true)
-			 WHERE pg_get_serial_sequence(?, 'id') IS NOT NULL`,
-			t, t,
-		).Error
+		var sequence string
+		if err := db.Raw("SELECT COALESCE(pg_get_serial_sequence(?, 'id'), '')", t).Scan(&sequence).Error; err != nil || sequence == "" {
+			continue
+		}
+		// The identifier comes from GORM's trusted model set. Query the sequence
+		// first so PostgreSQL never has to type-check MAX(id) on a string ID.
+		_ = db.Exec(`SELECT setval(?::regclass, COALESCE((SELECT MAX(id) FROM "`+t+`"), 1), true)`, sequence).Error
 	}
 	return nil
 }

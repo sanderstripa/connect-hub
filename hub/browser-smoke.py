@@ -16,7 +16,7 @@ with tempfile.TemporaryDirectory(prefix='hub-browser-')as raw:
   # Use documentation-only addresses and keep the browser fixture off public IP discovery services.
   database, = (state/'db').glob('*.db')
   with sqlite3.connect(database) as db:
-   for key,value in [('publicIpv4Override','192.0.2.10'),('publicIpv6Override','2001:db8::10'),('publicIpv6Detect','false')]:
+   for key,value in [('publicIpv4Override','192.0.2.10'),('publicIpv6Override','2001:db8::10'),('publicIpv6Detect','false'),('expireDiff','3')]:
     db.execute('DELETE FROM settings WHERE key = ?', (key,))
     db.execute('INSERT INTO settings (key, value) VALUES (?, ?)', (key, value))
   process=subprocess.Popen([str(binary)],cwd=state,env=env,stdout=log,stderr=log)

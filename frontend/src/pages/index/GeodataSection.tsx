@@ -100,6 +100,7 @@ export default function GeodataSection({ active, onBusy, onClose }: GeodataSecti
   }
 
   useEffect(() => {
+    // oxlint-disable-next-line react/set-state-in-effect -- The fetch settles the loading state after the request.
     if (active) void load();
   }, [active, load]);
 
