@@ -195,6 +195,37 @@ jobs:
           git -C "$anywhere" fetch --quiet --depth 1 \
             https://github.com/NodePassProject/Anywhere.git 8b1ec05bc5e0e2d4e477d9aced0b9832bbeff61d
           git -C "$anywhere" checkout --quiet --detach FETCH_HEAD
+          # The published project references a routing database package unavailable without
+          # GitHub credentials. The import test exercises the real parser with an empty database.
+          rules="$anywhere/Packages/AnywhereRules"
+          mkdir -p "$rules/Sources/AnywhereRules"
+          cat >"$rules/Package.swift" <<'SWIFT'
+          // swift-tools-version: 6.4
+          import PackageDescription
+          let package = Package(
+              name: "AnywhereRules",
+              products: [.library(name: "AnywhereRules", targets: ["AnywhereRules"])],
+              targets: [.target(name: "AnywhereRules")]
+          )
+          SWIFT
+          cat >"$rules/Sources/AnywhereRules/AnywhereRules.swift" <<'SWIFT'
+          import Foundation
+          public enum AnywhereRules {
+              public static let databaseURL: URL? = nil
+          }
+          SWIFT
+          python3 - "$anywhere/Anywhere.xcodeproj/project.pbxproj" <<'PYTHON'
+          import re, sys
+          from pathlib import Path
+          project = Path(sys.argv[1])
+          data, count = re.subn(
+              r'isa = XCRemoteSwiftPackageReference;\s*repositoryURL = "https://github\.com/hiDandelion/AnywhereRules\.git";\s*requirement = \{[^}]*\};',
+              'isa = XCLocalSwiftPackageReference;\n\t\t\trelativePath = Packages/AnywhereRules;',
+              project.read_text(),
+          )
+          assert count == 1, "Expected the pinned AnywhereRules package requirement"
+          project.write_text(data)
+          PYTHON
           fixture_dir=$(mktemp -d hub/sudoku-ios-XXXXXX)
           fixture="$fixture_dir/main.go"
           trap 'rm -f "$fixture"; rmdir "$fixture_dir"' EXIT
