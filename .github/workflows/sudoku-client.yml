@@ -147,7 +147,7 @@ jobs:
           export ANDROID_AVD_HOME="$RUNNER_TEMP/sudoku-avd"
           mkdir -p "$ANDROID_AVD_HOME"
           emulator -accel-check
-          image='system-images;android-33;google_apis;arm64-v8a'
+          image='system-images;android-33;default;arm64-v8a'
           sdkmanager "$image"
           echo no | avdmanager create avd --name sudoku --package "$image"
           emulator -avd sudoku -no-window -no-audio -no-snapshot -gpu swiftshader -feature -Vulkan \
