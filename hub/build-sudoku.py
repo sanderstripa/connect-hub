@@ -4,7 +4,7 @@ import argparse, hashlib, io, json, os, pathlib, subprocess, tarfile, tempfile, 
 
 root = pathlib.Path(__file__).resolve().parent.parent
 
-def build(destination, reference=None):
+def build(destination, reference=None, test_binary=None):
     source=json.loads((root/'hub/dependencies.json').read_text())['sudokuSource']
     data=urllib.request.urlopen(source['url'],timeout=120).read()
     if hashlib.sha256(data).hexdigest()!=source['sha256']:raise RuntimeError('Sudoku source checksum mismatch')
@@ -32,6 +32,11 @@ def build(destination, reference=None):
             cwd=folder, env={**os.environ, 'CGO_ENABLED': '0'}, check=True,
         )
         subprocess.run(['go','build','-trimpath','-ldflags=-s -w','-o',str(destination),'./cmd/sudoku-tunnel'],cwd=folder,env={**os.environ,'CGO_ENABLED':'0'},check=True)
+        if test_binary is not None:
+            subprocess.run(
+                ['go', 'test', '-c', '-o', str(test_binary), './tests'],
+                cwd=folder, env={**os.environ, 'CGO_ENABLED': '0'}, check=True,
+            )
         if reference is not None:
             fixture_hosts = '127.0.0.1,localhost,cdn.example.com'
             subprocess.run(
@@ -49,5 +54,10 @@ if __name__=='__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('destination', type=pathlib.Path)
     parser.add_argument('--reference', type=pathlib.Path, help='Run live interop tests against this native binary')
+    parser.add_argument('--test-binary', type=pathlib.Path, help='Compile upstream integration tests for an isolated runner')
     args = parser.parse_args()
-    build(args.destination.resolve(), args.reference.resolve() if args.reference else None)
+    build(
+        args.destination.resolve(),
+        reference=args.reference.resolve() if args.reference else None,
+        test_binary=args.test_binary.resolve() if args.test_binary else None,
+    )

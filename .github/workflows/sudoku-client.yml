@@ -1,4 +1,4 @@
-name: Sudoku Windows client
+name: Sudoku client and network checks
 
 on:
   pull_request:
@@ -35,3 +35,23 @@ jobs:
           $client = @(Get-ChildItem $reference -Recurse -File -Filter sudoku.exe)
           if ($client.Count -ne 1) { throw 'Expected exactly one native Sudoku executable' }
           python hub/build-sudoku.py $current --reference $($client[0].FullName)
+  linux-network:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - name: Compile the pinned native core and its integration tests
+        run: python3 hub/build-sudoku.py "$RUNNER_TEMP/sudoku" --test-binary "$RUNNER_TEMP/sudoku-tests"
+      - name: Exercise local TCP and UDP tunneling under Linux packet loss
+        run: |
+          sudo unshare --net bash -euo pipefail -c '
+            ip link set lo up
+            tc qdisc add dev lo root netem delay 40ms 10ms loss 1%
+            "$1" -test.v -test.timeout=4m -test.run="^(TestCodecMatrix|TestUDPOverTCPWithPackedDownlink)$"
+            stats=$(LC_ALL=C tc -s qdisc show dev lo)
+            printf "%s\n" "$stats"
+            grep -Eq "dropped [1-9][0-9]*" <<< "$stats"
+          ' _ "$RUNNER_TEMP/sudoku-tests"
