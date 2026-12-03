@@ -1,0 +1,37 @@
+name: Sudoku Windows client
+
+on:
+  pull_request:
+    paths:
+      - .github/workflows/sudoku-client.yml
+      - hub/build-sudoku.py
+      - hub/dependencies.json
+      - hub/third-party/sudoku-*.patch
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows-interop:
+    runs-on: windows-2025
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - name: Test released and patched native clients on Windows
+        shell: pwsh
+        run: |
+          $archive = Join-Path $env:RUNNER_TEMP sudoku-reference.zip
+          $reference = Join-Path $env:RUNNER_TEMP sudoku-reference
+          $current = Join-Path $env:RUNNER_TEMP sudoku-connect-hub.exe
+          Invoke-WebRequest 'https://github.com/SUDOKU-ASCII/sudoku/releases/download/v0.5.2-1/sudoku-windows-amd64.zip' -OutFile $archive
+          if ((Get-FileHash $archive -Algorithm SHA256).Hash -ne '52051b7b30d6af66ee151d6a978fa20434edeb5eaaecc4c9bb27063bed33efe1') {
+            throw 'Sudoku reference SHA-256 mismatch'
+          }
+          Expand-Archive $archive -DestinationPath $reference
+          $client = @(Get-ChildItem $reference -Recurse -File -Filter sudoku.exe)
+          if ($client.Count -ne 1) { throw 'Expected exactly one native Sudoku executable' }
+          python hub/build-sudoku.py $current --reference $($client[0].FullName)
