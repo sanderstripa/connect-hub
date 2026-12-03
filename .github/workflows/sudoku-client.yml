@@ -88,3 +88,32 @@ jobs:
             xdotool getwindowgeometry "$window"
             kill -0 "$desktop"
           ' _ "$app"
+  windows-desktop:
+    runs-on: windows-2025
+    timeout-minutes: 8
+    steps:
+      - name: Verify the official Sudoku Desktop window opens
+        shell: pwsh
+        run: |
+          $asset = 'sudoku4x4_v0.2.5_windows-amd64.exe'
+          $desktop = Join-Path $env:RUNNER_TEMP $asset
+          Invoke-WebRequest "https://github.com/SUDOKU-ASCII/sudoku-desktop/releases/download/v0.2.5/$asset" -OutFile $desktop
+          if ((Get-FileHash $desktop -Algorithm SHA256).Hash -ne 'e0099f08ca347de5c9e5e148d796acee6d2b96b822506a5b8c383d427898da94') {
+            throw 'Sudoku Desktop SHA-256 mismatch'
+          }
+          $process = Start-Process -FilePath $desktop -WorkingDirectory $env:RUNNER_TEMP -PassThru
+          try {
+            $deadline = (Get-Date).AddSeconds(60)
+            while ((Get-Date) -lt $deadline) {
+              $process.Refresh()
+              if ($process.HasExited) { throw "Sudoku Desktop exited with code $($process.ExitCode)" }
+              if ($process.MainWindowHandle -ne [IntPtr]::Zero -and $process.MainWindowTitle -eq '4x4 sudoku') {
+                Write-Output "Visible Sudoku Desktop window: $($process.MainWindowTitle)"
+                return
+              }
+              Start-Sleep -Milliseconds 500
+            }
+            throw 'Timed out waiting for the Sudoku Desktop window'
+          } finally {
+            if (!$process.HasExited) { Stop-Process -Id $process.Id }
+          }
