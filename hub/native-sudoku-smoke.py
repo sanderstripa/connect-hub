@@ -1,7 +1,45 @@
 """Native Sudoku regression checks against the real panel and compatible client."""
-import json,pathlib,sqlite3,subprocess,time
+import http.client,json,os,pathlib,socket,sqlite3,subprocess,time
 
-def run(request,csrf,core,td,passed,result):
+
+def check_mihomo(binary, profile, td, fixture_port):
+    with socket.socket() as listener:
+        listener.bind(('127.0.0.1', 0))
+        proxy_port = listener.getsockname()[1]
+    directory = pathlib.Path(td)/'mihomo'
+    directory.mkdir()
+    config = directory/'profile.yaml'
+    config.write_text(profile.replace('mixed-port: 7890', f'mixed-port: {proxy_port}', 1))
+    with (directory/'client.log').open('wb') as log:
+        client = subprocess.Popen([binary, '-d', str(directory), '-f', str(config)], stdout=log, stderr=log)
+        try:
+            for _ in range(80):
+                if client.poll() is not None:
+                    raise AssertionError('mihomo rejected the exported profile')
+                try:
+                    with socket.create_connection(('127.0.0.1', proxy_port), timeout=.1):
+                        break
+                except OSError:
+                    time.sleep(.05)
+            else:
+                raise AssertionError('mihomo proxy did not start')
+            connection = http.client.HTTPConnection('127.0.0.1', proxy_port, timeout=5)
+            try:
+                connection.request('GET', f'http://127.0.0.1:{fixture_port}/')
+                response = connection.getresponse()
+                assert response.status == 200 and b'connect-hub-real-xray' in response.read()
+            finally:
+                connection.close()
+        finally:
+            if client.poll() is None:
+                client.terminate()
+                try:
+                    client.wait(timeout=8)
+                except subprocess.TimeoutExpired:
+                    client.kill()
+                    client.wait()
+
+def run(request,csrf,core,td,passed,result,fixture_port=None):
     a,b,laptop,laptop_cfg,tablet_cfg,phone_cfg,check=result
     generated=subprocess.run([str(core),'-keygen','-more',phone_cfg['key']],capture_output=True,text=True,check=True)
     split=next(line.split('Split Private Key:',1)[1].strip() for line in (generated.stdout+'\n'+generated.stderr).splitlines() if 'Split Private Key:' in line)
@@ -46,12 +84,56 @@ def run(request,csrf,core,td,passed,result):
     assert config['multiplex']=='on' and config['httpmask']['mode']=='stream' and len(config['custom_tables'])==4 and config['padding_min']==2
     check(config)
     check(tablet_cfg)
+    # Keep each scenario independent of the preceding option overrides.
+    cases = (
+        ('AES-GCM, entropy table and single custom table', 'aes-128-gcm',
+         'prefer_entropy', {'customTable': 'xpxvvpvv', 'paddingMin': 100, 'paddingMax': 100}),
+        ('unencrypted mode and asymmetric entropy table', 'none',
+         'up_entropy_down_ascii', {'paddingMin': 0, 'paddingMax': 0}),
+        ('HTTPMask legacy', 'chacha20-poly1305', 'prefer_ascii',
+         {'httpMaskEnabled': True, 'httpMaskMode': 'legacy'}),
+        ('HTTPMask poll', 'chacha20-poly1305', 'prefer_ascii',
+         {'httpMaskEnabled': True, 'httpMaskMode': 'poll', 'httpMaskPath': 'office'}),
+    )
+    for label, aead, table, advanced in cases:
+        settings.update(aead=aead, table=table, advanced=advanced)
+        update['settings'] = json.dumps(settings)
+        api('panel/api/inbounds/update/'+str(office['id']), update)
+        config = api('panel/hub/api/sudoku/inbounds/'+a+'/devices/'+laptop+'/export', {})['config']
+        assert config['key'] == laptop_cfg['key']
+        assert config['aead'] == aead and config['ascii'] == table
+        assert config['padding_min'] == advanced.get('paddingMin', 0)
+        assert config['padding_max'] == advanced.get('paddingMax', 0)
+        if 'customTable' in advanced:
+            assert config['custom_table'] == advanced['customTable']
+        if 'httpMaskMode' in advanced:
+            assert not config['httpmask']['disable']
+            assert config['httpmask']['mode'] == advanced['httpMaskMode']
+        check(config)
+        passed('native Sudoku forwards traffic with '+label)
+    settings['aead']='chacha20-poly1305'
     settings['table']='prefer_ascii'
     settings.pop('advanced')
     update['settings']=json.dumps(settings)
     api('panel/api/inbounds/update/'+str(office['id']),update)
+    for padding_min, padding_max in ((-1, 0), (0, 101), (10, 9)):
+        invalid = {**settings, 'advanced': {'paddingMin': padding_min, 'paddingMax': padding_max}}
+        response = request('panel/api/inbounds/update/'+str(office['id']),
+                           {**update, 'settings': json.dumps(invalid)}, csrf, json_body=True)
+        assert not response['success'], 'invalid padding configuration was accepted'
+    config = api('panel/hub/api/sudoku/inbounds/'+a+'/devices/'+laptop+'/export', {})['config']
+    assert config['key'] == laptop_cfg['key']
+    assert config['padding_min'] == config['padding_max'] == 0
     check(laptop_cfg)
     passed('advanced Sudoku options survive API edits, export matching settings and forward real traffic without rotating keys')
+    if mihomo := os.environ.get('CONNECT_HUB_TEST_MIHOMO'):
+        identity = {'inboundId': office['id'], 'clientId': client['id'],
+                    'host': '127.0.0.1', 'port': office['port'], 'name': 'Office'}
+        profile = api('panel/hub/api/sudoku-profiles', [identity])[f"{office['id']}:{client['id']}"]
+        yaml = request(profile['path'], raw=True).decode()
+        assert yaml == profile['config']
+        check_mihomo(mihomo, yaml, td, fixture_port)
+        passed('signed Sudoku YAML imports into mihomo and forwards real HTTP')
     for _ in range(40):
         rows=api('panel/api/inbounds/list');office=next(row for row in rows if row['id']==office['id'])
         if int(office['up'])+int(office['down'])>0:break

@@ -1,0 +1,269 @@
+name: Sudoku client and network checks
+
+on:
+  pull_request:
+    paths:
+      - .github/workflows/sudoku-client.yml
+      - hub/build-sudoku.py
+      - hub/sudoku-desktop-smoke.mjs
+      - hub/dependencies.json
+      - hub/third-party/sudoku-*.patch
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows-interop:
+    runs-on: windows-2025
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - name: Test released and patched native clients on Windows
+        shell: pwsh
+        run: |
+          $archive = Join-Path $env:RUNNER_TEMP sudoku-reference.zip
+          $reference = Join-Path $env:RUNNER_TEMP sudoku-reference
+          $current = Join-Path $env:RUNNER_TEMP sudoku-connect-hub.exe
+          Invoke-WebRequest 'https://github.com/SUDOKU-ASCII/sudoku/releases/download/v0.5.2-1/sudoku-windows-amd64.zip' -OutFile $archive
+          if ((Get-FileHash $archive -Algorithm SHA256).Hash -ne '52051b7b30d6af66ee151d6a978fa20434edeb5eaaecc4c9bb27063bed33efe1') {
+            throw 'Sudoku reference SHA-256 mismatch'
+          }
+          Expand-Archive $archive -DestinationPath $reference
+          $client = @(Get-ChildItem $reference -Recurse -File -Filter sudoku.exe)
+          if ($client.Count -ne 1) { throw 'Expected exactly one native Sudoku executable' }
+          python hub/build-sudoku.py $current --reference $($client[0].FullName)
+  linux-network:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - name: Compile the pinned native core and its integration tests
+        run: python3 hub/build-sudoku.py "$RUNNER_TEMP/sudoku" --test-binary "$RUNNER_TEMP/sudoku-tests"
+      - name: Exercise local TCP and UDP tunneling under Linux packet loss
+        run: |
+          sudo unshare --net bash -euo pipefail -c '
+            ip link set lo up
+            # Impair TCP carriers. Leave UDP fixture traffic inside the loopback LAN intact.
+            tc qdisc add dev lo root handle 1: prio bands 3 priomap 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+            tc qdisc add dev lo parent 1:3 handle 30: netem delay 40ms 10ms loss 1%
+            tc filter add dev lo parent 1: protocol ip pref 1 flower ip_proto tcp classid 1:3
+            "$1" -test.v -test.timeout=4m -test.run="^(TestCodecMatrix|TestUDPOverTCPWithPackedDownlink)$"
+            stats=$(LC_ALL=C tc -s qdisc show dev lo)
+            printf "%s\n" "$stats"
+            sed -n "/^qdisc netem 30:/{n;p;}" <<< "$stats" | grep -Eq "dropped [1-9][0-9]*"
+          ' _ "$RUNNER_TEMP/sudoku-tests"
+  linux-desktop:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Install graphical test dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends dbus-x11 libwebkit2gtk-4.1-0 openbox x11-utils xauth xdotool xvfb
+      - name: Verify the official Sudoku Desktop window opens
+        shell: bash
+        run: |
+          set -euo pipefail
+          fixture=$(mktemp -d)
+          cd "$fixture"
+          asset=sudoku4x4_v0.2.5_linux-amd64.tar.gz
+          curl --fail --silent --show-error --location --retry 3 \
+            "https://github.com/SUDOKU-ASCII/sudoku-desktop/releases/download/v0.2.5/$asset" -o "$asset"
+          echo "d7906271ee3abc2bd8e2e899e30c3c9b9ae7bfca469ce9cc5ed229a0106e346e  $asset" | sha256sum -c
+          tar -xzf "$asset"
+          app=$(find "$fixture" -type f -name sudoku4x4 -print -quit)
+          test -x "$app"
+          mkdir -p home runtime
+          chmod 700 runtime
+          export HOME="$fixture/home" XDG_RUNTIME_DIR="$fixture/runtime" WEBKIT_DISABLE_DMABUF_RENDERER=1
+          xvfb-run -a dbus-run-session -- bash -euo pipefail -c '
+            openbox >window-manager.log 2>&1 &
+            manager=$!
+            "$1" >desktop.log 2>&1 &
+            desktop=$!
+            trap "kill $desktop $manager 2>/dev/null || true; cat desktop.log window-manager.log" EXIT
+            window=
+            for attempt in {1..45}; do
+              while read -r candidate; do
+                geometry=$(xdotool getwindowgeometry "$candidate" 2>/dev/null) || continue
+                if grep -Eq "Geometry: [4-9][0-9]{2}x[5-9][0-9]{2}" <<< "$geometry"; then
+                  window=$candidate
+                  break
+                fi
+              done < <(xdotool search --onlyvisible --class "^Sudoku4x4$" || true)
+              if [[ -n $window ]]; then break; fi
+              kill -0 "$desktop"
+              sleep 1
+            done
+            if [[ -z $window ]]; then
+              xwininfo -root -tree | awk "/Sudoku4x4|sudoku4x4/"
+              exit 1
+            fi
+            xdotool getwindowname "$window"
+            xdotool getwindowgeometry "$window"
+            kill -0 "$desktop"
+          ' _ "$app"
+  windows-desktop:
+    runs-on: windows-2025
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v7
+      - name: Verify the official Sudoku Desktop window opens
+        shell: pwsh
+        run: |
+          $asset = 'sudoku4x4_v0.2.5_windows-amd64.exe'
+          $desktop = Join-Path $env:RUNNER_TEMP $asset
+          Invoke-WebRequest "https://github.com/SUDOKU-ASCII/sudoku-desktop/releases/download/v0.2.5/$asset" -OutFile $desktop
+          if ((Get-FileHash $desktop -Algorithm SHA256).Hash -ne 'e0099f08ca347de5c9e5e148d796acee6d2b96b822506a5b8c383d427898da94') {
+            throw 'Sudoku Desktop SHA-256 mismatch'
+          }
+          $env:SUDOKU_DESKTOP_DEBUG_PORT = '29339'
+          $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = '--remote-debugging-port=29339 --remote-debugging-address=127.0.0.1'
+          $process = Start-Process -FilePath $desktop -WorkingDirectory $env:RUNNER_TEMP -PassThru
+          try {
+            $deadline = (Get-Date).AddSeconds(60)
+            while ((Get-Date) -lt $deadline) {
+              $process.Refresh()
+              if ($process.HasExited) { throw "Sudoku Desktop exited with code $($process.ExitCode)" }
+              if ($process.MainWindowHandle -ne [IntPtr]::Zero -and $process.MainWindowTitle -eq '4x4 sudoku') {
+                Write-Output "Visible Sudoku Desktop window: $($process.MainWindowTitle)"
+                node hub/sudoku-desktop-smoke.mjs
+                if ($LASTEXITCODE -ne 0) { throw 'Sudoku Desktop profile import failed' }
+                return
+              }
+              Start-Sleep -Milliseconds 500
+            }
+            throw 'Timed out waiting for the Sudoku Desktop window'
+          } finally {
+            if (!$process.HasExited) { Stop-Process -Id $process.Id }
+          }
+  android-client:
+    runs-on: xcode-27
+    timeout-minutes: 18
+    steps:
+      - name: Boot native ARM64 Android and launch Sudodroid
+        shell: bash
+        run: |
+          set -euo pipefail
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
+          export ANDROID_AVD_HOME="$RUNNER_TEMP/sudoku-avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          emulator -accel-check
+          image='system-images;android-33;default;arm64-v8a'
+          sdkmanager "$image"
+          echo no | avdmanager create avd --name sudoku --package "$image"
+          emulator -avd sudoku -no-window -no-audio -no-snapshot -gpu swiftshader -feature -Vulkan \
+            >"$RUNNER_TEMP/sudoku-emulator.log" 2>&1 &
+          trap 'adb logcat -b crash -d -t 80 || true; adb emu kill || true; tail -25 "$RUNNER_TEMP/sudoku-emulator.log"' EXIT
+          timeout 240s adb wait-for-device
+          for attempt in {1..120}; do
+            if [[ $(adb shell getprop sys.boot_completed | tr -d '\r') == 1 ]]; then break; fi
+            sleep 2
+          done
+          test "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1
+          adb shell getprop ro.product.cpu.abilist
+          adb shell input keyevent 82
+          asset=sudodroid-v0.3.4-universal.apk
+          curl --fail --silent --show-error --location --retry 3 \
+            "https://github.com/SUDOKU-ASCII/sudoku-android/releases/download/v0.3.4/$asset" -o "$RUNNER_TEMP/$asset"
+          echo "14d3ff649db45cda368240eea52a75bcca7f5c5beee19ffc3fb24a81c8e81b17  $RUNNER_TEMP/$asset" | sha256sum -c
+          adb install --abi arm64-v8a "$RUNNER_TEMP/$asset"
+          adb shell am start -W -n com.futaiii.sudodroid/.MainActivity
+          for attempt in {1..5}; do
+            if adb shell uiautomator dump /data/local/tmp/sudodroid-window.xml &&
+               adb shell cat /data/local/tmp/sudodroid-window.xml >"$RUNNER_TEMP/sudoku-window.xml" &&
+               grep -q 'package="com.futaiii.sudodroid"' "$RUNNER_TEMP/sudoku-window.xml"; then
+              echo 'Sudodroid window rendered'
+              exit 0
+            fi
+            sleep 2
+          done
+          echo 'Sudodroid window did not render' >&2
+          exit 1
+  anywhere-link-parser:
+    runs-on: xcode-27
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - name: Check Anywhere’s Swift parser against a Connect Hub link
+        shell: bash
+        run: |
+          set -euo pipefail
+          anywhere="$RUNNER_TEMP/anywhere"
+          git init --quiet "$anywhere"
+          git -C "$anywhere" fetch --quiet --depth 1 \
+            https://github.com/NodePassProject/Anywhere.git 8b1ec05bc5e0e2d4e477d9aced0b9832bbeff61d
+          git -C "$anywhere" checkout --quiet --detach FETCH_HEAD
+          fixture_dir=$(mktemp -d hub/sudoku-ios-XXXXXX)
+          fixture="$fixture_dir/main.go"
+          trap 'rm -f "$fixture" "$fixture_dir/Parser.swift" "$fixture_dir/main.swift" "$fixture_dir/anywhere-parser"; rmdir "$fixture_dir"' EXIT
+          cat >"$fixture" <<'GO'
+          package main
+
+          import (
+              "fmt"
+              "strings"
+
+              "github.com/mhsanaei/3x-ui/v3/internal/sudoku"
+          )
+
+          func main() {
+              settings := sudoku.Settings{
+                  AEAD: "aes-128-gcm",
+                  Table: "prefer_ascii",
+              }
+              link := sudoku.ExportClient("127.0.0.1", 18443, settings, strings.Repeat("12", 32))
+              fmt.Print(link["uri"])
+          }
+          GO
+          link=$(go run "$fixture")
+          # Isolate the unchanged Sudoku parser from the app's unavailable assets and rules package.
+          shared="$anywhere/Shared"
+          protocols="$shared/Networking/Protocols"
+          python3 - "$protocols/Core/ProxyConfiguration+URLParsing.swift" "$fixture_dir/Parser.swift" <<'PYTHON'
+          import sys
+          from pathlib import Path
+          code = Path(sys.argv[1]).read_text()
+          start = code.index("    private static func parseSudoku(")
+          end = code.index("    private static func parseTrojan(", start)
+          method = code[start:end].replace("private static func", "static func", 1)
+          Path(sys.argv[2]).write_text("import Foundation\nextension ProxyConfiguration {\n" + method + "}\n")
+          PYTHON
+          cat >"$fixture_dir/main.swift" <<'SWIFT'
+          import Foundation
+
+          enum AnywhereError: Error {
+              enum Parse { case invalidURL(String) }
+              case parse(Parse)
+          }
+
+          struct ProxyConfiguration {
+              enum Outbound { case sudoku(SudokuConfiguration) }
+              let name: String
+              let serverAddress: String
+              let serverPort: UInt16
+              let outbound: Outbound
+          }
+
+          let parsed = try ProxyConfiguration.parseSudoku(url: CommandLine.arguments[1])
+          precondition(parsed.serverAddress == "127.0.0.1" && parsed.serverPort == 18443)
+          guard case let .sudoku(config) = parsed.outbound else { fatalError("Expected a Sudoku outbound") }
+          precondition(config.key == String(repeating: "12", count: 32))
+          precondition(config.aeadMethod.rawValue == "aes-128-gcm")
+          precondition(config.asciiMode.shortLinkToken == "ascii")
+          print("Anywhere Swift Sudoku parser accepted the Connect Hub link")
+          SWIFT
+          swiftc "$fixture_dir/main.swift" "$fixture_dir/Parser.swift" \
+            "$protocols/Sudoku/SudokuConfiguration.swift" "$shared/Utilities/Data+init.swift" \
+            -o "$fixture_dir/anywhere-parser"
+          "$fixture_dir/anywhere-parser" "$link"

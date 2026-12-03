@@ -132,6 +132,7 @@ export default function AppSidebar({ header = false }: { header?: boolean }) {
       { key: '/logs', icon: <FileTextOutlined aria-hidden />, label: t('menu.logs') },
       { key: '/assistant', icon: <RobotOutlined aria-hidden />, label: t('menu.assistant') },
       { key: '/api-docs', icon: <ApiOutlined aria-hidden />, label: t('menu.apiDocs') },
+      { key: '/hub', icon: <ToolOutlined aria-hidden />, label: t('menu.hub') },
     );
     return children;
   }, [t, showSubFormats, showSubBalancers]);
@@ -208,7 +209,7 @@ export default function AppSidebar({ header = false }: { header?: boolean }) {
   const settingsItem = {
     title: t('menu.settings'),
     icon: <SettingOutlined aria-hidden />,
-    active: ['/settings', '/logs', '/assistant', '/api-docs'].includes(pathname),
+    active: ['/settings', '/logs', '/assistant', '/api-docs', '/hub'].includes(pathname),
   };
   const selected =
     pathname +
@@ -466,7 +467,7 @@ export default function AppSidebar({ header = false }: { header?: boolean }) {
       '/settings#subscription-balancers',
       '/settings#subscription-chains',
     ],
-    ['/logs', '/assistant', '/api-docs'],
+    ['/logs', '/assistant', '/api-docs', '/hub'],
     ['/settings#about'],
   ];
   const labels = [

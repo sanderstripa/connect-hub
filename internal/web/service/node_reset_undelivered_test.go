@@ -311,12 +311,21 @@ func TestNodeResetsSettleEachClientOnItsOwn(t *testing.T) {
 	}
 }
 
-// stallingResetRuntime never answers a reset until its context ends.
-type stallingResetRuntime struct{ fakeNodeRuntime }
+// stallingResetRuntime answers only after its context ends or test cleanup starts.
+type stallingResetRuntime struct {
+	fakeNodeRuntime
+	started chan struct{}
+	release chan struct{}
+}
 
-func (*stallingResetRuntime) ResetClientTraffic(ctx context.Context, _ *model.Inbound, _ string) error {
-	<-ctx.Done()
-	return ctx.Err()
+func (r *stallingResetRuntime) ResetClientTraffic(ctx context.Context, _ *model.Inbound, _ string) error {
+	close(r.started)
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-r.release:
+		return context.Canceled
+	}
 }
 
 // A node relays its master's reset to its own sub-nodes inline; one silent sub-node must
@@ -328,7 +337,18 @@ func TestNodeResetDeliveryDoesNotHoldTheRequestBehindASilentNode(t *testing.T) {
 	if err := database.GetDB().Create(node).Error; err != nil {
 		t.Fatalf("create node: %v", err)
 	}
-	mgr.SetRuntimeOverride(node.Id, &stallingResetRuntime{})
+	stall := &stallingResetRuntime{started: make(chan struct{}), release: make(chan struct{})}
+	mgr.SetRuntimeOverride(node.Id, stall)
+	t.Cleanup(func() {
+		close(stall.release)
+		// Let the delivery finish using this test's DB before another test
+		// initializes a DB with the same node ID.
+		if lock, ok := nodeResetDeliveryLocks.Load(node.Id); ok {
+			mu := lock.(*sync.Mutex)
+			mu.Lock()
+			mu.Unlock()
+		}
+	})
 	ib := nodeInbound(t, node.Id, 41912, []model.Client{{Email: "held", ID: "11111111-1111-1111-1111-1111111111ab", Enable: true}})
 	if err := (&InboundService{}).AddClientStat(database.GetDB(), ib.Id, &model.Client{Email: "held", Enable: true}); err != nil {
 		t.Fatalf("AddClientStat: %v", err)
@@ -339,6 +359,11 @@ func TestNodeResetDeliveryDoesNotHoldTheRequestBehindASilentNode(t *testing.T) {
 	}
 	if took := time.Since(start); took > 2*time.Second {
 		t.Fatalf("the reset request took %v behind a silent node", took)
+	}
+	select {
+	case <-stall.started:
+	default:
+		t.Fatal("test did not reach the silent node")
 	}
 }
 
