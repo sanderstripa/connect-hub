@@ -178,3 +178,77 @@ jobs:
           done
           echo 'Sudodroid window did not render' >&2
           exit 1
+  ios-anywhere-import:
+    runs-on: macos-26
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - name: Import a Connect Hub link using Anywhere on the iOS simulator
+        shell: bash
+        run: |
+          set -euo pipefail
+          anywhere="$RUNNER_TEMP/anywhere"
+          git init --quiet "$anywhere"
+          git -C "$anywhere" fetch --quiet --depth 1 \
+            https://github.com/NodePassProject/Anywhere.git 8b1ec05bc5e0e2d4e477d9aced0b9832bbeff61d
+          git -C "$anywhere" checkout --quiet --detach FETCH_HEAD
+          fixture_dir=$(mktemp -d hub/sudoku-ios-XXXXXX)
+          fixture="$fixture_dir/main.go"
+          trap 'rm -f "$fixture"; rmdir "$fixture_dir"' EXIT
+          cat >"$fixture" <<'GO'
+          package main
+
+          import (
+              "fmt"
+              "strings"
+
+              "github.com/mhsanaei/3x-ui/v3/internal/sudoku"
+          )
+
+          func main() {
+              settings := sudoku.Settings{
+                  AEAD: "aes-128-gcm",
+                  Table: "prefer_ascii",
+              }
+              link := sudoku.ExportClient("127.0.0.1", 18443, settings, strings.Repeat("12", 32))
+              fmt.Print(link["uri"])
+          }
+          GO
+          link=$(go run "$fixture")
+          cat >"$anywhere/Anywhere Tests/ConnectHubSudokuImportTests.swift" <<SWIFT
+          import Testing
+          @testable import Anywhere
+
+          struct ConnectHubSudokuImportTests {
+              @Test func importsConnectHubSudokuLink() throws {
+                  let parsed = try ProxyConfiguration.parse(url: "$link")
+                  #expect(parsed.serverAddress == "127.0.0.1")
+                  #expect(parsed.serverPort == 18443)
+                  guard case let .sudoku(config) = parsed.outbound else {
+                      Issue.record("Expected a Sudoku outbound")
+                      return
+                  }
+                  #expect(config.key == String(repeating: "12", count: 32))
+                  #expect(config.aeadMethod.rawValue == "aes-128-gcm")
+                  #expect(config.asciiMode.shortLinkToken == "ascii")
+              }
+          }
+          SWIFT
+          device=$(xcrun simctl list devices available --json | python3 -c '
+          import json, sys
+          runtimes = json.load(sys.stdin)["devices"]
+          for runtime, devices in sorted(runtimes.items(), reverse=True):
+              if ".iOS-" not in runtime:
+                  continue
+              for device in devices:
+                  if device["name"].startswith("iPhone") and device["isAvailable"]:
+                      print(device["udid"])
+                      sys.exit(0)
+          sys.exit("No iPhone simulator available")
+          ')
+          xcodebuild test -project "$anywhere/Anywhere.xcodeproj" -scheme Anywhere \
+            -destination "id=$device" -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO \
+            -only-testing:"Anywhere Tests/ConnectHubSudokuImportTests"
