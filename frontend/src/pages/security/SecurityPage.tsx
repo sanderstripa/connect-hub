@@ -17,6 +17,7 @@ import {
   countryFlag,
   countryName as localizedCountryName,
 } from '@/pages/xray/outbounds/outbounds-tab-helpers';
+import { ClipboardManager } from '@/utils';
 import SecurityChart from './SecurityChart';
 import { dateFormatter, periods, useSecurityDetails, type Filters, type Period } from './monitor';
 import './security.css';
@@ -77,10 +78,9 @@ export default function SecurityPage() {
     setFilters((previous) => ({ ...previous, ...update, page: 1 }));
   }
   async function copyIP(ip: string) {
-    try {
-      await navigator.clipboard.writeText(ip);
+    if (await ClipboardManager.copyText(ip)) {
       void messageApi.success(t('sshSecurity.copied'));
-    } catch {
+    } else {
       void messageApi.error(t('somethingWentWrong'));
     }
   }
