@@ -26,6 +26,7 @@ import AppearanceTab from './AppearanceTab';
 import AboutTab from './AboutTab';
 import GeneralTab from './GeneralTab';
 import SecurityTab from './SecurityTab';
+import SecurityPage from '@/pages/security/SecurityPage';
 import TelegramTab from './TelegramTab';
 import EmailTab from './EmailTab';
 import DiscordTab from './DiscordTab';
@@ -47,6 +48,7 @@ const tabSlugs = [
   'about',
   'appearance',
   'security',
+  'ssh-security',
   'api',
   'ldap',
   'external-traffic',
@@ -238,6 +240,8 @@ export default function SettingsPage() {
               <AppSidebar />
             ) : activeSlug === 'about' ? (
               <AboutTab />
+            ) : activeSlug === 'ssh-security' ? (
+              <SecurityPage />
             ) : activeSlug === 'appearance' ? (
               <AppearanceTab />
             ) : (

@@ -8,6 +8,7 @@ import IndexPage from '@/pages/index/IndexPage';
 
 const feed = vi.hoisted(() => ({ status: null as Status | null }));
 vi.mock('@/pages/index/ActiveKeysCard', () => ({ default: () => null }));
+vi.mock('@/pages/security/SecurityCard', () => ({ default: () => null }));
 
 vi.mock('uplot', () => ({
   default: class {

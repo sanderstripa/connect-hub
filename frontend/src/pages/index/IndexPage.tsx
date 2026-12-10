@@ -30,6 +30,7 @@ import ActiveKeysCard from './ActiveKeysCard';
 import ThroughputCard from './ThroughputCard';
 import SystemStrip from './SystemStrip';
 import DashboardGrid from './DashboardGrid';
+import SecurityCard from '@/pages/security/SecurityCard';
 import { mean, peak, useOverviewHistory } from './useOverviewHistory';
 import type { OverviewRange } from './OverviewRangeSelect';
 import type { PanelUpdateInfo } from './PanelUpdateModal';
@@ -319,6 +320,7 @@ export default function IndexPage() {
                     />
                       ) },
                       keys: { label: t('pages.index.activeKeys'), node: <ActiveKeysCard /> },
+                      security: { label: t('sshSecurity.title'), node: <SecurityCard /> },
                       traffic: { label: t('pages.index.overallSpeed'), node: (
                         <ThroughputCard
                       status={status}

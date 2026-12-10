@@ -60,23 +60,28 @@ try{
     await keys.getByRole('heading', {name:/Active keys/}).waitFor();
     await keys.locator('.ov-keys-count').waitFor();
     assert.equal(await page.locator('.ov-state-dot').count(),0);
-    const [keysRect,trafficRect] = await page.locator('.ov-mid > .ov-widget').evaluateAll(cards=>cards.map(card=>{const r=card.getBoundingClientRect();return {width:r.width,y:r.y};}));
-    assert.ok(Math.abs(keysRect.width-trafficRect.width)<2 && keysRect.y<trafficRect.y,'Wide dashboard widgets must share the right column');
     const grid=page.locator('.ov-dashboard-grid');
-    const order=()=>grid.locator('.ov-vitals > .ov-widget').evaluateAll(nodes=>nodes.map(n=>n.dataset.widget));
-    assert.deepEqual(await order(),['cpu','memory','swap','disk']);
+    const order=()=>grid.locator('.ov-widget').evaluateAll(nodes=>nodes.map(n=>n.dataset.widget));
+    const defaults=['cpu','memory','keys','security','swap','disk','traffic'];
+    const moved=['memory','cpu','keys','security','swap','disk','traffic'];
+    const [cpuRect,memoryRect,keysRect,securityRect,swapRect,diskRect,trafficRect]=await grid.locator('.ov-widget').evaluateAll(cards=>cards.map(card=>{const r=card.getBoundingClientRect();return {width:r.width,y:r.y};}));
+    for(const card of [memoryRect,keysRect,securityRect]){
+     assert.ok(Math.abs(card.width-cpuRect.width)<2 && Math.abs(card.y-cpuRect.y)<2,'Overview first-row widgets share equal slots');
+    }
+    assert.ok(swapRect.y>cpuRect.y && Math.abs(diskRect.y-trafficRect.y)<2 && trafficRect.width>cpuRect.width*2,'Throughput remains a double-width widget in the second row');
+    assert.deepEqual(await order(),defaults);
     await page.getByTestId('dashboard-edit').click();
     const source=grid.locator('[data-widget=cpu] .ov-widget-handle');
     const target=grid.locator('[data-widget=memory]');
     const from=await source.boundingBox(),to=await target.boundingBox();
     await page.mouse.move(from.x+from.width/2,from.y+from.height/2);await page.mouse.down();
     await page.mouse.move(to.x+to.width/2,to.y+to.height/2,{steps:6});await page.mouse.up();
-    assert.deepEqual(await order(),['memory','cpu','swap','disk']);
+    assert.deepEqual(await order(),moved);
     await page.getByTestId('dashboard-save').click();
     await page.reload();await grid.locator('.ov-widget').first().waitFor();
-    assert.deepEqual(await order(),['memory','cpu','swap','disk']);
+    assert.deepEqual(await order(),moved);
     await page.getByTestId('dashboard-edit').click();await page.getByTestId('dashboard-reset').click();await page.getByTestId('dashboard-save').click();
-    assert.deepEqual(await order(),['cpu','memory','swap','disk']);
+    assert.deepEqual(await order(),defaults);
 
     const monitor=await page.evaluate(async url=>(await(await fetch(url+'panel/hub/api/sudoku/monitor')).json()),cfg.url);
     assert.equal(monitor.success,true);assert.equal(monitor.obj.state,'running');assert.equal(monitor.obj.version,'core-v0.7.1');assert.ok(Number.isInteger(monitor.obj.uptime)&&monitor.obj.uptime>=0);
@@ -554,7 +559,11 @@ try{
  await page.locator('.app-header').getByRole('link',{name:'Settings',exact:true}).click();
  const tiles=page.locator('.settings-tile-grid');
  await tiles.waitFor();
- assert.equal(await tiles.getByRole('link').count(),10);
+ assert.equal(await tiles.getByRole('link').count(),11);
+ await tiles.getByRole('link',{name:'Security',exact:true}).click();
+ await page.getByRole('heading',{name:'Security',exact:true}).waitFor();
+ await page.locator('.settings-tile-back').click();
+ await tiles.waitFor();
  assert.equal(await page.locator('.settings-navigation').count(),0);
  await page.screenshot({path:path.join(cfg.output,'concept-3-settings-tiles-desktop.png'),fullPage:true});
  await tiles.getByRole('link',{name:'Connect Labs',exact:true}).click();

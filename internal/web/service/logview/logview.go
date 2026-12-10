@@ -408,6 +408,9 @@ type countryCacheKey struct {
 
 var countries countryCache
 
+// LocalCountryIndex shares the panel’s installed GeoIP dataset and cache.
+func LocalCountryIndex() *geodata.CountryIndex { return countries.get() }
+
 // get returns nil when the database is absent or unusable: logs stay readable without it.
 func (c *countryCache) get() *geodata.CountryIndex {
 	dir := xray.AssetDir()

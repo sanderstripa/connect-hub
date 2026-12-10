@@ -1,19 +1,31 @@
 import { expect, it } from 'vitest';
 import { parseDashboardLayout, swapDashboardWidgets } from '@/pages/index/DashboardGrid';
 
-it('restores the approved default and rejects missing, duplicated or wrong-size slots', () => {
-  const original = ['cpu', 'memory', 'swap', 'disk', 'keys', 'traffic'];
-  for (const value of [null, 'bad', '[]', '["cpu","cpu","swap","disk","keys","traffic"]', '["keys","memory","swap","disk","cpu","traffic"]']) {
-    expect(parseDashboardLayout(value)).toEqual(original);
+const defaultOrder = ['cpu', 'memory', 'keys', 'security', 'swap', 'disk', 'traffic'];
+
+it('restores the new default and rejects malformed preferences', () => {
+  for (const value of [null, 'bad', '[]', '["cpu","cpu","swap","disk","keys","traffic"]']) {
+    expect(parseDashboardLayout(value)).toEqual(defaultOrder);
   }
 });
 
-it('swaps only equal-size slots and preserves the saved permutation', () => {
+it('migrates existing vital widget positions', () => {
+  expect(parseDashboardLayout('["disk","memory","swap","cpu","keys","traffic"]')).toEqual([
+    'disk',
+    'memory',
+    'keys',
+    'security',
+    'swap',
+    'cpu',
+    'traffic',
+  ]);
+});
+
+it('moves Security between equally sized slots and restores the result', () => {
   const initial = parseDashboardLayout(null);
-  const changed = swapDashboardWidgets(initial, 'cpu', 'disk');
-  expect(changed).toEqual(['disk', 'memory', 'swap', 'cpu', 'keys', 'traffic']);
-  expect(swapDashboardWidgets(changed, 'cpu', 'keys')).toBe(changed);
-  const wide = swapDashboardWidgets(changed, 'keys', 'traffic');
-  expect(parseDashboardLayout(JSON.stringify(wide))).toEqual(wide);
-  expect(initial).toEqual(['cpu', 'memory', 'swap', 'disk', 'keys', 'traffic']);
+  const changed = swapDashboardWidgets(initial, 'security', 'disk');
+  expect(changed).toEqual(['cpu', 'memory', 'keys', 'disk', 'swap', 'security', 'traffic']);
+  expect(swapDashboardWidgets(changed, 'security', 'traffic')).toBe(changed);
+  expect(parseDashboardLayout(JSON.stringify(changed))).toEqual(changed);
+  expect(initial).toEqual(defaultOrder);
 });
