@@ -55,16 +55,23 @@ export default function SecurityPage() {
     value,
     label: t(`sshSecurity.period.${value}`),
   }));
-  const columns = ['ip', 'country', 'attempts', 'first', 'last', 'blockStatus'];
+  const columns = [
+    'sshSecurity.ip',
+    'sshSecurity.country',
+    'sshSecurity.attempts',
+    'sshSecurity.first',
+    'sshSecurity.last',
+    'sshSecurity.blockStatus',
+  ];
   const metrics = [
-    ['day', count(stats?.day)],
-    ['week', count(stats?.week)],
-    ['month', count(stats?.month)],
-    ['total', count(stats?.total)],
-    ['unique', count(stats?.unique)],
-    ['banned', count(stats?.banned)],
-    ['currentlyBlocked', count(fail2ban?.current)],
-    ['last', timestamp(stats?.last)],
+    ['sshSecurity.day', count(stats?.day)],
+    ['sshSecurity.week', count(stats?.week)],
+    ['sshSecurity.month', count(stats?.month)],
+    ['sshSecurity.total', count(stats?.total)],
+    ['sshSecurity.unique', count(stats?.unique)],
+    ['sshSecurity.banned', count(stats?.banned)],
+    ['sshSecurity.currentlyBlocked', count(fail2ban?.current)],
+    ['sshSecurity.last', timestamp(stats?.last)],
   ];
   const blockTag = (blocked: boolean | null) =>
     blocked === null ? (
@@ -98,7 +105,7 @@ export default function SecurityPage() {
         <dl className="ssh-metrics">
           {metrics.map(([key, value]) => (
             <div key={key}>
-              <dt>{t(`sshSecurity.${key}`)}</dt>
+              <dt>{t(key)}</dt>
               <dd>{value}</dd>
             </div>
           ))}
@@ -169,7 +176,7 @@ export default function SecurityPage() {
                 <tr>
                   {columns.map((column) => (
                     <th key={column} scope="col">
-                      {t(`sshSecurity.${column}`)}
+                      {t(column)}
                     </th>
                   ))}
                 </tr>
@@ -196,7 +203,7 @@ export default function SecurityPage() {
                   return (
                     <tr key={row.ip}>
                       {columns.map((column, i) => (
-                        <td key={column} data-label={t(`sshSecurity.${column}`)}>
+                        <td key={column} data-label={t(column)}>
                           {values[i]}
                         </td>
                       ))}
@@ -249,7 +256,11 @@ export default function SecurityPage() {
             <dt>{t('sshSecurity.installed')}</dt>
             <dd>
               {t(
-                `sshSecurity.${fail2ban?.installed == null ? 'unavailable' : fail2ban.installed ? 'yes' : 'no'}`,
+                fail2ban?.installed == null
+                  ? 'sshSecurity.unavailable'
+                  : fail2ban.installed
+                    ? 'sshSecurity.yes'
+                    : 'sshSecurity.no',
               )}
             </dd>
           </div>
