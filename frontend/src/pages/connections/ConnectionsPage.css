@@ -45,10 +45,11 @@
   .inbound-card-title { font-size: 13px; }
   .inbound-card-meta { font-size: 11px; }
   .inbound-card-stats { flex-direction: column; margin-top: 7px; }
-  .inbound-position { display: flex; justify-content: center; gap: 6px; padding-block: 2px; flex-wrap: wrap; }
+  .inbound-position { display: flex; justify-content: center; padding-block: 2px; flex-wrap: wrap; }
   .inbound-position button { width: 24px; height: 24px; display: grid; place-items: center; padding: 0; background: none; border: 0; cursor: pointer; }
+  .inbound-position button[aria-pressed=true] { width: 30px; }
   .inbound-position button::after { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--text-secondary); opacity: .35; }
-  .inbound-position button[aria-pressed=true]::after { background: var(--accent); opacity: 1; }
+  .inbound-position button[aria-pressed=true]::after { width: 22px; border-radius: 999px; background: var(--accent); opacity: 1; }
   .connections-pane { padding: 0; border: 0; background: transparent; }
   .connections-pane-header { padding: 12px; border: 1px solid var(--border); border-radius: 14px; background: var(--bg-card); margin-bottom: 12px; gap: 12px; flex-direction: column; }
   .connections-pane-header h2 { font-size: 18px; margin-bottom: 6px; }
@@ -151,3 +152,77 @@ body .client-detail-toolbar .back-to-keys.ant-btn:active {
   background: var(--hub-primary-pressed);
 }
 .back-to-keys .anticon { color: var(--hub-lime); }
+
+.connections-pane .client-info-toolbar {
+  flex-wrap: nowrap;
+  gap: 8px;
+}
+
+.client-info-toolbar h3 {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  border-inline-start: 1px solid var(--border);
+  padding-inline-start: 12px;
+  font-size: 16px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.client-info-toolbar .client-detail-actions {
+  flex-wrap: nowrap;
+  width: auto;
+  flex: none;
+}
+
+@media (769px <= width <= 900px) {
+  .connections-pane .client-info-toolbar {
+    padding-inline: 0;
+    gap: 6px;
+  }
+
+  .client-info-toolbar h3 {
+    padding-inline-start: 6px;
+    font-size: 13px;
+  }
+
+  .client-info-toolbar .client-detail-actions { gap: 4px; }
+
+  .client-info-toolbar .back-to-keys {
+    padding-inline: 8px;
+    font-size: 12px;
+  }
+}
+
+@media (max-width: 768px) {
+  .connections-pane .client-info-toolbar {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .client-info-toolbar .back-to-keys {
+    grid-area: 1 / 1 / 2 / 4;
+    justify-self: start;
+  }
+
+  .client-info-toolbar .ant-switch {
+    grid-area: 1 / 4 / 2 / 5;
+    justify-self: end;
+  }
+
+  .client-info-toolbar .client-detail-actions { display: contents; }
+
+  .client-info-toolbar .client-detail-actions > .ant-btn {
+    grid-row: 2;
+    justify-self: center;
+    width: 40px;
+    height: 40px;
+  }
+
+  .client-info-toolbar h3 {
+    grid-area: 3 / 1 / 4 / -1;
+    border-inline-start: 0;
+    padding-inline-start: 0;
+    margin-block-start: 8px;
+  }
+}

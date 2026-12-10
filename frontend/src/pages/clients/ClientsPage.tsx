@@ -333,6 +333,7 @@ export default function ClientsPage({ embedded = false, explorer = false, inboun
   const { datepicker } = useDatepicker();
   const { isMobile } = useMediaQuery();
   const { isMobile: isNarrowWorkspace } = useMediaQuery(1100);
+  const { isMobile: isCompactClientToolbar } = useMediaQuery(1299);
   const [modal, modalContextHolder] = Modal.useModal();
   const [messageApi, messageContextHolder] = message.useMessage();
   useEffect(() => {
@@ -1336,6 +1337,15 @@ export default function ClientsPage({ embedded = false, explorer = false, inboun
   const detailClient = infoOpen ? infoClient : qrOpen ? qrClient : editingClient;
   const detailRow = detailClient ? visibleRowsByEmail.get(detailClient.email) ?? detailClient : null;
   const showingDetail = explorer && (infoOpen || qrOpen || formOpen);
+  const iconOnlyActions = infoOpen && isCompactClientToolbar;
+  const detailSwitch = detailRow && (
+    <Switch
+      checked={detailRow.enable}
+      loading={togglingEmail === detailRow.email}
+      onChange={value => void onToggleEnable(detailRow, value)}
+      aria-label={t('enable')}
+    />
+  );
   function backToKeys() { setInfoOpen(false); setQrOpen(false); setFormOpen(false); }
   return (
     <ConfigProvider theme={antdThemeConfig}>
@@ -1344,17 +1354,40 @@ export default function ClientsPage({ embedded = false, explorer = false, inboun
       <Shell className={`${embedded ? 'connections-section ' : ''}${pageClass}`}>
         {!embedded && <AppSidebar />}
 
-        {showingDetail && <div className="client-detail-toolbar">
-          <Button type="primary" className="back-to-keys" icon={<ArrowLeftOutlined aria-hidden />} onClick={backToKeys}>{t('connections.backToKeys')}</Button>
-          <strong>{detailClient?.email || t('connections.createKey')}</strong>
-          {detailClient && <div className="client-detail-actions">
-            <Button onClick={() => void onShowInfo(detailClient.email)}>{t('pages.clients.clientInfo')}</Button>
-            <Button onClick={() => void onShowQr(detailClient.email)}>{t('qrCode')}</Button>
-            <Button onClick={() => void onEdit(detailClient.email)}>{t('edit')}</Button>
-            {detailRow && <Switch checked={detailRow.enable} loading={togglingEmail === detailRow.email} onChange={value => void onToggleEnable(detailRow, value)} aria-label={t('enable')} />}
-            <Button danger onClick={() => onDelete(detailClient.email)}>{t('delete')}</Button>
-          </div>}
-        </div>}
+        {showingDetail && (
+          <div className={infoOpen ? 'client-detail-toolbar client-info-toolbar' : 'client-detail-toolbar'}>
+            <Button type="primary" className="back-to-keys" icon={<ArrowLeftOutlined aria-hidden />} onClick={backToKeys}>
+              {t('connections.backToKeys')}
+            </Button>
+            {infoOpen ? (
+              <h3>{detailClient ? `${t('pages.clients.clientInfo')} — ${detailClient.email}` : t('pages.clients.clientInfo')}</h3>
+            ) : (
+              <strong>{detailClient?.email || t('connections.createKey')}</strong>
+            )}
+            {detailClient && (
+              <div className="client-detail-actions">
+                {infoOpen && isMobile && detailSwitch}
+                {[
+                  { label: t('pages.clients.clientInfo'), icon: <InfoCircleOutlined aria-hidden />, action: () => void onShowInfo(detailClient.email), current: infoOpen },
+                  { label: t('qrCode'), icon: <QrcodeOutlined aria-hidden />, action: () => void onShowQr(detailClient.email) },
+                  { label: t('edit'), icon: <EditOutlined aria-hidden />, action: () => void onEdit(detailClient.email) },
+                ].map(({ label, icon, action, current }) => (
+                  <Tooltip title={infoOpen ? label : undefined} key={label}>
+                    <Button type={current ? 'primary' : undefined} icon={infoOpen ? icon : undefined} aria-label={label} aria-current={current || undefined} onClick={action}>
+                      {!current && !iconOnlyActions && label}
+                    </Button>
+                  </Tooltip>
+                ))}
+                {(!infoOpen || !isMobile) && detailSwitch}
+                <Tooltip title={infoOpen ? t('delete') : undefined}>
+                  <Button danger icon={infoOpen ? <DeleteOutlined aria-hidden /> : undefined} aria-label={t('delete')} onClick={() => onDelete(detailClient.email)}>
+                    {!iconOnlyActions && t('delete')}
+                  </Button>
+                </Tooltip>
+              </div>
+            )}
+          </div>
+        )}
         <Inner className="content-shell" style={showingDetail ? { display: 'none' } : undefined}>
           <Content id={embedded ? undefined : 'content-layout'} className="content-area">
             <Spin

@@ -315,16 +315,122 @@ export default function ClientInfoModal({ embedded = false, inboundScope,
     );
   }
 
+  const title = client
+    ? `${t('pages.clients.clientInfo')} — ${client.email}`
+    : t('pages.clients.clientInfo');
+  const subscriptionSection = ((showSubscription && subLink) || links.length > 0) && (
+    <section className="client-info-section client-info-links">
+      {showSubscription && subLink && (
+        <>
+          <h4>{t('subscription.title')}</h4>
+          {([
+            { format: 'standard', label: 'SUB', url: subLink, title: t('subscription.title') },
+            { format: 'json', label: 'JSON', url: subJsonLink, title: 'JSON' },
+            { format: 'clash', label: 'CLASH', url: subClashLink, title: 'Clash / Mihomo' },
+          ] as const).filter(({ url }) => url).map(({ format, label, url, title }) => (
+            <div key={format} className="link-row">
+              <Tag className="link-row-tag" title={title}>{label}</Tag>
+              <a
+                href={url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="link-row-title link-row-title-anchor"
+                title={url}
+              >
+                {client.subId}
+              </a>
+              <div className="link-row-actions">
+                <Tooltip title={t('copy')}>
+                  <Button size="small" icon={<CopyOutlined aria-hidden />} aria-label={t('copy')} onClick={() => void copyValue(url)} />
+                </Tooltip>
+                <Tooltip title={t('download')}>
+                  <Button
+                    size="small"
+                    icon={<DownloadOutlined aria-hidden />}
+                    aria-label={t('download')}
+                    loading={downloadingFormat === format}
+                    disabled={downloadingFormat !== null}
+                    onClick={() => void downloadSubscription(url, format)}
+                  />
+                </Tooltip>
+                <Popover
+                  trigger="click"
+                  placement="left"
+                  destroyOnHidden
+                  content={<QrPanel value={url} remark={`${client.email} — ${title}`} size={220} />}
+                >
+                  <Tooltip title={t('pages.clients.qrCode')}>
+                    <Button size="small" icon={<QrcodeOutlined aria-hidden />} aria-label={t('pages.clients.qrCode')} />
+                  </Tooltip>
+                </Popover>
+              </div>
+            </div>
+          ))}
+        </>
+      )}
+
+      {links.length > 0 && (
+        <>
+          <h4>{t('pages.inbounds.copyLink')}</h4>
+          {links.map((link, idx) => {
+            const parts = parseLinkParts(link);
+            const fallback = `${t('pages.clients.link')} ${idx + 1}`;
+            const rowTitle = (parts && linkMetaText(parts)) || fallback;
+            const qrRemark = parts?.remark || rowTitle;
+            const canQr = !isPostQuantumLink(link);
+            return (
+              <div key={idx} className="link-row">
+                <div className="client-info-link-description">
+                  {parts ? (
+                    <LinkTags parts={parts} neutral />
+                  ) : (
+                    <Tag className="link-row-tag">LINK</Tag>
+                  )}
+                  <span className="link-row-title" title={rowTitle}>
+                    {rowTitle}
+                  </span>
+                </div>
+                <div className="link-row-actions">
+                  <Tooltip title={t('copy')}>
+                    <Button
+                      size="small"
+                      icon={<CopyOutlined aria-hidden />}
+                      aria-label={t('copy')}
+                      onClick={() => copyValue(link)}
+                    />
+                  </Tooltip>
+                  {canQr && (
+                    <Popover
+                      trigger="click"
+                      placement="left"
+                      destroyOnHidden
+                      content={<QrPanel value={link} remark={qrRemark} size={220} />}
+                    >
+                      <Tooltip title={t('pages.clients.qrCode')}>
+                        <Button
+                          size="small"
+                          icon={<QrcodeOutlined aria-hidden />}
+                          aria-label={t('pages.clients.qrCode')}
+                        />
+                      </Tooltip>
+                    </Popover>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </>
+      )}
+
+    </section>
+  );
+
   return (
     <>
       {messageContextHolder}
       <DetailSurface embedded={embedded} className="client-info-surface"
         open={open}
-        title={
-          client
-            ? `${t('pages.clients.clientInfo')} — ${client.email}`
-            : t('pages.clients.clientInfo')
-        }
+        title={embedded ? undefined : title}
         footer={null}
         width={640}
         onCancel={() => onOpenChange(false)}
@@ -332,7 +438,7 @@ export default function ClientInfoModal({ embedded = false, inboundScope,
         {client && (
           <>
             <div className="client-info-grid">
-              <section className="client-info-section">
+              <section className="client-info-section client-info-overview">
                 <h4>{t('pages.clients.infoOverview')}</h4>
                 <dl>
                   <InfoField label={t('pages.clients.infoName')}>{client.email || '—'}</InfoField>
@@ -353,7 +459,9 @@ export default function ClientInfoModal({ embedded = false, inboundScope,
                 </dl>
               </section>
 
-              <section className="client-info-section">
+              {embedded && subscriptionSection}
+
+              <section className="client-info-section client-info-traffic">
                 <h4>{t('pages.clients.infoTrafficLimits')}</h4>
                 <dl>
                   <InfoField label={t('pages.inbounds.traffic')}>
@@ -385,7 +493,7 @@ export default function ClientInfoModal({ embedded = false, inboundScope,
                 </dl>
               </section>
 
-              <section className="client-info-section">
+              <section className="client-info-section client-info-connection">
                 <h4>{t('pages.clients.infoConnection')}</h4>
                 <dl>
                   <InfoField label={t('pages.clients.email')}>{client.email || t('none')}</InfoField>
@@ -425,7 +533,7 @@ export default function ClientInfoModal({ embedded = false, inboundScope,
                 </dl>
               </section>
 
-              <section className="client-info-section">
+              <section className="client-info-section client-info-additional">
                 <h4>{t('pages.clients.infoAdditional')}</h4>
                 <dl>
                   <InfoField label={t('pages.inbounds.createdAt')}>{dateLabel(client.createdAt)}</InfoField>
@@ -451,112 +559,7 @@ export default function ClientInfoModal({ embedded = false, inboundScope,
               </section>
             </div>
 
-            {((showSubscription && subLink) || links.length > 0) && (
-              <section className="client-info-section client-info-links">
-                {showSubscription && subLink && (
-                  <>
-                    <h4>{t('subscription.title')}</h4>
-                    {([
-                      { format: 'standard', label: 'SUB', url: subLink, title: t('subscription.title') },
-                      { format: 'json', label: 'JSON', url: subJsonLink, title: 'JSON' },
-                      { format: 'clash', label: 'CLASH', url: subClashLink, title: 'Clash / Mihomo' },
-                    ] as const).filter(({ url }) => url).map(({ format, label, url, title }) => (
-                      <div key={format} className="link-row">
-                        <Tag className="link-row-tag" title={title}>{label}</Tag>
-                        <a
-                          href={url}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="link-row-title link-row-title-anchor"
-                          title={url}
-                        >
-                          {client.subId}
-                        </a>
-                        <div className="link-row-actions">
-                          <Tooltip title={t('copy')}>
-                            <Button size="small" icon={<CopyOutlined aria-hidden />} aria-label={t('copy')} onClick={() => void copyValue(url)} />
-                          </Tooltip>
-                          <Tooltip title={t('download')}>
-                            <Button
-                              size="small"
-                              icon={<DownloadOutlined aria-hidden />}
-                              aria-label={t('download')}
-                              loading={downloadingFormat === format}
-                              disabled={downloadingFormat !== null}
-                              onClick={() => void downloadSubscription(url, format)}
-                            />
-                          </Tooltip>
-                          <Popover
-                            trigger="click"
-                            placement="left"
-                            destroyOnHidden
-                            content={<QrPanel value={url} remark={`${client.email} — ${title}`} size={220} />}
-                          >
-                            <Tooltip title={t('pages.clients.qrCode')}>
-                              <Button size="small" icon={<QrcodeOutlined aria-hidden />} aria-label={t('pages.clients.qrCode')} />
-                            </Tooltip>
-                          </Popover>
-                        </div>
-                      </div>
-                    ))}
-                  </>
-                )}
-
-                {links.length > 0 && (
-                  <>
-                    <h4>{t('pages.inbounds.copyLink')}</h4>
-                    {links.map((link, idx) => {
-                      const parts = parseLinkParts(link);
-                      const fallback = `${t('pages.clients.link')} ${idx + 1}`;
-                      const rowTitle = (parts && linkMetaText(parts)) || fallback;
-                      const qrRemark = parts?.remark || rowTitle;
-                      const canQr = !isPostQuantumLink(link);
-                      return (
-                        <div key={idx} className="link-row">
-                          <div className="client-info-link-description">
-                            {parts ? (
-                              <LinkTags parts={parts} neutral />
-                            ) : (
-                              <Tag className="link-row-tag">LINK</Tag>
-                            )}
-                            <span className="link-row-title" title={rowTitle}>
-                              {rowTitle}
-                            </span>
-                          </div>
-                          <div className="link-row-actions">
-                            <Tooltip title={t('copy')}>
-                              <Button
-                                size="small"
-                                icon={<CopyOutlined aria-hidden />}
-                                aria-label={t('copy')}
-                                onClick={() => copyValue(link)}
-                              />
-                            </Tooltip>
-                            {canQr && (
-                              <Popover
-                                trigger="click"
-                                placement="left"
-                                destroyOnHidden
-                                content={<QrPanel value={link} remark={qrRemark} size={220} />}
-                              >
-                                <Tooltip title={t('pages.clients.qrCode')}>
-                                  <Button
-                                    size="small"
-                                    icon={<QrcodeOutlined aria-hidden />}
-                                    aria-label={t('pages.clients.qrCode')}
-                                  />
-                                </Tooltip>
-                              </Popover>
-                            )}
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </>
-                )}
-
-              </section>
-            )}
+            {!embedded && subscriptionSection}
 
             {wgInbounds.length > 0 && client && (
               <>
