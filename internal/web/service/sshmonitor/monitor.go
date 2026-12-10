@@ -24,6 +24,7 @@ type Point struct {
 type IPRow struct {
 	IP      string `json:"ip"`
 	Country string `json:"country"`
+	Info    IPInfo `json:"info,omitzero" gorm:"-"`
 	Count   int64  `json:"count"`
 	First   int64  `json:"first"`
 	Last    int64  `json:"last"`
@@ -156,6 +157,18 @@ func summarize(db *gorm.DB, loc *time.Location, now, start, banStart int64, fail
 	}
 
 	geo := logview.LocalCountryIndex()
+	city, asn := openIPDatabase(cityDBName), openIPDatabase(asnDBName)
+	if city != nil {
+		defer city.Close()
+	}
+	if asn != nil {
+		defer asn.Close()
+	}
+	type enrichment struct {
+		country string
+		info    IPInfo
+	}
+	addresses := make(map[string]enrichment)
 	countries := make(map[string]Country)
 	for _, window := range []struct {
 		key        string
@@ -177,10 +190,13 @@ func summarize(db *gorm.DB, loc *time.Location, now, start, banStart int64, fail
 		var total int64
 		for i := range period.IPs {
 			row := &period.IPs[i]
-			addr, _ := netip.ParseAddr(row.IP)
-			if geo != nil {
-				row.Country = geo.Country(addr)
+			entry, ok := addresses[row.IP]
+			if !ok {
+				addr, _ := netip.ParseAddr(row.IP)
+				entry.country, entry.info = lookupIP(addr, city, asn, geo)
+				addresses[row.IP] = entry
 			}
+			row.Country, row.Info = entry.country, entry.info
 			if fail2ban.blocked != nil {
 				blocked := fail2ban.blocked[row.IP]
 				row.Blocked = &blocked

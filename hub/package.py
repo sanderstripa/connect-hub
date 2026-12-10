@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Package an already-built native Linux panel with checksum-pinned sidecars."""
-import hashlib,io,json,os,pathlib,shutil,subprocess,tarfile,zipfile
+import gzip,hashlib,io,json,os,pathlib,shutil,subprocess,tarfile,zipfile
 from download import download
 root=pathlib.Path(__file__).resolve().parent.parent
 arch={'x86_64':'amd64','aarch64':'arm64'}.get(os.uname().machine)
@@ -12,6 +12,16 @@ subprocess.run(['go','build','-trimpath','-buildvcs=false','-tags=netgo,osusergo
 # WatTunnel ships as a signed, checked sidecar; no unverified binaries are accepted.
 subprocess.run(['go','run','./tools/wattunnel-release','-target',f'linux-{arch}','-out',str(stage/'bin')],cwd=root,check=True)
 lock=json.loads((root/'hub/dependencies.json').read_text())
+for name, entry in lock['ipIntelligence'].items():
+ data=download(entry['url'])
+ if hashlib.sha256(data).hexdigest()!=entry['sha256']:raise SystemExit(f'{name} checksum mismatch')
+ with gzip.GzipFile(fileobj=io.BytesIO(data)) as db, (stage/'bin'/name).open('wb') as output:
+  shutil.copyfileobj(db,output)
+(stage/'DB-IP-ATTRIBUTION.txt').write_text(
+ 'IP to City Lite and IP to ASN Lite data by DB-IP.com (https://db-ip.com).\n'
+ 'Licensed under Creative Commons Attribution 4.0 (https://creativecommons.org/licenses/by/4.0/).\n'
+)
+
 for kind,name in [('xray','xray'),('mtg','mtg-multi')]:
  entry=lock[kind][arch]
  data=download(entry['url'])

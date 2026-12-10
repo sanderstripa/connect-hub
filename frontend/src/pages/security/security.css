@@ -65,26 +65,40 @@ button.ssh-chart-slot:is(:hover, :focus-visible, [aria-pressed='true']) {
 .ssh-metrics dt { color: var(--text-secondary); }
 .ssh-metrics dd { margin: 0; font-size: 1.15rem; }
 .ssh-filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(155px, 100%), 1fr)); gap: 8px; margin-bottom: 12px; }
-.ssh-table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.ssh-table table { width: 100%; border-collapse: collapse; table-layout: fixed; }
 .ssh-table :is(th, td) { padding: 8px; border-bottom: 1px solid var(--border); text-align: start; }
 .ssh-table :is(th, td):first-child { width: 24%; }
 .ssh-ip { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.ssh-ip bdi { min-width: 0; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.ssh-ip .ant-btn { flex: none; }
+.ssh-ip-list { display: none; }
 .ssh-countries { display: grid; gap: 8px; padding: 0; margin: 0; list-style: none; }
 .ssh-countries li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; padding: 8px 0; border-bottom: 1px solid var(--border); }
 .ssh-countries strong { flex: 1 1 150px; }
 .ssh-security-page .ant-pagination { margin-block-start: 12px; }
 @media (max-width: 850px) {
-  .ssh-table :is(thead, tbody, tr, td) { display: block; }
-  .ssh-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-  .ssh-table tr { padding: 8px 0; border-bottom: 1px solid var(--border); }
-  .ssh-table td, .ssh-table td:first-child {
+  .ssh-table { display: none; }
+  .ssh-ip-list {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
-    gap: 8px;
-    width: auto;
-    border: 0;
-    padding: 3px 0;
+    gap: 10px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
   }
-  .ssh-table td::before { content: attr(data-label); color: var(--text-secondary); }
-  .ssh-table .ant-tag { justify-self: start; white-space: normal; }
+  .ssh-ip-list > li {
+    min-width: 0;
+    padding: 10px;
+    border: 1px solid var(--border);
+    border-radius: var(--hub-radius);
+  }
+  .ssh-ip-list .ssh-ip { justify-content: space-between; font-weight: 600; }
+  .ssh-ip-list dl { display: grid; gap: 6px; margin: 8px 0 0; }
+  .ssh-ip-list dl > div {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 10px;
+  }
+  .ssh-ip-list dt { color: var(--text-secondary); }
+  .ssh-ip-list dd { min-width: 0; margin: 0; }
+  .ssh-ip-list .ant-tag { white-space: normal; }
 }
