@@ -1,0 +1,90 @@
+.ov-security .ant-card-body {
+  padding: 0;
+  height: 100%;
+}
+.ov-security-link {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 100%;
+  padding: var(--ov-pad, 16px);
+  color: inherit;
+  border-radius: var(--hub-radius);
+}
+.ov-security-link:hover { color: inherit; }
+.ov-security-link:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -3px; }
+.ov-security-link .ov-keys-head { margin: 0; padding: 0; }
+.ov-security-link .ov-keys-head h2 .anticon { color: var(--accent); }
+.ov-security-link .ant-badge { min-width: 0; }
+.ov-security-link .ant-badge-status-text { font-size: .75rem; overflow-wrap: anywhere; }
+.ov-security-link .ssh-chart { margin-block-start: auto; }
+.ov-security-metrics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.ov-security-metrics > div + div {
+  padding-inline-start: 10px;
+  border-inline-start: 1px solid var(--border);
+}
+.ov-security-metrics strong { margin-inline-end: 6px; font-size: clamp(20px, 2vw, 32px); font-weight: 500; }
+.ov-security-change { display: inline-block; font-size: .8rem; }
+.ov-security-change[data-trend='-1'] { color: var(--status-success); }
+.ov-security-change[data-trend='1'] { color: var(--status-warning); }
+.ssh-caption, .ssh-chart-axis { color: var(--text-secondary); }
+.ssh-chart { min-width: 0; padding-block-start: 12px; }
+.ssh-chart-bars {
+  display: flex;
+  gap: 2px;
+  height: 150px;
+  border-bottom: 1px solid var(--border);
+  background: repeating-linear-gradient(to top, var(--border) 0 1px, transparent 1px 25%);
+}
+.ssh-chart.is-compact .ssh-chart-bars { height: 65px; }
+.ssh-chart-slot {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+button.ssh-chart-slot { cursor: pointer; }
+button.ssh-chart-slot:is(:hover, :focus-visible, [aria-pressed='true']) {
+  background: color-mix(in srgb, var(--accent) 15%, transparent);
+}
+.ssh-chart-bar { width: 75%; border-radius: 2px 2px 0 0; background: var(--chart-primary, var(--accent)); }
+.ssh-chart-axis { display: flex; justify-content: space-between; gap: 4px; padding-block: 4px; font-size: .75rem; }
+.ssh-security-page { min-width: 0; overflow-wrap: anywhere; }
+.ssh-security-page h1 { margin: 0; }
+.ssh-security-page .ant-segmented { max-width: 100%; }
+.ssh-security-page .ant-segmented-item-label { white-space: normal; }
+.ssh-metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr)); gap: 16px; margin: 0; }
+.ssh-metrics dt { color: var(--text-secondary); }
+.ssh-metrics dd { margin: 0; font-size: 1.15rem; }
+.ssh-filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(155px, 100%), 1fr)); gap: 8px; margin-bottom: 12px; }
+.ssh-table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.ssh-table :is(th, td) { padding: 8px; border-bottom: 1px solid var(--border); text-align: start; }
+.ssh-table :is(th, td):first-child { width: 24%; }
+.ssh-ip { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.ssh-countries { display: grid; gap: 8px; padding: 0; margin: 0; list-style: none; }
+.ssh-countries li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; padding: 8px 0; border-bottom: 1px solid var(--border); }
+.ssh-countries strong { flex: 1 1 150px; }
+.ssh-security-page .ant-pagination { margin-block-start: 12px; }
+@media (max-width: 850px) {
+  .ssh-table :is(thead, tbody, tr, td) { display: block; }
+  .ssh-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .ssh-table tr { padding: 8px 0; border-bottom: 1px solid var(--border); }
+  .ssh-table td, .ssh-table td:first-child {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+    gap: 8px;
+    width: auto;
+    border: 0;
+    padding: 3px 0;
+  }
+  .ssh-table td::before { content: attr(data-label); color: var(--text-secondary); }
+  .ssh-table .ant-tag { justify-self: start; white-space: normal; }
+}

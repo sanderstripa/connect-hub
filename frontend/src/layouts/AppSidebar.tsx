@@ -87,6 +87,11 @@ export default function AppSidebar({ header = false }: { header?: boolean }) {
         label: t('pages.settings.securitySettings'),
       },
       {
+        key: '/settings#ssh-security',
+        icon: <SafetyOutlined aria-hidden />,
+        label: t('sshSecurity.title'),
+      },
+      {
         key: '/settings#appearance',
         icon: <BgColorsOutlined aria-hidden />,
         label: t('pages.settings.appearance', { defaultValue: 'Appearance' }),
@@ -225,7 +230,7 @@ export default function AppSidebar({ header = false }: { header?: boolean }) {
   };
   const entries = Object.fromEntries([...settingsChildren, ...network.children, ...xrayChildren].map((entry) => [entry.key, entry]));
   const selectEntries = (keys: string[]) => keys.flatMap((key) => entries[key] ? [entries[key]] : []);
-  const primarySettings = selectEntries(['/settings#general', '/settings#appearance', '/settings#security']);
+  const primarySettings = selectEntries(['/settings#general', '/settings#appearance', '/settings#security', '/settings#ssh-security']);
   const standaloneSettings = selectEntries(['/hub', '/settings#about']);
   const settingsGroups = [
     { key: 'subscriptions', label: t('pages.settings.subSettings'), icon: <CloudServerOutlined aria-hidden />, children: selectEntries(['/settings#subscription', '/settings#subscription-formats', '/settings#subscription-balancers', '/settings#subscription-chains']) },
@@ -485,6 +490,7 @@ export default function AppSidebar({ header = false }: { header?: boolean }) {
         { ...entries['/settings#general'], label: t('menu.settingsPanelTile', { defaultValue: 'Panel' }) },
         entries['/settings#appearance'],
         { ...entries['/settings#security'], icon: <UserOutlined aria-hidden />, label: t('menu.settingsAccountTile', { defaultValue: 'Account' }) },
+        entries['/settings#ssh-security'],
         ...groups.map(({ key, label, icon }) => ({
           key: `/settings#menu-${key}`, label, icon,
         })),

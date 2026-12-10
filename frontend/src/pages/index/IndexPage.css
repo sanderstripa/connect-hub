@@ -748,7 +748,7 @@ body .ov-page :is(.ant-card, .ant-card-hoverable) {
   .ov-active-keys .ov-keys-table td { overflow-wrap: normal; white-space: nowrap; }
 }
 
-.ov-mid .ov-traffic-controls {
+[data-widget='traffic'] .ov-traffic-controls {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -797,8 +797,17 @@ body .ov-range-options.ant-select-dropdown .ant-select-item-option-selected:not(
 .ov-layout-toolbar .ov-rule { flex: 1; min-width: 0; margin: 0; }
 .ov-layout-toolbar .ant-btn { white-space: nowrap; }
 .ov-dashboard-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--ov-gap); min-width: 0; }
-.ov-dashboard-grid .ov-vitals { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.ov-dashboard-grid .ov-mid { grid-template-columns: minmax(0, 1fr); }
+.ov-dashboard-grid.ov-vitals { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.ov-dashboard-grid [data-widget='traffic'] { grid-column: span 2; }
+.ov-widget-visibility { position: absolute; inset-block-start: 6px; inset-inline-end: 36px; z-index: 2; }
+.ov-hidden-widget { min-height: 120px; padding: 18px; color: var(--text-secondary); }
+.ov-dashboard-grid[data-editing='true'] :is(.ov-security, .ov-active-keys) .ov-keys-head { padding-block-start: 20px; }
+.ov-dashboard-grid .ov-keys-head { flex-wrap: wrap; }
+.ov-dashboard-grid .ov-keys-table { table-layout: fixed; }
+.ov-dashboard-grid .ov-keys-table :is(th, td) { white-space: normal; overflow-wrap: anywhere; }
+.ov-dashboard-grid [data-widget='traffic'] .ov-kicker { font-size: 16px; font-weight: 650; letter-spacing: -.04em; text-transform: none; }
+.ov-dashboard-grid [data-widget='traffic'] .ov-wide-head { padding-inline: var(--ov-pad); }
+.ov-dashboard-grid [data-widget='traffic'] .ov-range-toolbar { position: static; margin: 8px var(--ov-pad) 0; }
 .ov-widget { position: relative; min-width: 0; min-height: 0; }
 .ov-widget > .ant-card { height: 100%; }
 .ov-widget .ov-tile { min-width: 0; }
@@ -815,11 +824,15 @@ body .ov-range-options.ant-select-dropdown .ant-select-item-option-selected:not(
   .ov-bar-actions .ov-icon-action .ant-btn-icon { font-size: 16px; }
 }
 @media (min-width: 1101px) {
-  .ov-dashboard-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .ov-dashboard-grid :is(.ov-vitals, .ov-mid) { grid-template-rows: repeat(2, minmax(0, 1fr)); }
+  .ov-dashboard-grid.ov-vitals { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .ov-dashboard-grid { grid-auto-rows: minmax(0, 1fr); }
 }
 @media (max-width: 768px) {
   .ov-layout-toolbar { gap: 4px; flex-wrap: wrap; }
   .ov-layout-toolbar .ant-btn { padding-inline: 7px; }
 }
 .ov-strip-split > div { min-width: 0; }
+
+@media (max-width: 1100px) {
+  .ov-dashboard-grid :is([data-widget='security'], [data-widget='keys']) { grid-column: span 2; }
+}
