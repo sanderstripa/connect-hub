@@ -1367,17 +1367,27 @@ export default function ClientsPage({ embedded = false, explorer = false, inboun
             {detailClient && (
               <div className="client-detail-actions">
                 {infoOpen && isMobile && detailSwitch}
-                {[
-                  { label: t('pages.clients.clientInfo'), icon: <InfoCircleOutlined aria-hidden />, action: () => void onShowInfo(detailClient.email), current: infoOpen },
-                  { label: t('qrCode'), icon: <QrcodeOutlined aria-hidden />, action: () => void onShowQr(detailClient.email) },
-                  { label: t('edit'), icon: <EditOutlined aria-hidden />, action: () => void onEdit(detailClient.email) },
-                ].map(({ label, icon, action, current }) => (
-                  <Tooltip title={infoOpen ? label : undefined} key={label}>
-                    <Button type={current ? 'primary' : undefined} icon={infoOpen ? icon : undefined} aria-label={label} aria-current={current || undefined} onClick={action}>
-                      {!current && !iconOnlyActions && label}
-                    </Button>
-                  </Tooltip>
-                ))}
+                <Tooltip title={infoOpen ? t('pages.clients.clientInfo') : undefined}>
+                  <Button
+                    type={infoOpen ? 'primary' : undefined}
+                    icon={infoOpen ? <InfoCircleOutlined aria-hidden /> : undefined}
+                    aria-label={t('pages.clients.clientInfo')}
+                    aria-current={infoOpen || undefined}
+                    onClick={() => void onShowInfo(detailClient.email)}
+                  >
+                    {!infoOpen && t('pages.clients.clientInfo')}
+                  </Button>
+                </Tooltip>
+                <Tooltip title={infoOpen ? t('qrCode') : undefined}>
+                  <Button icon={infoOpen ? <QrcodeOutlined aria-hidden /> : undefined} aria-label={t('qrCode')} onClick={() => void onShowQr(detailClient.email)}>
+                    {!iconOnlyActions && t('qrCode')}
+                  </Button>
+                </Tooltip>
+                <Tooltip title={infoOpen ? t('edit') : undefined}>
+                  <Button icon={infoOpen ? <EditOutlined aria-hidden /> : undefined} aria-label={t('edit')} onClick={() => void onEdit(detailClient.email)}>
+                    {!iconOnlyActions && t('edit')}
+                  </Button>
+                </Tooltip>
                 {(!infoOpen || !isMobile) && detailSwitch}
                 <Tooltip title={infoOpen ? t('delete') : undefined}>
                   <Button danger icon={infoOpen ? <DeleteOutlined aria-hidden /> : undefined} aria-label={t('delete')} onClick={() => onDelete(detailClient.email)}>
