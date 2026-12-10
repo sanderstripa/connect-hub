@@ -9525,6 +9525,36 @@
         }
       }
     },
+    "/panel/hub/api/security": {
+      "get": {
+        "tags": [
+          "Connect Hub integrations"
+        ],
+        "summary": "Read SSH login failure and Fail2ban statistics using a panel session. Use mode=overview for the 24-hour widget, or period, tablePeriod, ip, blocked, sort and page for detailed statistics.",
+        "operationId": "get_panel_hub_api_security",
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/panel/hub/api/sudoku/inbounds": {
       "get": {
         "tags": [

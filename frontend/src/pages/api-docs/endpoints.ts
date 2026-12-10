@@ -529,6 +529,12 @@ export const sections: readonly Section[] = [
     endpoints: [
       {
         method: 'GET',
+        path: '/panel/hub/api/security',
+        summary:
+          'Read SSH login failure and Fail2ban statistics using a panel session. Use mode=overview for the 24-hour widget, or period, tablePeriod, ip, blocked, sort and page for detailed statistics.',
+      },
+      {
+        method: 'GET',
         path: '/panel/hub/api/sudoku/inbounds',
         summary:
           'List independent Sudoku inbounds and device metadata. No private keys are included.',

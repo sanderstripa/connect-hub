@@ -559,7 +559,11 @@ try{
  await page.locator('.app-header').getByRole('link',{name:'Settings',exact:true}).click();
  const tiles=page.locator('.settings-tile-grid');
  await tiles.waitFor();
- assert.equal(await tiles.getByRole('link').count(),10);
+ assert.equal(await tiles.getByRole('link').count(),11);
+ await tiles.getByRole('link',{name:'Security',exact:true}).click();
+ await page.getByRole('heading',{name:'Security',exact:true}).waitFor();
+ await page.locator('.settings-tile-back').click();
+ await tiles.waitFor();
  assert.equal(await page.locator('.settings-navigation').count(),0);
  await page.screenshot({path:path.join(cfg.output,'concept-3-settings-tiles-desktop.png'),fullPage:true});
  await tiles.getByRole('link',{name:'Connect Labs',exact:true}).click();
