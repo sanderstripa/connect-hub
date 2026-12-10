@@ -1,7 +1,6 @@
-import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Alert, Card, Segmented } from 'antd';
-import { ArrowDownOutlined, ArrowUpOutlined, DotChartOutlined, LineChartOutlined } from '@ant-design/icons';
+import { Alert, Card } from 'antd';
+import { ArrowDownOutlined, ArrowUpOutlined } from '@ant-design/icons';
 
 import { SizeFormatter } from '@/utils';
 import { Sparkline } from '@/components/viz';
@@ -31,9 +30,6 @@ export default function ThroughputCard({
   onRangeChange = () => undefined,
 }: ThroughputCardProps) {
   const { t } = useTranslation();
-  const [presentation, setPresentation] = useState<'dots' | 'line'>('dots');
-  const dotsLabel = t('pages.index.trafficDots', 'Dot chart');
-  const lineLabel = t('pages.index.trafficLine', 'Line chart');
   const { isDark, colors } = useChartTheme();
   const accent = isDark ? colors.chartThird : '#26272a';
   const downColor = isDark ? colors.chartSecondary : '#858892';
@@ -81,14 +77,6 @@ export default function ThroughputCard({
 
       <div className="ov-range-toolbar ov-traffic-controls">
         <OverviewRangeSelect value={range} onChange={onRangeChange} />
-        <Segmented
-          value={presentation}
-          onChange={setPresentation}
-          options={[
-            { value: 'dots', icon: <DotChartOutlined aria-label={dotsLabel} />, title: dotsLabel },
-            { value: 'line', icon: <LineChartOutlined aria-label={lineLabel} />, title: lineLabel },
-          ]}
-        />
       </div>
       <div className="ov-wide-chart">
         <Sparkline
@@ -98,7 +86,7 @@ export default function ThroughputCard({
           height={isMobile ? 140 : 157}
           strokeWidth={1.75}
           fillOpacity={0}
-          presentation={presentation}
+          presentation="line"
           latestLabel={t('pages.index.trafficNow', 'Now').toLocaleUpperCase()}
           rightPadding={12}
           showAxes

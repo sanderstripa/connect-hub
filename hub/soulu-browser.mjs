@@ -443,10 +443,8 @@ try{
     await page.locator('.client-card').filter({hasText:'iPhoneSudoku'}).waitFor();
     await page.goto(cfg.url+'panel/');await page.locator('.ov-tile').first().waitFor();
     assert.equal(await page.locator('.mobile-monitoring-title').count(),0);
-    const line=page.locator('.ov-traffic-controls label').filter({has:page.locator('[aria-label="Line chart"]')});
-    const dots=page.locator('.ov-traffic-controls label').filter({has:page.locator('[aria-label="Dot chart"]')});
-    await line.click();assert.equal(await line.locator('input').isChecked(),true);
-    await dots.click();assert.equal(await dots.locator('input').isChecked(),true);
+    await page.locator('.ov-traffic-controls .ov-range-select').waitFor();
+    assert.equal(await page.locator('.ov-traffic-controls .ant-segmented').count(),0);
     const tiles=await page.locator('.ov-tile').evaluateAll(els=>els.map(el=>{const r=el.getBoundingClientRect();return {x:r.x,y:r.y,width:r.width,height:r.height};}));
     assert.equal(tiles.length,4);assert.ok(tiles.every(r=>r.x>=0&&r.x+r.width<=width+1));
     await mobileScrollCheck(page);
