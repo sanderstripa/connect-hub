@@ -91,6 +91,50 @@ export default function SecurityPage() {
       void messageApi.error(t('somethingWentWrong'));
     }
   }
+  function rowValues(row: NonNullable<typeof data>['rows'][number]) {
+    const { info } = row;
+    const locality = [...new Set([info?.city, info?.region].filter(Boolean))].join(', ');
+    return [
+      <div className="ssh-ip-entry" key="ip">
+        <div className="ssh-ip">
+          <bdi dir="ltr">{row.ip}</bdi>
+          <Button
+            type="text"
+            size="small"
+            icon={<CopyOutlined aria-hidden />}
+            aria-label={t('sshSecurity.copyIP')}
+            onClick={() => void copyIP(row.ip)}
+          />
+        </div>
+        {info?.asn && (
+          <div className="ssh-caption">
+            <bdi>AS{info.asn}</bdi>
+            {info.organization && (
+              <>
+                {' '}
+                · <bdi>{info.organization}</bdi>
+              </>
+            )}
+          </div>
+        )}
+        {info?.network && (
+          <div className="ssh-caption">
+            <bdi dir="ltr">{info.network}</bdi>
+          </div>
+        )}
+      </div>,
+      <div key="country">
+        <span aria-hidden>{countryFlag(row.country)}</span> {countryName(row.country)}
+        {locality && <div className="ssh-caption">{locality}</div>}
+        {info?.timeZone && <div className="ssh-caption">{info.timeZone}</div>}
+      </div>,
+      count(row.count),
+      timestamp(row.first),
+      timestamp(row.last),
+      blockTag(row.blocked),
+    ];
+  }
+
   return (
     <section className="settings-editor ssh-security-page">
       {messageContext}
@@ -171,47 +215,46 @@ export default function SecurityPage() {
           <Spin />
         ) : data?.rows.length ? (
           <>
-            <table className="ssh-table">
-              <thead>
-                <tr>
-                  {columns.map((column) => (
-                    <th key={column} scope="col">
-                      {t(column)}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {data.rows.map((row) => {
-                  const values = [
-                    <span className="ssh-ip" key="ip">
-                      <bdi>{row.ip}</bdi>
-                      <Button
-                        type="text"
-                        size="small"
-                        icon={<CopyOutlined aria-hidden />}
-                        aria-label={t('sshSecurity.copyIP')}
-                        onClick={() => void copyIP(row.ip)}
-                      />
-                    </span>,
-                    countryName(row.country),
-                    count(row.count),
-                    timestamp(row.first),
-                    timestamp(row.last),
-                    blockTag(row.blocked),
-                  ];
-                  return (
+            <div className="ssh-table">
+              <table>
+                <thead>
+                  <tr>
+                    {columns.map((column) => (
+                      <th key={column} scope="col">
+                        {t(column)}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {data.rows.map((row) => (
                     <tr key={row.ip}>
-                      {columns.map((column, i) => (
-                        <td key={column} data-label={t(column)}>
-                          {values[i]}
-                        </td>
+                      {rowValues(row).map((value, i) => (
+                        <td key={columns[i]}>{value}</td>
                       ))}
                     </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <ul className="ssh-ip-list">
+              {data.rows.map((row) => {
+                const [address, ...fields] = rowValues(row);
+                return (
+                  <li key={row.ip}>
+                    {address}
+                    <dl>
+                      {fields.map((value, i) => (
+                        <div key={columns[i + 1]}>
+                          <dt>{t(columns[i + 1])}</dt>
+                          <dd>{value}</dd>
+                        </div>
+                      ))}
+                    </dl>
+                  </li>
+                );
+              })}
+            </ul>
             <Pagination
               current={data.page}
               pageSize={data.pageSize}
@@ -250,6 +293,11 @@ export default function SecurityPage() {
           <p>{t('noData')}</p>
         )}
       </Card>
+      {stats?.countries?.length ? (
+        <a className="ssh-caption" href="https://db-ip.com/" target="_blank" rel="noreferrer">
+          IP Geolocation by DB-IP
+        </a>
+      ) : null}
       <Card className="settings-content-card" title="Fail2ban">
         <dl className="ssh-metrics">
           <div>

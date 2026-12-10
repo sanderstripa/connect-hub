@@ -27,6 +27,14 @@ type Overview = {
 type IPRow = {
   ip: string;
   country: string;
+  info?: {
+    city?: string;
+    region?: string;
+    timeZone?: string;
+    asn?: number;
+    organization?: string;
+    network?: string;
+  };
   count: number;
   first: number;
   last: number;
