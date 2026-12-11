@@ -3616,6 +3616,8 @@
     "settings": "Ayarlar"
   },
   "connections": {
+    "keyListTitle": "Anahtarlar",
+    "inboundListTitle": "Gelen Bağlantılar",
     "keys": "Keys and clients",
     "shadowrocketHint": "Direct YAML subscription, as in Sudoku UI. Add the URL as a subscription in Shadowrocket. The panel must be reachable from your phone; HTTPS requires a trusted certificate.",
     "copyProfileURL": "Copy profile URL",
