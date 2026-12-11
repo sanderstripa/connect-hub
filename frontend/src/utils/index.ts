@@ -935,6 +935,10 @@ export class LanguageManager {
     const cookieName = languageCookieNames[scope];
     let lang = CookieManager.getCookie(cookieName);
     if (lang) return lang;
+    if (scope === 'panel' && window.X_UI_INITIAL_LANGUAGE) {
+      CookieManager.setCookie(cookieName, window.X_UI_INITIAL_LANGUAGE, 365);
+      return window.X_UI_INITIAL_LANGUAGE;
+    }
 
     if (scope === 'subscription') {
       const legacyLang = CookieManager.getCookie(languageCookieNames.panel);

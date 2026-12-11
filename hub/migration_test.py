@@ -52,6 +52,19 @@ class Migration(unittest.TestCase):
         m.system.assert_any_call('enable',m.SOURCE)
         m.system.assert_any_call('start',m.SOURCE)
 
+    def test_preflight_reads_actual_source_and_omits_only_counters(self):
+        result = m.preflight()
+        self.assertTrue(result['present']['inbounds'])
+        self.assertTrue(result['present']['clients'])
+        self.assertTrue(result['present']['statistics'])
+        self.assertFalse(result['present']['reality'])
+        m.run('local', include_statistics=False)
+        with m.read(m.DB) as db:
+            self.assertEqual(db.execute('select * from client_traffics').fetchone(),('test',0,0))
+            self.assertEqual(json.loads(db.execute('select settings from inbounds').fetchone()[0])['clients'][0]['id'],'fixed')
+        m.run('rollback')
+        self.assertEqual(m.inspect(m.DB)['ports'][0],31000)
+
     def test_unhealthy(self):
         m.health.side_effect=m.Blocked('unavailable')
         with self.assertRaises(m.Blocked):

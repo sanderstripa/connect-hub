@@ -6,21 +6,17 @@ import {
   Form,
   Input,
   Layout,
-  Menu,
-  Popover,
-  Space,
   Spin,
   message,
 } from 'antd';
 import {
   KeyOutlined,
   LockOutlined,
-  TranslationOutlined,
   UserOutlined,
 } from '@ant-design/icons';
 
 import { FormProvider, useForm } from 'react-hook-form';
-import { HttpUtil, LanguageManager } from '@/utils';
+import { HttpUtil } from '@/utils';
 import { FormField, rhfZodValidate } from '@/components/form/rhf';
 import { setMessageInstance } from '@/utils/messageBus';
 import { useTheme } from '@/hooks/useTheme';
@@ -30,6 +26,8 @@ import './LoginPage.css';
 type LoginForm = LoginFormValues;
 
 const basePath = window.X_UI_BASE_PATH || '';
+const loginHint = new URLSearchParams(window.location.hash.slice(1)).get('ch_login') || '';
+if (loginHint) window.history.replaceState(null, '', window.location.pathname + window.location.search);
 
 export default function LoginPage() {
   const { t } = useTranslation();
@@ -44,9 +42,8 @@ export default function LoginPage() {
   const [submitting, setSubmitting] = useState(false);
   const [twoFactorEnable, setTwoFactorEnable] = useState(false);
   const methods = useForm<LoginForm>({
-    defaultValues: { username: '', password: '', twoFactorCode: '' },
+    defaultValues: { username: loginHint.slice(0, 512), password: '', twoFactorCode: '' },
   });
-  const [lang, setLang] = useState<string>(() => LanguageManager.getLanguage());
 
   useEffect(() => {
     let cancelled = false;
@@ -71,13 +68,6 @@ export default function LoginPage() {
     }
   }, []);
 
-  const onLangChange = useCallback((next: string) => {
-    setLang(next);
-    LanguageManager.setLanguage(next);
-  }, []);
-
-
-
   const pageClass = useMemo(() => {
     const classes = ['login-app'];
     if (isDark) classes.push('is-dark');
@@ -85,54 +75,11 @@ export default function LoginPage() {
     return classes.join(' ');
   }, [isDark, isUltra]);
 
-  const langMenuItems = useMemo(
-    () =>
-      (LanguageManager.supportedLanguages as { value: string; name: string; icon: string }[]).map(
-        (l) => ({
-          key: l.value,
-          label: (
-            <Space size={8}>
-              <span aria-hidden="true">{l.icon}</span>
-              <span>{l.name}</span>
-            </Space>
-          ),
-        }),
-      ),
-    [],
-  );
-
   return (
     <ConfigProvider theme={antdThemeConfig}>
       {messageContextHolder}
       <Layout className={pageClass}>
         <Layout.Content className="login-content">
-          <div className="login-toolbar">
-            <Popover
-              rootClassName={isDark ? 'dark' : 'light'}
-              placement="bottomRight"
-              trigger="click"
-              styles={{ content: { padding: 4 } }}
-              content={
-                <Menu
-                  mode="vertical"
-                  selectable
-                  selectedKeys={[lang]}
-                  items={langMenuItems}
-                  onClick={({ key }) => onLangChange(key)}
-                  style={{ border: 'none', minWidth: 160 }}
-                />
-              }
-            >
-              <Button
-                shape="circle"
-                size="large"
-                className="toolbar-btn"
-                aria-label={t('pages.settings.language')}
-                icon={<TranslationOutlined aria-hidden />}
-              />
-            </Popover>
-          </div>
-
           <div className="login-wrapper">
             {!fetched ? (
               <div className="login-loading">

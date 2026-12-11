@@ -30,6 +30,9 @@ interface SubPageData {
 
 interface Window {
   X_UI_BASE_PATH?: string;
+  X_UI_INITIAL_THEME?: "light" | "dark";
+  X_UI_INITIAL_LANGUAGE?: "ru-RU" | "en-US";
+  X_UI_INITIAL_SETTINGS?: "tiles";
   X_UI_CUR_VER?: string;
   X_UI_DB_TYPE?: string;
   __SUB_PAGE_DATA__?: SubPageData;

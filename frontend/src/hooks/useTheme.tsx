@@ -116,9 +116,9 @@ const ThemeContext = createContext<{
 } | null>(null);
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
-  const [mode, setMode] = useState(() => parseThemeMode(readPreference(THEME_MODE_KEY)));
+  const [mode, setMode] = useState(() => parseThemeMode(readPreference(THEME_MODE_KEY) ?? window.X_UI_INITIAL_THEME ?? null));
   const [palette, setPalette] = useState(() => parsePalette(readPreference(PALETTE_KEY)));
-  const [settingsMenu, setSettingsMenu] = useState(() => parseSettingsMenu(readPreference(SETTINGS_MENU_KEY)));
+  const [settingsMenu, setSettingsMenu] = useState(() => parseSettingsMenu(readPreference(SETTINGS_MENU_KEY) ?? window.X_UI_INITIAL_SETTINGS ?? null));
   const media = useMemo(() => window.matchMedia(DARK_MEDIA_QUERY), []);
   const [systemDark, setSystemDark] = useState(media.matches);
   const isDark = mode === 'dark' || (mode === 'system' && systemDark);

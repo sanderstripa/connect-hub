@@ -32,19 +32,27 @@ register('setTheme',async theme=>{if(theme!=='light'&&theme!=='dark')throw new E
 register('rememberedServer',async()=>{
  try{const value=JSON.parse(await fs.promises.readFile(rememberedPath,'utf8'));const checked=credentials({...value,password:'validation'});return {host:checked.host,port:checked.port,username:checked.username};}catch{return null;}
 });
+let selectedKey=null;
+register('chooseKey',async()=>{const result=await dialog.showOpenDialog(window,{properties:['openFile']});if(result.canceled)return null;selectedKey=result.filePaths[0];return path.basename(selectedKey);});
 register('connect',async input=>{
  if(connectionBusy)throw Object.assign(new Error(),{code:'BUSY'});
  connectionRows=[];lastResult=null;
- const result=await connection.connect(input);
+ let privateKey;
+ if(input.authMethod==='key'){
+  if(!selectedKey)throw Object.assign(new Error(),{code:'INVALID_KEY'});
+  try{const stat=await fs.promises.stat(selectedKey);if(!stat.isFile()||stat.size>1024*1024)throw new Error();privateKey=await fs.promises.readFile(selectedKey);}catch{throw Object.assign(new Error(),{code:'INVALID_KEY'});}
+ }
+ try{const result=await connection.connect({...input,privateKey});
  const value={host:connection.secret.host,port:connection.secret.port,username:connection.secret.username};
  try{await fs.promises.mkdir(path.dirname(rememberedPath),{recursive:true});await fs.promises.writeFile(rememberedPath,JSON.stringify(value),{mode:0o600});}catch{}
  return result;
+ }finally{if(privateKey)privateKey.fill(0);selectedKey=null;}
 });
 register('install',async input=>{if(connectionBusy||busy)throw Object.assign(new Error(),{code:'BUSY'});const result=await connection.start(input);busy=true;lastResult=null;return result;});
 register('status',async()=>{const state=await connection.poll();busy=state.state==='running';if(state.state==='complete')lastResult=state;return state;});
 register('access',async()=>{lastResult=await connection.access();return lastResult;});
 register('qr',async()=>{if(!lastResult)throw new Error('No result');return QRCode.toDataURL(panelURL(lastResult.url),{width:176,margin:2,errorCorrectionLevel:'L',color:{dark:'#111213',light:'#ffffff'}});});
-register('open',async()=>{if(lastResult)await shell.openExternal(panelURL(lastResult.url));});
+register('open',async()=>{if(lastResult){const url=new URL(panelURL(lastResult.url));url.hash=new URLSearchParams({ch_login:lastResult.username}).toString();await shell.openExternal(url.href);}});
 register('copy',field=>{if(lastResult&&['url','username','password'].includes(field))clipboard.writeText(String(lastResult[field]));});
 let connectionRows=[],connectionBusy=false;
 async function withConnections(action){
@@ -85,7 +93,7 @@ register('saveConnections',async()=>{
  if(!file.canceled&&file.filePath)await fs.promises.writeFile(file.filePath,rows.map(row=>row.name+'\n'+row.url+(row.shadowrocketUrl?'\nYAML · Shadowrocket\n'+row.shadowrocketUrl:'')).join('\n\n')+'\n',{mode:0o600});
 });
 register('minimize',()=>window.minimize());
-register('maximize',()=>{if(window.isMaximized())window.unmaximize();else window.maximize();});
+
 register('close',()=>window.close());
 app.whenReady().then(async()=>{
  protocol.handle('ch-install',request=>{
@@ -96,7 +104,7 @@ app.whenReady().then(async()=>{
   return net.fetch(pathToFileURL(target).href);
  });
  session.defaultSession.setPermissionRequestHandler((_webContents,_permission,callback)=>callback(false));
- window=new BrowserWindow({width:1100,height:860,minWidth:900,minHeight:700,frame:false,show:process.env.CONNECT_HUB_UI_TEST!=='1',backgroundColor:'#0B0C0E',title:'Connect. Hub',icon:path.join(__dirname,'assets/icon.ico'),webPreferences:{preload:path.join(__dirname,'preload.cjs'),nodeIntegration:false,contextIsolation:true,sandbox:true,spellcheck:false,backgroundThrottling:false,offscreen:process.env.CONNECT_HUB_UI_TEST==='1'}});
+ window=new BrowserWindow({width:1100,height:860,minWidth:900,minHeight:700,frame:false,maximizable:false,show:process.env.CONNECT_HUB_UI_TEST!=='1',backgroundColor:'#0B0C0E',title:'Connect. Hub',icon:path.join(__dirname,'assets/icon.ico'),webPreferences:{preload:path.join(__dirname,'preload.cjs'),nodeIntegration:false,contextIsolation:true,sandbox:true,spellcheck:false,backgroundThrottling:false,offscreen:process.env.CONNECT_HUB_UI_TEST==='1'}});
  window.webContents.setWindowOpenHandler(()=>({action:'deny'}));
  window.webContents.on('will-navigate',(event,url)=>{if(url!==origin)event.preventDefault();});
  window.on('close',event=>{

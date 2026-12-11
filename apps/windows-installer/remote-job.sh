@@ -11,7 +11,7 @@ trap failed EXIT
 actual_update=0
 [[ ! -f /etc/connect-hub/.connect-hub-owned ]] || actual_update=1
 [[ $actual_update == "$CH_UPDATE" ]]
-export CONNECT_HUB_NONINTERACTIVE=1 CONNECT_HUB_LANGUAGE=$CH_LANGUAGE
+export CONNECT_HUB_NONINTERACTIVE=1 CONNECT_HUB_LANGUAGE=$CH_LANGUAGE CONNECT_HUB_INITIAL_THEME=${CH_THEME:-dark}
 export CONNECT_HUB_HOST=$CH_HOST CONNECT_HUB_DOMAIN=$CH_DOMAIN
 printf '%s' "$CH_BOOTSTRAP_B64" | base64 -d > "$job/bootstrap.sh"
 state installing
@@ -29,13 +29,28 @@ if os.environ['CH_UPDATE']=='0':
     if os.environ['CH_BBR']=='1':
         try:enable_bbr('/opt/connect-hub')
         except Exception:warnings.append('BBR_UNAVAILABLE')
+    if os.environ.get('CH_FAIL2BAN')=='1':
+        try:
+            from ssh_guard import install
+            install()
+        except Exception:warnings.append('FAIL2BAN_UNAVAILABLE')
     size=int(os.environ['CH_SWAP'])
     if not 0 <= size <= 32:raise SystemExit('Invalid swap size')
     if size:
         try:create_swap(size,'/opt/connect-hub')
         except Exception:warnings.append('SWAP_UNAVAILABLE')
+if os.environ.get('CH_MIGRATE')=='1':
+    import subprocess,sqlite3
+    env=dict(os.environ,CONNECT_HUB_MIGRATE_STATISTICS=os.environ.get('CH_MIGRATE_STATISTICS','1'))
+    migration=json.loads(subprocess.check_output([sys.executable,'-I','/opt/connect-hub/current/hub/migration.py','local'],env=env,text=True))
+    if migration.get('error'):raise SystemExit('Migration failed: '+migration['error'])
+    with sqlite3.connect('file:/etc/connect-hub/connect-hub.db?mode=ro',uri=True) as db:
+        username=db.execute('select username from users order by id limit 1').fetchone()[0]
+    warnings.append('MIGRATED_CREDENTIALS')
 values=dict(line.split('=',1)for line in (data/'initial-access.txt').read_text().splitlines() if '=' in line)
-for key in ('URL','USERNAME','PASSWORD'):
+if os.environ.get('CH_MIGRATE')=='1':
+    values.update(USERNAME=username,PASSWORD='')
+for key in ('URL',) if os.environ.get('CH_MIGRATE')=='1' else ('URL','USERNAME','PASSWORD'):
     if not values.get(key):raise SystemExit('Missing access result')
 url=urllib.parse.urlparse(values['URL'])
 if url.scheme not in ('http','https') or not url.hostname or url.username or url.password:raise SystemExit('Invalid panel address')

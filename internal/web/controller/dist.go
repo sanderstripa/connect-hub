@@ -6,6 +6,7 @@ import (
 	htmlpkg "html"
 	"io/fs"
 	"net/http"
+	"os"
 	"strings"
 	"time"
 
@@ -135,6 +136,15 @@ func serveDistPage(c *gin.Context, name string) {
 		nonceAttr = ` nonce="` + htmlpkg.EscapeString(nonce) + `"`
 	}
 	script := `<script data-cfasync="false"` + nonceAttr + `>window.X_UI_BASE_PATH="` + escapedBase + `"`
+	if theme := os.Getenv("CONNECT_HUB_INITIAL_THEME"); theme == "light" || theme == "dark" {
+		script += `;window.X_UI_INITIAL_THEME="` + theme + `"`
+	}
+	if lang := os.Getenv("CONNECT_HUB_INITIAL_LANGUAGE"); lang == "ru-RU" || lang == "en-US" {
+		script += `;window.X_UI_INITIAL_LANGUAGE="` + lang + `"`
+	}
+	if os.Getenv("CONNECT_HUB_INITIAL_SETTINGS") == "tiles" {
+		script += `;window.X_UI_INITIAL_SETTINGS="tiles"`
+	}
 	if name != "login.html" {
 		escapedVer := jsEscape.Replace(config.GetPanelVersion())
 		script += `;window.X_UI_CUR_VER="` + escapedVer + `"`
