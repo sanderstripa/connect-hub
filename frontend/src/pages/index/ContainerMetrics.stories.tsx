@@ -26,7 +26,7 @@ function ContainerMetricsPreview({ unavailable = false }: { unavailable?: boolea
           detail="18.46 MiB / 512 MiB"
           footLeft="Container"
           footRight="2 vCPU"
-          data={unavailable ? [] : [3.5, 3.6, 3.6]}
+          data={unavailable ? [] : [3.5, 3.6, 3.6].map((v, i) => ({ t: i * 2 + 1, v }))}
           isMobile={false}
         />
       </div>

@@ -836,3 +836,9 @@ body .ov-range-options.ant-select-dropdown .ant-select-item-option-selected:not(
 @media (max-width: 1100px) {
   .ov-dashboard-grid :is([data-widget='security'], [data-widget='keys']) { grid-column: span 2; }
 }
+
+.resource-chart { position: relative; min-width: 0; }
+.resource-chart svg { display: block; max-width: 100%; touch-action: pan-y; }
+.resource-chart svg text { font-size: 10px; fill: var(--text-secondary); }
+.resource-chart-grid { stroke: var(--border); stroke-dasharray: 2 4; }
+.resource-chart-tooltip { position: absolute; inset: 0 0 auto auto; z-index: 2; pointer-events: none; padding: 4px 6px; font-size: 11px; border-radius: 6px; background: var(--bg-card); color: var(--text-primary); border: 1px solid var(--border); }

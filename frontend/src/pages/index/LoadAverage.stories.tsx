@@ -47,7 +47,7 @@ function LoadAveragePreview({
             detail={`4 Cores / ${logicalPro} Threads`}
             footLeft="Avg 52%"
             footRight="Peak 89%"
-            data={[35, 52, 40, 62, 89, 72]}
+            data={[35, 52, 40, 62, 89, 72].map((v, i) => ({ t: i * 2 + 1, v }))}
             isMobile={isMobile}
             extraContent={<LoadAverage status={status} />}
           />

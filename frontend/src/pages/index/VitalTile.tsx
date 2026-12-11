@@ -1,10 +1,9 @@
-import { useId, useMemo } from 'react';
+import { useId } from 'react';
 import type { ReactNode } from 'react';
-import { Card, theme } from 'antd';
+import { Card } from 'antd';
 
-import { Sparkline } from '@/components/viz';
-import { useChartTheme } from '@/hooks/useTheme';
-import { mean, peak } from './useOverviewHistory';
+import ResourceChart from './ResourceChart';
+import type { ResourcePoint } from './useOverviewHistory';
 import OverviewRangeSelect from './OverviewRangeSelect';
 import type { OverviewRange } from './OverviewRangeSelect';
 
@@ -17,7 +16,7 @@ interface VitalTileProps {
   extraContent?: ReactNode;
   footLeft: ReactNode;
   footRight: ReactNode;
-  data: number[];
+  data: ResourcePoint[];
   isMobile: boolean;
   range?: OverviewRange;
   onRangeChange?: (range: OverviewRange) => void;
@@ -35,19 +34,10 @@ export default function VitalTile({
   footLeft,
   footRight,
   data,
-  isMobile,
   range = 2,
   onRangeChange = ignoreRangeChange,
 }: VitalTileProps) {
-  const { token } = theme.useToken();
-  const { isDark, colors } = useChartTheme();
   const labelId = useId();
-  const meanColor = token.colorTextTertiary;
-
-  const referenceLines = useMemo(
-    () => (data.length > 1 ? [{ y: mean(data), dash: '3 4', color: meanColor }] : []),
-    [data, meanColor],
-  );
 
   return (
     <Card
@@ -82,20 +72,7 @@ export default function VitalTile({
         <OverviewRangeSelect value={range} onChange={onRangeChange} />
       </div>
       <div className="ov-tile-chart">
-        <Sparkline
-          data={data}
-          height={extraContent ? 27 : isMobile ? 39 : 61}
-          strokeWidth={1.5}
-          fillOpacity={0}
-          presentation="dots"
-          showGrid={false}
-          showMarker={false}
-          valueMax={peak(data) > 0 ? null : 100}
-          stroke={isDark ? colors.chartSecondary : "#26272a"}
-          referenceLines={referenceLines}
-          yFormatter={(v) => `${v.toFixed(0)}%`}
-          name1={label}
-        />
+        <ResourceChart data={data} label={label} />
       </div>
     </Card>
   );

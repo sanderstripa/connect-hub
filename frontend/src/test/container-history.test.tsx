@@ -102,3 +102,14 @@ it('keeps live samples and skips legacy requests when the batched history is emp
   expect(result.current.series.netDown).toEqual([200]);
   expect(get.mock.calls.map((call) => call[0])).toEqual(['/panel/api/server/overviewHistory/720']);
 });
+
+it('preserves individual resource timestamps without inventing missing observations', async () => {
+  const obj = historyResponse();
+  obj.mem = [{ t: 1, v: 25 }, { t: 3, v: 75 }];
+  obj.cpu = [{ t: 2, v: 10 }];
+  const status = new Status({ unavailableMetrics: ['cpu', 'mem', 'swap', 'diskUsage'] });
+  get.mockResolvedValue({ success: true, obj });
+  const { result } = renderHook(() => useOverviewHistory(status, true));
+  await waitFor(() => expect(result.current.resources.mem).toEqual(obj.mem));
+  expect(result.current.resources.cpu).toEqual(obj.cpu);
+});

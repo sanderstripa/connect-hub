@@ -79,16 +79,9 @@ export default function ConnectionsWorkspace({
     <div className="connections-workspace">
       <aside id="connection-inbounds" className="inbound-browser" aria-label={t('menu.inbounds')}>
         <div className="inbound-browser-tools">
-          <strong>
-            {t('connections.inboundListTitle', t('menu.inbounds'))} · {inbounds.length}
-          </strong>
-          <Button
-            type="primary"
-            icon={<PlusOutlined aria-hidden />}
-            onClick={onAdd}
-            aria-label={t('connections.addInbound')}
-            title={t('connections.addInbound')}
-          />
+          <Button type="primary" block icon={<PlusOutlined aria-hidden />} onClick={onAdd}>
+            {t('connections.addInbound')}
+          </Button>
         </div>
         <div className="inbound-card-list">
           {visible.map((row) => {

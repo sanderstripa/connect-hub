@@ -21,7 +21,12 @@ const SERIES_KEYS = [
 
 export type OverviewSeriesKey = (typeof SERIES_KEYS)[number];
 
+const RESOURCE_KEYS = ['cpu', 'mem', 'swap', 'diskUsage'] as const;
+export type ResourceKey = (typeof RESOURCE_KEYS)[number];
+export interface ResourcePoint { t: number; v: number }
+
 export interface OverviewHistory {
+  resources: Record<ResourceKey, ResourcePoint[]>;
   series: Record<OverviewSeriesKey, number[]>;
   labels: string[];
 }
@@ -32,6 +37,7 @@ interface HistoryPoint {
 }
 
 interface HistoryWindow {
+  resources: Record<ResourceKey, ResourcePoint[]>;
   series: Record<OverviewSeriesKey, number[]>;
   times: number[];
   scope: string;
@@ -46,7 +52,7 @@ function emptySeries(): Record<OverviewSeriesKey, number[]> {
 }
 
 function emptyWindow(scope = '', bucketSeconds = 0): HistoryWindow {
-  return { series: emptySeries(), times: [], scope, bucketSeconds };
+  return { series: emptySeries(), times: [], scope, bucketSeconds, resources: { cpu: [], mem: [], swap: [], diskUsage: [] } };
 }
 
 function tailWindow<T>(values: T[]): T[] {
@@ -70,6 +76,21 @@ function sampleOf(status: Status): Record<OverviewSeriesKey, number> {
 
 // Older Connect Hub installations expose a per-metric history API, while the
 // new dashboard uses one batched endpoint. Preserve both wire contracts.
+function mergeResourcePoints(previous: HistoryWindow, next: HistoryWindow, responses: Map<OverviewSeriesKey, HistoryPoint[]>) {
+  for (const key of RESOURCE_KEYS) {
+    const scoped = key === 'cpu' || key === 'swap';
+    const same = previous.bucketSeconds === next.bucketSeconds && (!scoped || previous.scope === next.scope);
+    const archived = responses.get(key);
+    const live = same ? previous.resources[key] : [];
+    const latest = archived?.reduce((max, point) => Math.max(max, point.t), -Infinity) ?? -Infinity;
+    const values = new Map<number, ResourcePoint>();
+    for (const point of [...(archived ?? []), ...live.filter((point) => point.t > latest)]) {
+      if (Number.isFinite(point.t) && Number.isFinite(point.v) && point.v >= 0 && point.v <= 100) values.set(point.t, point);
+    }
+    next.resources[key] = tailWindow([...values.values()].sort((a, b) => a.t - b.t));
+  }
+}
+
 function mergeLegacyHistory(
   previous: HistoryWindow,
   responses: Map<OverviewSeriesKey, HistoryPoint[]>,
@@ -95,6 +116,7 @@ function mergeLegacyHistory(
       ...live,
     ]);
   }
+  mergeResourcePoints(previous, result, responses);
   return result;
 }
 
@@ -147,6 +169,7 @@ function mergeHistory(
     merged.series[key] =
       scoped && points.length === 0 ? [] : times.map((time) => byTime.get(time) ?? 0);
   }
+  mergeResourcePoints(previous, merged, responses);
   return merged;
 }
 
@@ -194,6 +217,7 @@ export function useOverviewHistory(
         : {
             ...previous,
             times: [...previous.times],
+            resources: { ...previous.resources },
             series: Object.fromEntries(
               SERIES_KEYS.map((key) => [key, [...previous.series[key]]]),
             ) as Record<OverviewSeriesKey, number[]>,
@@ -202,8 +226,18 @@ export function useOverviewHistory(
       if (previous.scope !== status.resourceScope) {
         next.series.cpu = [];
         next.series.swap = [];
+        next.resources.cpu = [];
+        next.resources.swap = [];
       }
-      next.times = tailWindow(next.times.concat(Math.floor(Date.now() / 1000)));
+      const timestamp = Math.floor(Date.now() / 1000);
+      next.times = tailWindow(next.times.concat(timestamp));
+      for (const key of RESOURCE_KEYS) {
+        const value = currentSample[key];
+        if (status.metricAvailable(key) && Number.isFinite(value) && value >= 0 && value <= 100) {
+          const points = next.resources[key].filter((point) => point.t !== timestamp);
+          next.resources[key] = tailWindow([...points, { t: timestamp, v: value }]);
+        }
+      }
       for (const key of SERIES_KEYS) {
         if (status.metricAvailable(key)) {
           next.series[key] = tailWindow(next.series[key].concat(currentSample[key]));
@@ -234,6 +268,7 @@ export function useOverviewHistory(
             responses.set(
               key,
               points
+                .filter((point) => point != null && point.t != null && point.v != null)
                 .map((point) => ({ t: Number(point.t), v: Number(point.v) }))
                 .filter((point) => Number.isFinite(point.t) && Number.isFinite(point.v)),
             );
@@ -263,6 +298,7 @@ export function useOverviewHistory(
               );
               if (!response?.success || !Array.isArray(response.obj)) return;
               const points = response.obj
+                .filter((point) => point != null && point.t != null && point.v != null)
                 .map((point) => ({ t: Number(point.t), v: Number(point.v) }))
                 .filter((point) => Number.isFinite(point.t) && Number.isFinite(point.v));
               if (points.length > 0) archived.set(key, points);
@@ -295,5 +331,5 @@ export function useOverviewHistory(
 
   const labels = useMemo(() => formatTimeAxis(trend.times), [trend.times]);
 
-  return useMemo(() => ({ series: trend.series, labels }), [trend.series, labels]);
+  return useMemo(() => ({ series: trend.series, resources: trend.resources, labels }), [trend.series, trend.resources, labels]);
 }

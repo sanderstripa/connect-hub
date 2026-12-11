@@ -51,7 +51,7 @@ import {
   StopOutlined,
   TagsOutlined,
   TeamOutlined,
-  UserOutlined,
+  AppstoreOutlined,
   UploadOutlined,
   UsergroupAddOutlined,
   UsergroupDeleteOutlined,
@@ -1085,6 +1085,7 @@ export default function ClientsPage({ embedded = false, explorer = false, inboun
         render: (_v, record) => (
           <ClientRowActions
             email={record.email}
+            compact={keyList}
             onShowQr={onShowQr}
             onShowInfo={onShowInfo}
             onResetTraffic={onResetTraffic}
@@ -1151,8 +1152,10 @@ export default function ClientsPage({ embedded = false, explorer = false, inboun
         key: 'email',
         width: 220,
         render: (_v, record) => (
-          <div className="email-cell">
-            <span className="email" title={record.email}>{explorer ? <button type="button" className="client-open" onClick={() => void onShowInfo(record.email)}>{keyList && <UserOutlined aria-hidden />}{record.email}</button> : record.email}</span>
+          <div className={keyList ? "key-identity" : undefined}>
+            {keyList && <span className="key-avatar"><AppstoreOutlined aria-hidden /></span>}
+            <div className="email-cell">
+            <span className="email" title={record.email}>{explorer ? <button type="button" className="client-open" onClick={() => void onShowInfo(record.email)}>{record.email}</button> : record.email}</span>
             {(record.subId || record.comment) && <span className="client-secondary">
             {record.subId && (
               <span className="sub" title={record.subId}>
@@ -1161,6 +1164,7 @@ export default function ClientsPage({ embedded = false, explorer = false, inboun
             )}
             <ClientCardComment comment={record.comment} className="sub" />
             </span>}
+            </div>
           </div>
         ),
       },
@@ -1292,11 +1296,12 @@ export default function ClientsPage({ embedded = false, explorer = false, inboun
     showTotal: (n: number) => `${n}`,
   };
 
-  const keyWidths = { email: 176, online: 106, enable: 78, traffic: 206, expiryTime: 118, actions: 164 };
+  const keyWidths = { email: 150, online: 82, enable: 66, traffic: 140, expiryTime: 86, actions: 100 };
   const compactColumns = Object.entries(keyWidths).flatMap(([key, width]) => {
     const column = columns.find(item => item.key === key);
     return column ? [{ ...column, width }] : [];
   });
+  const compactTableWidth = 36 + compactColumns.reduce((sum, column) => sum + column.width, 0);
   const keyOptions = columnOptions.filter(option => option.key in keyWidths);
   const showKeyColumn = (key: (typeof hiddenColumns)[number]) => !keyList || !hiddenColumns.includes(key);
   const rowSelection = {
@@ -1503,7 +1508,7 @@ export default function ClientsPage({ embedded = false, explorer = false, inboun
                       className={keyList ? 'key-list' : undefined}
                       title={
                         <div className="card-toolbar">
-                          {explorer && (keyList || isMobile) && <h3 className="mobile-keys-title">{keyList ? t('connections.keyListTitle', t('connections.keys')) : t('connections.keys')} ({keyList ? filtered : filteredClients.length})</h3>}
+                          {explorer && !keyList && isMobile && <h3 className="mobile-keys-title">{t('connections.keys')} ({filteredClients.length})</h3>}
                           {selectedRowKeys.length === 0 ? (
                             <Button
                               type="primary"
@@ -1824,14 +1829,14 @@ export default function ClientsPage({ embedded = false, explorer = false, inboun
                           dataSource={sortedClients}
                           loading={transitioning}
                           rowKey="email"
-                          rowSelection={rowSelection}
+                          rowSelection={keyList ? { ...rowSelection, columnWidth: 36 } : rowSelection}
                           rowClassName={(record) => {
                             const bucket = clientBucket(record);
                             return bucket === 'depleted' ? 'client-row-depleted' : bucket === 'expiring' ? 'client-row-expiring' : '';
                           }}
                           pagination={tablePagination}
                           size="small"
-                          scroll={{ x: explorer && inboundId !== undefined ? 880 : 'max-content', y: fitBodyHeight }}
+                          scroll={{ x: keyList ? compactTableWidth : 'max-content', y: fitBodyHeight }}
                           onChange={onTableChange}
                           locale={{
                             emptyText: (
@@ -1903,9 +1908,13 @@ export default function ClientsPage({ embedded = false, explorer = false, inboun
                                     />
                                     {!keyList && <span className={`client-status-dot is-${state}`} aria-hidden />}
                                     <span className="tag-name">{keyList ? (
-                                      <button type="button" className="client-open" onClick={() => void onShowInfo(row.email)}>
-                                        <UserOutlined aria-hidden />{row.email}
-                                      </button>
+                                      <span className="key-identity">
+                                        <span className="key-avatar"><AppstoreOutlined aria-hidden /></span>
+                                        <span className="key-mobile-identity">
+                                          <button type="button" className="client-open" onClick={() => void onShowInfo(row.email)}>{row.email}</button>
+                                          {row.subId && <span className="sub">{row.subId}</span>}
+                                        </span>
+                                      </span>
                                     ) : row.email}</span>
                                     {bucket === 'depleted' && (
                                       <Tag className="status-tag client-status is-depleted">
@@ -1918,7 +1927,7 @@ export default function ClientsPage({ embedded = false, explorer = false, inboun
                                       </Tag>
                                     )}
                                     <div className="card-actions">
-                                      {showKeyColumn('actions') && <Tooltip title={t('pages.clients.clientInfo')}>
+                                      {!keyList && showKeyColumn('actions') && <Tooltip title={t('pages.clients.clientInfo')}>
                                         <InfoCircleOutlined
                                           className="row-action-trigger"
                                           role="button"

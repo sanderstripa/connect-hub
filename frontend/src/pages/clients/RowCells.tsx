@@ -16,6 +16,7 @@ const ICON_BUTTON_STYLE = { fontSize: 16 } as const;
 
 interface ClientRowActionsProps {
   email: string;
+  compact?: boolean;
   onShowQr: (email: string) => void;
   onShowInfo: (email: string) => void;
   onResetTraffic: (email: string) => void;
@@ -30,6 +31,7 @@ interface ClientRowActionsProps {
 // object of every client whose counters moved; the page resolves the live row.
 export const ClientRowActions = memo(function ClientRowActions({
   email,
+  compact = false,
   onShowQr,
   onShowInfo,
   onResetTraffic,
@@ -38,7 +40,7 @@ export const ClientRowActions = memo(function ClientRowActions({
 }: ClientRowActionsProps) {
   const { t } = useTranslation();
   return (
-    <Space size={4}>
+    <Space size={compact ? 0 : 4}>
       <Tooltip title={t('pages.clients.qrCode')}>
         <Button
           size="small"
@@ -49,7 +51,7 @@ export const ClientRowActions = memo(function ClientRowActions({
           onClick={() => onShowQr(email)}
         />
       </Tooltip>
-      <Tooltip title={t('pages.clients.clientInfo')}>
+      {!compact && <Tooltip title={t('pages.clients.clientInfo')}>
         <Button
           size="small"
           type="text"
@@ -58,8 +60,8 @@ export const ClientRowActions = memo(function ClientRowActions({
           aria-label={t('pages.clients.clientInfo')}
           onClick={() => onShowInfo(email)}
         />
-      </Tooltip>
-      <Tooltip title={t('pages.inbounds.resetTraffic')}>
+      </Tooltip>}
+      {!compact && <Tooltip title={t('pages.inbounds.resetTraffic')}>
         <Button
           size="small"
           type="text"
@@ -68,7 +70,7 @@ export const ClientRowActions = memo(function ClientRowActions({
           aria-label={t('pages.inbounds.resetTraffic')}
           onClick={() => onResetTraffic(email)}
         />
-      </Tooltip>
+      </Tooltip>}
       <Tooltip title={t('edit')}>
         <Button
           size="small"

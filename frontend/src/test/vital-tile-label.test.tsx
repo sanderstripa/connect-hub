@@ -1,7 +1,5 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { render, screen } from '@testing-library/react';
-
-vi.mock('@/components/viz', () => ({ Sparkline: () => null }));
 
 import VitalTile from '@/pages/index/VitalTile';
 
@@ -17,7 +15,7 @@ describe('VitalTile', () => {
         detail="4 / 8T"
         footLeft="Avg 40%"
         footRight="Peak 90%"
-        data={[40, 47.2]}
+        data={[{ t: 1, v: 40 }, { t: 2, v: 47.2 }]}
         isMobile={false}
       />,
     );
@@ -43,7 +41,7 @@ describe('VitalTile', () => {
             <bdi>23%</bdi>
           </>
         }
-        data={[18, 23]}
+        data={[{ t: 1, v: 18 }, { t: 2, v: 23 }]}
         isMobile={false}
       />,
     );

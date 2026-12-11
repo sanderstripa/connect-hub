@@ -31,7 +31,7 @@ import ThroughputCard from './ThroughputCard';
 import SystemStrip from './SystemStrip';
 import DashboardGrid from './DashboardGrid';
 import SecurityCard from '@/pages/security/SecurityCard';
-import { mean, peak, useOverviewHistory } from './useOverviewHistory';
+import { mean, peak, useOverviewHistory, type ResourcePoint } from './useOverviewHistory';
 import type { OverviewRange } from './OverviewRangeSelect';
 import type { PanelUpdateInfo } from './PanelUpdateModal';
 const JsonEditor = lazy(() => import('@/components/form/JsonEditor'));
@@ -44,6 +44,10 @@ const XrayLogModal = lazy(() => import('./XrayLogModal'));
 const AmneziaWGLogModal = lazy(() => import('./AmneziaWGLogModal'));
 const VersionModal = lazy(() => import('./VersionModal'));
 import './IndexPage.css';
+
+function resourceSummary(points: ResourcePoint[], summarize: (values: number[]) => number, digits: number) {
+  return points.length ? summarize(points.map((point) => point.v)).toFixed(digits) + '%' : '—';
+}
 
 function metricFoot(label: string, value: string) {
   return (
@@ -252,13 +256,13 @@ export default function IndexPage() {
                       }
                       footLeft={metricFoot(
                         t('pages.index.avg'),
-                        `${mean(history.series.cpu).toFixed(0)}%`,
+                        `${resourceSummary(history.resources.cpu, mean, 0)}`,
                       )}
                       footRight={metricFoot(
                         t('pages.index.peak'),
-                        `${peak(history.series.cpu).toFixed(0)}%`,
+                        `${resourceSummary(history.resources.cpu, peak, 0)}`,
                       )}
-                      data={history.series.cpu}
+                      data={history.resources.cpu}
                       isMobile={isMobile}
                       range={historyRange}
                       onRangeChange={setHistoryRange}
@@ -272,13 +276,13 @@ export default function IndexPage() {
                       detail={`${SizeFormatter.sizeFormat(status.mem.current)} / ${SizeFormatter.sizeFormat(status.mem.total)}`}
                       footLeft={metricFoot(
                         t('pages.index.avg'),
-                        `${mean(history.series.mem).toFixed(0)}%`,
+                        `${resourceSummary(history.resources.mem, mean, 0)}`,
                       )}
                       footRight={metricFoot(
                         t('pages.index.peak'),
-                        `${peak(history.series.mem).toFixed(0)}%`,
+                        `${resourceSummary(history.resources.mem, peak, 0)}`,
                       )}
-                      data={history.series.mem}
+                      data={history.resources.mem}
                       isMobile={isMobile}
                       range={historyRange}
                       onRangeChange={setHistoryRange}
@@ -293,13 +297,13 @@ export default function IndexPage() {
                       detail={`${SizeFormatter.sizeFormat(status.swap.current)} / ${SizeFormatter.sizeFormat(status.swap.total)}`}
                       footLeft={metricFoot(
                         t('pages.index.avg'),
-                        `${mean(history.series.swap).toFixed(1)}%`,
+                        `${resourceSummary(history.resources.swap, mean, 1)}`,
                       )}
                       footRight={metricFoot(
                         t('pages.index.peak'),
-                        `${peak(history.series.swap).toFixed(0)}%`,
+                        `${resourceSummary(history.resources.swap, peak, 0)}`,
                       )}
-                      data={history.series.swap}
+                      data={history.resources.swap}
                       isMobile={isMobile}
                       range={historyRange}
                       onRangeChange={setHistoryRange}
@@ -311,9 +315,9 @@ export default function IndexPage() {
                       label={t('pages.index.storage')}
                       percent={status.disk.percent}
                       detail={`${SizeFormatter.sizeFormat(status.disk.current)} / ${SizeFormatter.sizeFormat(totalDisk)}`}
-                      footLeft={isMobile ? `${t('pages.index.avg')} ${mean(history.series.diskUsage).toFixed(1)}%` : `${t('pages.index.free')} ${SizeFormatter.sizeFormat(freeDisk)}`}
-                      footRight={isMobile ? `${t('pages.index.peak')} ${peak(history.series.diskUsage).toFixed(1)}%` : `${t('pages.index.avg')} ${mean(history.series.diskUsage).toFixed(1)}%`}
-                      data={history.series.diskUsage}
+                      footLeft={isMobile ? `${t('pages.index.avg')} ${resourceSummary(history.resources.diskUsage, mean, 1)}` : `${t('pages.index.free')} ${SizeFormatter.sizeFormat(freeDisk)}`}
+                      footRight={isMobile ? `${t('pages.index.peak')} ${resourceSummary(history.resources.diskUsage, peak, 1)}` : `${t('pages.index.avg')} ${resourceSummary(history.resources.diskUsage, mean, 1)}`}
+                      data={history.resources.diskUsage}
                       isMobile={isMobile}
                       range={historyRange}
                       onRangeChange={setHistoryRange}
