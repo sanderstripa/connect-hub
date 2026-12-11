@@ -153,6 +153,12 @@ if ((!update && service));then
   read -r -p '3X-UI обнаружена / detected. Перенести после установки? Migrate after setup? [y/N] ' migrate_legacy </dev/tty || migrate_legacy=no
  fi
  python3 "$target/hub/setup-wizard.py" --prefix "$prefix" --data "$data"
+ if [[ ${CONNECT_HUB_INITIAL_THEME:-light} =~ ^(light|dark)$ ]];then
+  initial_language=en-US
+  grep -qx 'CONNECT_HUB_LANGUAGE=ru' "$data/setup.env" && initial_language=ru-RU
+  printf 'CONNECT_HUB_INITIAL_THEME=%s\nCONNECT_HUB_INITIAL_LANGUAGE=%s\nCONNECT_HUB_INITIAL_SETTINGS=tiles\n' "${CONNECT_HUB_INITIAL_THEME:-light}" "$initial_language" > "$data/appearance.env"
+  chmod 600 "$data/appearance.env"
+ fi
  while IFS='=' read -r key value;do
   case $key in CONNECT_HUB_LANGUAGE|CONNECT_HUB_HOST|CONNECT_HUB_DOMAIN|CONNECT_HUB_ADDRESS_MODE) export "$key=$value";;esac
  done < "$data/setup.env"
@@ -235,6 +241,7 @@ Environment=XUI_NODE_TOKEN_KEY_FILE=$data/node_token_key.json
 Environment=CONNECT_HUB_INTEGRATIONS_DIR=$data/integrations
 Environment=CONNECT_HUB_NATIVE_INSTALL=1
 EnvironmentFile=-$data/panel.env
+EnvironmentFile=-$data/appearance.env
 EnvironmentFile=-$data/integrations.env
 Restart=on-failure
 RestartSec=5s

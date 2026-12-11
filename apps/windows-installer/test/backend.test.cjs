@@ -57,3 +57,32 @@ test('SSH hardware probe is a valid read-only shell program and supports arbitra
   }
  }finally{client.disconnect();await server.close();}
 });
+
+test('encrypted private key authentication works on a public-key-only SSH server',async()=>{
+ const {Server,utils}=require('ssh2');
+ const {generateKeyPairSync}=require('node:crypto');
+ const hostKey=generateKeyPairSync('rsa',{modulusLength:2048,privateKeyEncoding:{type:'pkcs1',format:'pem'},publicKeyEncoding:{type:'pkcs1',format:'pem'}}).privateKey;
+ const passphrase='test-only-passphrase';
+ const pair=generateKeyPairSync('rsa',{modulusLength:2048,privateKeyEncoding:{type:'pkcs1',format:'pem',cipher:'aes-256-cbc',passphrase},publicKeyEncoding:{type:'spki',format:'pem'}});
+ const publicKey=utils.parseKey(pair.privateKey,passphrase);
+ const pkcs8=require('node:crypto').createPrivateKey({key:pair.privateKey,passphrase}).export({type:'pkcs8',format:'pem',cipher:'aes-256-cbc',passphrase});
+ const server=new Server({hostKeys:[hostKey]},session=>{
+  session.on('error',()=>{});
+  session.on('authentication',ctx=>{
+   if(ctx.method!=='publickey'||ctx.username!=='lab'||!ctx.key.data.equals(publicKey.getPublicSSH()))return ctx.reject(['publickey']);
+   if(ctx.signature&&!publicKey.verify(ctx.blob,ctx.signature,ctx.hashAlgo))return ctx.reject(['publickey']);
+   ctx.accept();
+  });
+  session.on('ready',()=>session.on('session',accept=>accept().on('exec',(accept,_reject,req)=>{
+   const stream=accept();stream.resume();stream.write(req.command==='id -u'?'0\n':'CH_PRIVILEGED=1\nCH_RAM=1\n');stream.exit(0);stream.end();
+  })));
+ });
+ await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+ const client=new InstallerConnection({trustHost:async()=>true});
+ try{
+  const status=await client.connect({host:'127.0.0.1',port:server.address().port,username:'lab',authMethod:'key',privateKey:Buffer.from(pair.privateKey),passphrase});
+  assert.equal(status.ram,1);
+  const next=await client.connect({host:'127.0.0.1',port:server.address().port,username:'lab',authMethod:'key',privateKey:Buffer.from(pkcs8),passphrase});
+  assert.equal(next.ram,1);
+ }finally{client.disconnect();await new Promise(resolve=>server.close(resolve));}
+});

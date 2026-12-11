@@ -84,10 +84,13 @@ def schema(db, triggers=()):
     return result
 
 
-def inspect(src):
-    with read(src) as db, read(DB) as target:
-        triggers = {row[0] for row in target.execute("select sql from sqlite_master where type='trigger'")}
-        tables, supported = schema(db,triggers), schema(target,triggers)
+def inspect(src, source_only=False):
+    with contextlib.ExitStack() as stack:
+        db = stack.enter_context(read(src))
+        target = None if source_only else stack.enter_context(read(DB))
+        triggers = {row[0] for row in target.execute("select sql from sqlite_master where type='trigger'")} if target else set()
+        tables = schema(db,triggers)
+        supported = schema(target,triggers) if target else tables
         require({'users','settings','inbounds','client_traffics'} <= tables.keys(), 'Expected 3X-UI SQLite database')
         extra = [t for t in tables if not tables[t] <= supported.get(t, set())]
         require(not extra, 'Incompatible schema: ' + ', '.join(extra))
@@ -205,7 +208,108 @@ def record(job, meta, status):
     write(job/'status.json',json.dumps(meta).encode())
 
 
-def migrate(job, local):
+def local_preflight():
+    version = subprocess.check_output([LEGACY,'-v'],timeout=10,text=True).strip()
+    require(re.fullmatch(r'v?3\.1[12]\.\d+',version),'Unsupported 3X-UI version')
+    require(OLD.is_file() and not OLD.is_symlink(),'Missing x-ui.db')
+    for drop in state(SOURCE,'DropInPaths').split():
+        require(Path(drop).name=='10-xui-sandbox.conf' and all(
+            line.strip().startswith(('#','[Service]','ReadWritePaths=','ReadWriteDirectories=','SystemCallFilter=','SystemCallErrorNumber='))
+            for line in Path(drop).read_text().splitlines() if line.strip()),'Custom service overrides')
+    for f in ('/etc/default/x-ui','/etc/conf.d/x-ui','/etc/sysconfig/x-ui'):
+        if Path(f).exists():
+            require(not re.search(r'(?m)^\s*(?:export\s+)?(?:XUI_|NODE_TOKEN)',Path(f).read_text()),'Custom 3X-UI environment')
+    mode = state(SOURCE,'UnitFileState')
+    require(mode in ('enabled','disabled'),'Unsupported x-ui service')
+    return dict(version=version,active=state(SOURCE,'ActiveState')=='active',enabled=mode=='enabled')
+
+
+def preflight():
+    meta = local_preflight()
+    info = inspect(OLD, source_only=not DB.is_file())
+    # Only advertise categories that are actually present. Related settings
+    # travel as one dependency group; traffic counters may be omitted separately.
+    with read(OLD) as db:
+        tables = {r[0] for r in db.execute("select name from sqlite_master where type='table'")}
+        opts = dict(db.execute('select key,value from settings'))
+        template = json.loads(opts.get('xrayTemplateConfig') or '{}')
+        streams = [json.loads(row[0] or '{}') for row in db.execute('select stream_settings from inbounds')]
+        configured = bool(info['inbounds'])
+        clients = []
+        inbound_settings = [json.loads(row[0] or '{}') for row in db.execute('select settings from inbounds')]
+        for settings in inbound_settings:
+            clients.extend(settings.get('clients') or [])
+        has_clients = bool(clients or ('clients' in tables and db.execute('select 1 from clients limit 1').fetchone()))
+        certs = any(row.get('tlsSettings',{}).get('certificates') for row in streams)
+        limits = any(c.get('totalGB') or c.get('limitIp') for c in clients)
+        expiry = any(c.get('expiryTime') for c in clients)
+        for table, fields in [('inbounds',('total','expiry_time')),('clients',('total_gb','expiry_time')),('client_traffics',('total','expiry_time'))]:
+            cols = {r[1] for r in db.execute('select * from pragma_table_info(?)',(table,))}
+            for i, field in enumerate(fields):
+                if field in cols and db.execute('select 1 from '+table+' where '+field+' != 0 limit 1').fetchone():
+                    if i == 0: limits = True
+                    else: expiry = True
+        stats = any(db.execute('select 1 from '+table+' limit 1').fetchone()
+                    for table in ('client_traffics','outbound_traffics','inbounds') if table in tables)
+        present = dict(inbounds=configured,clients=has_clients,keys=has_clients or configured,transports=bool(streams),
+                       tls=bool(info['tls'] or certs),
+                       reality=any(row.get('realitySettings') for row in streams),
+                       subscriptions=bool(opts.get('subEnable','true')=='true'),limits=limits,
+                       expiry=expiry,statistics=stats,outbounds=bool(template.get('outbounds')),
+                       routing=bool(template.get('routing')),dns=bool(template.get('dns')),other=bool(opts))
+    return dict(version=meta['version'],present=present,requiresTargetValidation=not DB.is_file())
+
+
+def omit_statistics(path):
+    # Work solely on the private snapshot; never modify the live source.
+    with contextlib.closing(sqlite3.connect(path)) as db:
+        with db:
+            for table in ('inbounds','client_traffics','outbound_traffics'):
+                columns = {r[1] for r in db.execute('select * from pragma_table_info(?)',(table,))}
+                fields = [name for name in ('up','down','all_time') if name in columns]
+                if fields:
+                    db.execute('update '+table+' set '+','.join(name+'=0' for name in fields))
+
+
+def select_snapshot(path, fallback, omitted):
+    """Apply optional omissions only to the staged copy; core identities stay linked."""
+    require(set(omitted) <= {'statistics','limits','expiry','outbounds','routing','dns'}, 'Unknown migration category')
+    if 'statistics' in omitted:
+        omit_statistics(path)
+    with contextlib.closing(sqlite3.connect(path)) as db:
+        with db:
+            if 'limits' in omitted or 'expiry' in omitted:
+                for table in ('inbounds','clients','client_traffics'):
+                    columns = {r[1] for r in db.execute('select * from pragma_table_info(?)',(table,))}
+                    fields = set()
+                    if 'limits' in omitted:
+                        fields |= {'total','total_gb','limit_ip'}
+                    if 'expiry' in omitted:
+                        fields.add('expiry_time')
+                    fields &= columns
+                    if fields:
+                        db.execute('update '+table+' set '+','.join(name+'=0' for name in sorted(fields)))
+                for rowid, raw in db.execute('select rowid,settings from inbounds').fetchall():
+                    settings = json.loads(raw)
+                    for client in settings.get('clients') or []:
+                        for field in (('totalGB','limitIp') if 'limits' in omitted else ()) + (('expiryTime',) if 'expiry' in omitted else ()):
+                            if field in client:
+                                client[field] = 0
+                    db.execute('update inbounds set settings=? where rowid=?',(json.dumps(settings,separators=(',',':')),rowid))
+            template_fields = set(omitted) & {'outbounds','routing','dns'}
+            if template_fields:
+                # Routing and outbound tags are coupled. DNS can also reference them.
+                require(template_fields == {'outbounds','routing','dns'}, 'Xray template sections must be selected together')
+                with read(fallback) as default:
+                    row = default.execute("select value from settings where key='xrayTemplateConfig'").fetchone()
+                if row:
+                    db.execute("update settings set value=? where key='xrayTemplateConfig'",(row[0],))
+                else:
+                    db.execute("delete from settings where key='xrayTemplateConfig'")
+    return
+
+
+def migrate(job, local, include_statistics=True, omitted=()):
     meta = dict(id=job.name,time=int(time.time()),local=local,active=False,enabled=False)
     record(job,meta,'checking')
     before = job/'before'
@@ -216,21 +320,7 @@ def migrate(job, local):
     try:
         require(DB.is_file() and state(HUB,'ActiveState')=='active','Native SQLite installation required')
         if local:
-            version = subprocess.check_output([LEGACY,'-v'],timeout=10,text=True).strip()
-            require(re.fullmatch(r'v?3\.1[12]\.\d+',version),'Unsupported 3X-UI version')
-            meta['version'] = version
-            require(OLD.is_file() and not OLD.is_symlink(),'Missing x-ui.db')
-            for drop in state(SOURCE,'DropInPaths').split():
-                require(Path(drop).name=='10-xui-sandbox.conf' and all(
-                    line.strip().startswith(('#','[Service]','ReadWritePaths=','ReadWriteDirectories=','SystemCallFilter=','SystemCallErrorNumber='))
-                    for line in Path(drop).read_text().splitlines() if line.strip()),'Custom service overrides')
-            for f in ('/etc/default/x-ui','/etc/conf.d/x-ui','/etc/sysconfig/x-ui'):
-                if Path(f).exists():
-                    require(not re.search(r'(?m)^\s*(?:export\s+)?(?:XUI_|NODE_TOKEN)',Path(f).read_text()),'Custom 3X-UI environment')
-            meta['active'] = state(SOURCE,'ActiveState')=='active'
-            mode = state(SOURCE,'UnitFileState')
-            require(mode in ('enabled','disabled'),'Unsupported x-ui service')
-            meta['enabled'] = mode=='enabled'
+            meta.update(local_preflight())
             inspect(OLD)
         else:
             require(not OLD.exists() and state(SOURCE,'ActiveState')=='inactive','Use local migration on this host')
@@ -249,6 +339,10 @@ def migrate(job, local):
         snapshot(OLD if local else job/'upload.db',incoming/DB.name)
         if local and (OLD.parent/KEY).is_file():
             shutil.copyfile(OLD.parent/KEY,incoming/KEY)
+        exclusions = set(omitted) | ({'statistics'} if not include_statistics else set())
+        if exclusions:
+            select_snapshot(incoming/DB.name,before/DB.name,exclusions)
+        meta['omitted'] = sorted(exclusions)
         info = inspect(incoming/DB.name)
         for port in info['ports']:
             with socket.socket() as sock:
@@ -261,7 +355,11 @@ def migrate(job, local):
             host = '['+host+']'
         scheme = 'https' if info['tls'] else 'http'
         tail = ':'+str(info['ports'][0])+info['path']
-        write(incoming/'initial-access.txt',f'URL={scheme}://{host}{tail}\nLOCAL_URL={scheme}://127.0.0.1{tail}\n'.encode())
+        with read(incoming/DB.name) as db:
+            columns = {row[1] for row in db.execute('pragma table_info(users)')}
+            username = db.execute('select username from users order by id limit 1').fetchone()[0] if 'username' in columns else ''
+        require('\n' not in username and '\r' not in username, 'Invalid panel username')
+        write(incoming/'initial-access.txt',f'URL={scheme}://{host}{tail}\nLOCAL_URL={scheme}://127.0.0.1{tail}\nUSERNAME={username}\nPASSWORD=\n'.encode())
         replace(incoming)
         system('start',HUB)
         health(info)
@@ -291,7 +389,7 @@ def history():
     return [json.loads(p.read_bytes()) for p in sorted(ROOT.glob('*/status.json'),key=lambda p:p.stat().st_mtime_ns,reverse=True)]
 
 
-def run(action, job=None):
+def run(action, job=None, include_statistics=True, omitted=()):
     os.umask(0o077)
     ROOT.mkdir(mode=0o700,exist_ok=True)
     with (ROOT/'lock').open('a') as lock:
@@ -382,7 +480,7 @@ def run(action, job=None):
                 shutil.rmtree(job)
                 raise
         try:
-            migrate(job,action=='local')
+            migrate(job,action=='local',include_statistics,omitted)
         finally:
             (job/'upload.db').unlink(missing_ok=True)
         return {}
@@ -396,9 +494,12 @@ if __name__=='__main__':
     for sig in (signal.SIGTERM,signal.SIGINT,signal.SIGHUP):
         signal.signal(sig,interrupted)
     try:
+        if sys.argv[1]=='preflight':
+            print(json.dumps(preflight()))
+            sys.exit(0)
         token = sys.argv[2] if len(sys.argv)>2 else ''
         require(not token or re.fullmatch('[0-9a-f]{32}',token),'Invalid token')
-        print(json.dumps(run(sys.argv[1],ROOT/token if token else None)))
+        print(json.dumps(run(sys.argv[1],ROOT/token if token else None,include_statistics=os.environ.get('CONNECT_HUB_MIGRATE_STATISTICS','1')=='1',omitted=json.loads(os.environ.get('CONNECT_HUB_MIGRATE_OMITTED','[]')))))
     except Exception as error:
         print(json.dumps(dict(error=str(error) if isinstance(error,Blocked) else type(error).__name__)))
         sys.exit(1)

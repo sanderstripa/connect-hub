@@ -106,3 +106,25 @@ footer{background:var(--surface-raised)}
 @media(max-width:980px){.layout{grid-template-columns:170px minmax(0,1fr)}aside{padding:24px 12px}main,main:has(#advanced-editor:not([hidden])){padding:18px}main>section{padding:22px}.wordmark{font-size:21px}}
 @media(max-width:760px){.layout{grid-template-columns:145px minmax(0,1fr)}main>section{padding:16px}.result-grid{grid-template-columns:1fr}.qr img{width:112px}.server-fields{grid-template-columns:minmax(0,1fr) 84px}}
 @media(prefers-reduced-motion:reduce){button,.toggle span:after,.editor-field input[type=checkbox]::before{transition:none}.spinner,.activity i{animation:none}}
+
+/* Installer Update: shared palette, single work surface and horizontal navigation. */
+.layout{display:flex;flex-direction:column;height:calc(100vh - 64px);min-height:0;grid-template-columns:none}
+.layout>nav{flex:none;padding:18px 28px 0;background:var(--bg)}
+#steps{display:flex;align-items:center;justify-content:center;gap:12px;margin:0;padding:0;list-style:none}
+#steps li{display:flex;align-items:center;gap:8px;padding:0;margin:0;background:none!important;white-space:nowrap}
+#steps li+li::before{content:'';width:clamp(16px,3vw,48px);height:1px;background:var(--border-strong);margin-right:6px}
+#steps li span{flex:none}
+main,main:has(#advanced-editor:not([hidden])){flex:1;overflow-y:auto;min-height:0;width:100%;padding:26px 34px 34px;background:var(--bg)}
+main>section{background:none;border:0;border-radius:0;padding:0;min-height:0;margin:0 auto;max-width:760px}
+#connection{max-width:590px}#connections,#create-connection{max-width:960px}
+#connection h1,#configuration h1,#progress h1,#result h1{font-size:34px}
+#open-panel{width:100%;margin-top:24px;background:var(--primary);color:var(--inverse)!important}
+#open-panel:hover{background:var(--primary-hover)}
+#manage-connections{margin-top:12px}
+#connection-form>label,#connection-form>div{margin-bottom:14px}
+#ssh-key-name{flex:1}
+@media(max-width:760px){#steps{gap:6px}#steps li+li::before{width:10px;margin-right:2px}main{padding:20px}}
+
+#operation-status{text-align:left;list-style:none;padding:0;margin:24px 0 0;color:var(--muted)}#operation-status li{padding:7px 0}
+
+.migration-item{display:grid;grid-template-columns:20px minmax(0,1fr) auto;align-items:center;gap:10px;border-bottom:1px solid var(--border);padding:5px;margin:0}.migration-item input{width:16px;height:16px}.migration-item span,.migration-item small{margin:0}.migration-item:has(input:disabled){opacity:.7}#clean-install{margin-top:12px}

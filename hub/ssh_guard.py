@@ -147,7 +147,7 @@ def install():
     if not ports:
         raise ValueError('SSH ports unavailable')
     apply(dict(enabled='true', backend='systemd', port=','.join(ports),
-               maxretry=5, findtime=1800, bantime=2592000))
+               maxretry=5, findtime=1800, bantime=2592000, **{'bantime.increment':'true'}))
     service('enable')
     service('start')
 
