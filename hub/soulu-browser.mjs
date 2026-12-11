@@ -60,6 +60,11 @@ try{
     await keys.getByRole('heading', {name:/Active keys/}).waitFor();
     await keys.locator('.ov-keys-count').waitFor();
     assert.equal(await page.locator('.ov-state-dot').count(),0);
+    const chart = page.locator('.ov-tile .resource-chart');
+    assert.equal(await chart.count(),4);
+    for (const resource of await chart.all()) {
+     assert.deepEqual(await resource.locator('svg g text').allTextContents(), ['100%','75%','50%','25%','0%']);
+    }
     const grid=page.locator('.ov-dashboard-grid');
     const order=()=>grid.locator('.ov-widget').evaluateAll(nodes=>nodes.map(n=>n.dataset.widget));
     const defaults=['cpu','memory','keys','security','swap','disk','traffic'];
@@ -109,6 +114,15 @@ try{
 
     await page.locator('.inbound-card').filter({hasText:'Other inbound'}).click();
     const other = page.locator('#connection-keys .ant-table-row').filter({hasText:'other-phone'});
+    await other.waitFor();
+    assert.equal(await other.locator('.key-avatar').count(),1);
+    assert.equal(await other.getByRole('button',{name:'QR Code',exact:true}).count(),1);
+    assert.equal(await other.getByRole('button',{name:'Edit',exact:true}).count(),1);
+    assert.equal(await other.getByRole('button',{name:'Delete',exact:true}).count(),1);
+    assert.equal(await page.locator('.inbound-browser-tools button').count(),1);
+    assert.ok((await page.locator('.inbound-browser-tools button').innerText()).trim());
+    const table = page.locator('.key-list .ant-table-body');
+    assert.ok(await table.evaluate(el=>el.scrollWidth <= el.clientWidth + 1),'Key table fits a standard desktop viewport');
     await other.locator('.client-open').click();
     const otherInfo = page.locator('.client-info-surface');
     const passwordField = otherInfo.locator('.client-info-field').filter({has: page.getByText('Password',{exact:true})});

@@ -229,8 +229,8 @@ export function useOverviewHistory(
         next.resources.cpu = [];
         next.resources.swap = [];
       }
-      const timestamp = Math.floor(Date.now() / 1000);
-      next.times = tailWindow(next.times.concat(timestamp));
+      const timestamp = Date.now() / 1000;
+      next.times = tailWindow(next.times.concat(Math.floor(timestamp)));
       for (const key of RESOURCE_KEYS) {
         const value = currentSample[key];
         if (status.metricAvailable(key) && Number.isFinite(value) && value >= 0 && value <= 100) {
