@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useEffectEvent, useState } from 'react';
 import { Alert, Button, Card, Flex, Modal } from 'antd';
 import { HttpUtil } from '@/utils';
 
@@ -30,7 +30,11 @@ export default function Migration() {
       setNotice(String(e));
     } finally { setBusy(false); }
   }
-  useEffect(() => { void run('status'); }, []);
+  const refresh = useEffectEvent(() => { void run('status'); });
+  useEffect(() => {
+    const timer = window.setTimeout(() => refresh(), 0);
+    return () => window.clearTimeout(timer);
+  }, []);
   const last = state.history?.find(item => !['blocked', 'rolled-back'].includes(item.status));
   const confirm = (action: string, title: string) => modal.confirm({
     title, okText: 'Продолжить', cancelText: 'Отмена', okButtonProps: { danger: true },

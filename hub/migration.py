@@ -1,6 +1,7 @@
 """Native systemd installations. Never modify the source database."""
 import contextlib
 import fcntl
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -62,10 +63,18 @@ def snapshot(src, dst):
         out.execute('pragma journal_mode=delete')
 
 
+# Exact update triggers from MHSanaei/3x-ui v3.12.0 (0ed4e03).
+# The Hub migrator recreates them after upgrading the snapshot.
+V312_TRIGGERS = {
+    'snapshot_revision_inbounds_update': '4225d73485d96d60e5cd66ed5bd980eb74444814d964d39ecb70f165d555d788',
+    'snapshot_revision_clients_update': 'a7776bf8e9600c1533fe2a311ba4b7c22e0b6205ce123d7ee586cba57b28fb40',
+}
+
+
 def schema(db, triggers=()):
     result = {}
     for name, kind, sql in db.execute("select name,type,sql from sqlite_master where name not like 'sqlite_%'"):
-        if kind == 'trigger' and sql in triggers:
+        if kind == 'trigger' and (sql in triggers or V312_TRIGGERS.get(name) == hashlib.sha256(sql.encode()).hexdigest()):
             continue
         require(kind in ('table', 'index') and 'VIRTUAL TABLE' not in sql.upper(), 'Unsupported SQL objects')
         if kind == 'table':

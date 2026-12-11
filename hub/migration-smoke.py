@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run in a disposable directory containing legacy (3.11.0), panel and bin/xray-linux-amd64 + geodata."""
+"""Run in a disposable directory containing stable312 (3.12.0) or MIGRATION_SOURCE_BINARY, panel and bin/xray-linux-amd64 + geodata."""
 import contextlib
 import http.cookiejar
 import http.server
@@ -88,7 +88,7 @@ with tempfile.TemporaryDirectory(prefix='chr-') as name, contextlib.ExitStack() 
     panel_port = free_port()
     base = f'http://127.0.0.1:{panel_port}/test/'
     password = secrets.token_hex(24)
-    binary = str(candidate / 'legacy')
+    binary = str(candidate / os.environ.get('MIGRATION_SOURCE_BINARY','stable312'))
     subprocess.run([binary, 'setting', '-username', 'test', '-password', password,
                     '-port', str(panel_port), '-listenIP', '127.0.0.1',
                     '-webBasePath', '/test/'], cwd=tmp, env=env, check=True,

@@ -112,6 +112,8 @@ try:
  assert run('sudo','systemctl','is-active','connect-hub').stdout.strip()=='active'
  assert run('sudo','cat','/etc/connect-hub/initial-access.txt').stdout!=access
  print('PASS: ordinary menu uninstall retains all data, then a clean reinstall succeeds without importing it',flush=True)
+ if __import__('os').environ.get('RUNNER_ENVIRONMENT') == 'github-hosted':
+  subprocess.run(['python3',str(root/'hub/migration-systemd.py')],check=True)
 finally:
  run('sudo','systemctl','stop','connect-hub',check=False)
 
