@@ -6,6 +6,7 @@ import { HttpUtil } from '@/utils';
 type Policy = { maxretry: number; findtime: number; bantime: number; increment: boolean };
 type State = Policy & {
   error?: string;
+  now: number;
   installed: boolean;
   version: string;
   active: boolean;
@@ -123,17 +124,17 @@ export function Guard({ state: s, error, busy, send, select, ip, setIP, open, se
         <Modal title="SSH · IP-адреса" open={open} footer={null} onCancel={() => setOpen(false)}>
           <Flex vertical gap={12}>
             {warning}
-            <Input placeholder="IPv4 / IPv6" value={ip} onChange={e => setIP(e.target.value)} />
+            <Input aria-label="IP" placeholder="IPv4 / IPv6" value={ip} onChange={e => setIP(e.target.value)} />
             {entry && <div>Серверное время · {entry.start} — {entry.end || 'бессрочно'}
-              {entry.expiry !== null && <div>Осталось ≈ {Math.max(0, Math.ceil((entry.expiry - Date.now()/1000)/60))} мин.</div>}
+              {entry.expiry !== null && <div>Осталось ≈ {Math.max(0, Math.ceil((entry.expiry - s.now)/60))} мин.</div>}
             </div>}
             {address && <Flex gap={8} wrap="wrap">
               {entry ? button('unban','Разблокировать') : !trusted && button('ban','Заблокировать')}
               {trusted ? button('untrust','Убрать из доверенных') : button('trust','Доверять')}
             </Flex>}
-            <Select showSearch placeholder="Действующие блокировки" value={undefined} onChange={(v: string) => setIP(v)}
+            <Select aria-label="Блокировки" showSearch placeholder="Действующие блокировки" value={undefined} onChange={(v: string) => setIP(v)}
               options={Object.keys(s.bans).map(value => ({ value, label: value }))} />
-            <Select showSearch placeholder="Доверенные адреса" value={undefined} onChange={(v: string) => setIP(v)}
+            <Select aria-label="Доверенные IP" showSearch placeholder="Доверенные адреса" value={undefined} onChange={(v: string) => setIP(v)}
               options={s.trusted.map(value => ({ value, label: value }))} />
           </Flex>
         </Modal>

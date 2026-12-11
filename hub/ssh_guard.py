@@ -39,7 +39,16 @@ def live():
 
 
 def enabled():
-    for line in client('status').splitlines():
+    # systemd reports active before the control socket accepts requests.
+    for attempt in range(30):
+        try:
+            listing = client('status')
+            break
+        except RuntimeError:
+            if attempt == 29:
+                raise
+            time.sleep(0.2)
+    for line in listing.splitlines():
         if 'Jail list:' in line:
             return 'sshd' in [j.strip() for j in line.split('Jail list:')[1].split(',')]
     raise ValueError('Cannot read jail list')
@@ -62,7 +71,7 @@ def status():
         return dict(installed=False)
     active = live()
     ssh = active and enabled()
-    state = dict(installed=True, version=client('-V'), active=active, ssh=ssh,
+    state = dict(now=int(time.time()), installed=True, version=client('-V'), active=active, ssh=ssh,
                  auto=service('is-enabled') == 'enabled', trusted=[], bans={})
     if ssh:
         def get(key, *extra):
