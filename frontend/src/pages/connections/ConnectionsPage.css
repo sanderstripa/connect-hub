@@ -329,8 +329,9 @@ body .connections-page .connections-pane .key-list .ant-table-tbody > tr.ant-tab
   .connections-pane .key-list.ant-card { padding: 0 10px 8px; }
 }
 
-.connections-workspace .inbound-browser-tools { display: grid; max-width: none; }
-.connections-page.is-dark .inbound-browser .inbound-browser-tools > .ant-btn-primary:not(:disabled) { background: #fff; color: #171717; border-color: #fff; }
+.connections-workspace .inbound-browser-tools { display: grid; grid-template-columns: minmax(0, 1fr); justify-content: stretch; max-width: none; }
+.connections-workspace .inbound-browser-tools > .ant-btn { width: 100%; justify-content: center; }
+html[data-mode='dark'] body .connections-page .inbound-browser .inbound-browser-tools > .ant-btn-primary:not(:disabled) { background: #fff; color: #171717; border-color: #fff; }
 .connections-pane .key-list .card-toolbar { justify-content: flex-start; }
 .key-list .key-identity { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .key-list .key-avatar { flex: none; width: 32px; height: 32px; display: grid; place-items: center; border-radius: 8px; background: color-mix(in srgb, var(--accent) 10%, var(--bg-card)); color: var(--text-secondary); }
