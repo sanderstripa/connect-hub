@@ -28,6 +28,12 @@ jobs:
       - run: python3 hub/wizard-smoke.py
       - name: Opt-in BBR and additional swap on this disposable VM only
         run: sudo --preserve-env=GITHUB_ACTIONS,RUNNER_ENVIRONMENT python3 -B hub/system-options-smoke.py
+  ssh-guard:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - run: sudo apt-get update && sudo apt-get install -y openssh-server && sudo systemctl start ssh
+      - run: sudo --preserve-env=GITHUB_ACTIONS,RUNNER_ENVIRONMENT python3 -B hub/ssh-guard-smoke.py
   container:
     if: ${{ !inputs.release_check && !inputs.runtime_artifact_run }}
     runs-on: ubuntu-24.04

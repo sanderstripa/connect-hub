@@ -1,3 +1,4 @@
+import { Guard, useGuard } from './Guard';
 import { useState } from 'react';
 import { CopyOutlined, SafetyOutlined } from '@ant-design/icons';
 import {
@@ -36,6 +37,7 @@ export default function SecurityPage() {
   const [filters, setFilters] = useState(initialFilters);
   const [messageApi, messageContext] = message.useMessage();
   const { data, isPending, isError } = useSecurityDetails(filters);
+  const guard = useGuard();
   const stats = data?.stats;
   const fail2ban = stats?.fail2ban;
   const number = new Intl.NumberFormat(i18n.language);
@@ -131,7 +133,7 @@ export default function SecurityPage() {
       count(row.count),
       timestamp(row.first),
       timestamp(row.last),
-      blockTag(row.blocked),
+      <div key="guard">{blockTag(row.blocked)}{guard.state?.ssh && <Button size="small" onClick={() => guard.select(row.ip)}>Fail2ban</Button>}</div>,
     ];
   }
 
@@ -299,6 +301,7 @@ export default function SecurityPage() {
         </a>
       ) : null}
       <Card className="settings-content-card" title="Fail2ban">
+        <Guard {...guard} />
         <dl className="ssh-metrics">
           <div>
             <dt>{t('sshSecurity.installed')}</dt>

@@ -18,7 +18,7 @@ with tempfile.TemporaryDirectory(prefix='hub-wizard-') as raw:
         env={**os.environ,'CONNECT_HUB_HOST':'127.0.0.1'}
         for key in ['CONNECT_HUB_NONINTERACTIVE','CONNECT_HUB_LANGUAGE','CONNECT_HUB_INTRO_SHOWN','CONNECT_HUB_DOMAIN']:env.pop(key,None)
         os.execvpe('sudo',['sudo','env','-u','CONNECT_HUB_LANGUAGE','-u','CONNECT_HUB_NONINTERACTIVE','-u','CONNECT_HUB_DOMAIN','-u','CONNECT_HUB_INTRO_SHOWN','CONNECT_HUB_HOST=127.0.0.1','python3','-B',str(root/'hub/setup-wizard.py'),'--prefix',str(state/'app'),'--data',str(data)],env)
-    answers=[('English [1]:','1\n'),('Включить BBR?','n\n'),('swap-файл:','0\n'),('Адрес панели:','1\n')]
+    answers=[('English [1]:','1\n'),('Включить BBR?','n\n'),('swap-файл:','0\n'),("Установить Fail2ban","n\n"),('Адрес панели:','1\n')]
     output='';answered=set();status=None;deadline=time.monotonic()+45
     try:
         while time.monotonic()<deadline:
@@ -37,7 +37,7 @@ with tempfile.TemporaryDirectory(prefix='hub-wizard-') as raw:
         else:raise AssertionError('Wizard did not finish; answered prompts: '+str(answered))
         if status is None:_,status=os.waitpid(pid,0)
         assert os.waitstatus_to_exitcode(status)==0,output[-2000:]
-        assert {0,2,3}<=answered,output[-2000:]
+        assert {0,2,4}<=answered,output[-2000:]
         saved=json.loads(subprocess.check_output(['sudo','cat',str(data/'setup.json')],text=True))
         assert saved['language']=='ru' and saved['addressMode']=='ip' and saved['host']=='127.0.0.1'
         assert saved['hardware']['cpus']>=1 and saved['hardware']['ramGB']>0

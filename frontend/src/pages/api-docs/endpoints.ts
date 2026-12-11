@@ -534,6 +534,12 @@ export const sections: readonly Section[] = [
           'Read SSH login failure and Fail2ban statistics using a panel session. Use mode=overview for the 24-hour widget, or period, tablePeriod, ip, blocked, sort and page for detailed statistics.',
       },
       {
+        method: 'POST',
+        path: '/panel/hub/api/security/fail2ban',
+        summary:
+          'Native admin session and CSRF required. JSON action: status, install, remove, start, stop, restart, enable, disable, protect, unprotect, save, ban, unban, trust or untrust. IP operations take ip. Ban and remove require confirm=true. Save takes maxretry, findtime and bantime in seconds (-1 for permanent bans), and boolean increment.',
+      },
+      {
         method: 'GET',
         path: '/panel/hub/api/sudoku/inbounds',
         summary:

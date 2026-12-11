@@ -39,6 +39,38 @@ try:
  assert menu_status.returncode==0,menu_status.stderr[-2000:]
  print('PASS: actual HTTPS, SAN verification using the explicit test certificate, own renewal timer and readable installer summary',flush=True)
  print('PASS: native systemd service runs as root, matching upstream 3x-ui',flush=True)
+ if __import__('os').environ.get('RUNNER_ENVIRONMENT') == 'github-hosted':
+  import http.cookiejar, urllib.parse
+  run('sudo','apt-get','update')
+  run('sudo','apt-get','install','-y','openssh-server')
+  run('sudo','systemctl','start','ssh')
+  jar=http.cookiejar.CookieJar()
+  session=urllib.request.build_opener(urllib.request.ProxyHandler({}),urllib.request.HTTPSHandler(context=context),urllib.request.HTTPCookieProcessor(jar))
+  def api(path, body=None, token=None):
+   headers={'X-CSRF-Token':token} if token else {}
+   if path=='login':
+    data=urllib.parse.urlencode(body).encode()
+   elif body is not None:
+    data=json.dumps(body).encode()
+    headers['Content-Type']='application/json'
+   else:data=None
+   req=urllib.request.Request(credentials['LOCAL_URL']+path,data,headers)
+   with session.open(req,timeout=180) as resp:
+    response=json.load(resp)
+    assert response['success'],path
+    return response.get('obj')
+  api('login',dict(username=credentials['USERNAME'],password=credentials['PASSWORD']),api('csrf-token'))
+  token=api('csrf-token')
+  def manage(action,**params):
+   result=api('panel/hub/api/security/fail2ban',dict(action=action,**params),token)
+   assert 'error' not in result,result
+   return result
+  assert manage('install')['ssh']
+  ip='192.0.2.55'
+  assert ip in manage('ban',ip=ip,confirm=True)['bans']
+  assert api('panel/hub/api/security?mode=overview')['fail2ban']['current']>=1
+  assert ip not in manage('unban',ip=ip)['bans']
+  print('PASS: authenticated native Fail2ban installation, ban, overview and unban',flush=True)
  run('sudo','mkdir','-p','/opt/connect-hub/tls/manual-test')
  run('sudo','cp','/opt/connect-hub/tls/fullchain.pem','/opt/connect-hub/tls/manual-test/fullchain.pem')
  run('sudo','cp','/opt/connect-hub/tls/privkey.pem','/opt/connect-hub/tls/manual-test/privkey.pem')
