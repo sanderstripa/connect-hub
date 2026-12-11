@@ -25,6 +25,9 @@ func manageMigration(c *gin.Context) {
 		return
 	}
 	action := c.Query("action")
+	if action != "preview" && c.Request.ContentLength != 0 {
+		c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, 4096)
+	}
 	args := []string{"/usr/bin/python3", "-I", filepath.Join(filepath.Dir(file), "hub", "migration.py"), action}
 	async := false
 	switch action {
