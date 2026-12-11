@@ -34,6 +34,7 @@ export default function VitalTile({
   footLeft,
   footRight,
   data,
+  isMobile,
   range = 2,
   onRangeChange = ignoreRangeChange,
 }: VitalTileProps) {
@@ -72,7 +73,7 @@ export default function VitalTile({
         <OverviewRangeSelect value={range} onChange={onRangeChange} />
       </div>
       <div className="ov-tile-chart">
-        <ResourceChart data={data} label={label} />
+        <ResourceChart data={data} label={label} height={isMobile ? (extraContent ? 66 : 78) : 98} />
       </div>
     </Card>
   );

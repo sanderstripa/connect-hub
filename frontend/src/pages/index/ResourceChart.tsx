@@ -2,13 +2,12 @@ import { useId, useLayoutEffect, useRef, useState } from 'react';
 import type { ResourcePoint } from './useOverviewHistory';
 
 const TICKS = [100, 75, 50, 25, 0];
-const HEIGHT = 98;
+const DEFAULT_HEIGHT = 98;
 const TOP = 8;
-const BOTTOM = 78;
 const LEFT = 34;
 const timeLabel = (t: number) => new Date(t * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
-export default function ResourceChart({ data, label }: { data: ResourcePoint[]; label: string }) {
+export default function ResourceChart({ data, label, height = DEFAULT_HEIGHT }: { data: ResourcePoint[]; label: string; height?: number }) {
   const gradient = useId();
   const container = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(260);
@@ -21,18 +20,19 @@ export default function ResourceChart({ data, label }: { data: ResourcePoint[]; 
     observer.observe(el);
     return () => observer.disconnect();
   }, []);
+  const bottom = height - 20;
   const right = width - 8;
   const first = data[0];
   const last = data[data.length - 1];
   const span = last && first ? last.t - first.t : 0;
   const x = (point: ResourcePoint) => span > 0 ? LEFT + (point.t - first.t) / span * (right - LEFT) : right;
-  const y = (value: number) => BOTTOM - value / 100 * (BOTTOM - TOP);
+  const y = (value: number) => bottom - value / 100 * (bottom - TOP);
   const line = data.map((point, i) => (i ? 'L' : 'M') + x(point) + ',' + y(point.v)).join(' ');
-  const area = first && last && data.length > 1 ? line + ' L' + x(last) + ',' + BOTTOM + ' L' + x(first) + ',' + BOTTOM + ' Z' : '';
+  const area = first && last && data.length > 1 ? line + ' L' + x(last) + ',' + bottom + ' L' + x(first) + ',' + bottom + ' Z' : '';
   const selected = active == null ? undefined : data[Math.min(active, data.length - 1)];
   return (
     <div ref={container} className="resource-chart" dir="ltr">
-      <svg width={width} height={HEIGHT} viewBox={'0 0 ' + width + ' ' + HEIGHT}
+      <svg width={width} height={height} viewBox={'0 0 ' + width + ' ' + height}
         role="img" aria-label={last ? label + ': ' + last.v + '%' : label + ': —'}
         onPointerMove={(event) => {
           if (!data.length) return;
@@ -56,7 +56,7 @@ export default function ResourceChart({ data, label }: { data: ResourcePoint[]; 
           <line x1={LEFT} x2={right} y1={y(tick)} y2={y(tick)} className="resource-chart-grid" />
         </g>)}
         {first && last && [first, ...(span > 0 && width > 210 ? [data[Math.floor(data.length / 2)]] : []), ...(span > 0 ? [last] : [])].filter((point, i, all) => all.indexOf(point) === i).map((point) => (
-          <text key={point.t} x={x(point)} y={94} textAnchor={point === last ? 'end' : point === first ? 'start' : 'middle'}>{timeLabel(point.t)}</text>
+          <text key={point.t} x={x(point)} y={height - 4} textAnchor={point === last ? 'end' : point === first ? 'start' : 'middle'}>{timeLabel(point.t)}</text>
         ))}
         {area && <path d={area} fill={'url(#' + gradient + ')'} />}
         {line && <path d={line} fill="none" stroke="var(--accent)" strokeWidth="1.5" strokeLinejoin="round" />}

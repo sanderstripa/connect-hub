@@ -121,6 +121,7 @@ try{
     assert.equal(await other.getByRole('button',{name:'Delete',exact:true}).count(),1);
     assert.equal(await page.locator('.inbound-browser-tools button').count(),1);
     assert.ok((await page.locator('.inbound-browser-tools button').innerText()).trim());
+    assert.ok(await page.locator('.inbound-browser-tools button').evaluate(button => Math.abs(button.getBoundingClientRect().width - button.parentElement.getBoundingClientRect().width) < 2));
     const table = page.locator('.key-list .ant-table-body');
     assert.ok(await table.evaluate(el=>el.scrollWidth <= el.clientWidth + 1),'Key table fits a standard desktop viewport');
     await other.locator('.client-open').click();

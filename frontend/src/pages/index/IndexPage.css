@@ -842,3 +842,10 @@ body .ov-range-options.ant-select-dropdown .ant-select-item-option-selected:not(
 .resource-chart svg text { font-size: 10px; fill: var(--text-secondary); }
 .resource-chart-grid { stroke: var(--border); stroke-dasharray: 2 4; }
 .resource-chart-tooltip { position: absolute; inset: 0 0 auto auto; z-index: 2; pointer-events: none; padding: 4px 6px; font-size: 11px; border-radius: 6px; background: var(--bg-card); color: var(--text-primary); border: 1px solid var(--border); }
+
+/* Keep the compact mobile resource cards at their existing density while making room for all five axis labels. */
+@media (max-width: 768px) {
+  .ov-vitals .ov-tile .ov-range-toolbar { position: absolute; inset-block-start: 5px; inset-inline-end: 9px; margin: 0; }
+  .ov-vitals .ov-tile .ov-tile-head { padding-inline-end: 66px; }
+  .resource-chart svg text { font-size: 9px; }
+}
