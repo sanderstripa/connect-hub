@@ -535,6 +535,12 @@ export const sections: readonly Section[] = [
       },
       {
         method: 'POST',
+        path: '/panel/hub/api/migration',
+        summary:
+          'Native SQLite migration from 3X-UI. Requires a panel session and CSRF. Set the action query to status, check or preview (multipart database file up to 64 MiB). For local, import, rollback and remove set X-Confirm-Migration to the action name. Import also requires the token from preview. These operations are asynchronous. Local and import replace the entire database. Remove uninstalls the verified source service.',
+      },
+      {
+        method: 'POST',
         path: '/panel/hub/api/security/fail2ban',
         summary:
           'Native admin session and CSRF required. JSON action: status, install, remove, start, stop, restart, enable, disable, protect, unprotect, save, ban, unban, trust or untrust. IP operations take ip. Ban and remove require confirm=true. Save takes maxretry, findtime and bantime in seconds (-1 for permanent bans), and boolean increment.',

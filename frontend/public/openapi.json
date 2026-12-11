@@ -9555,6 +9555,36 @@
         }
       }
     },
+    "/panel/hub/api/migration": {
+      "post": {
+        "tags": [
+          "Connect Hub integrations"
+        ],
+        "summary": "Native SQLite migration from 3X-UI. Requires a panel session and CSRF. Set the action query to status, check or preview (multipart database file up to 64 MiB). For local, import, rollback and remove set X-Confirm-Migration to the action name. Import also requires the token from preview. These operations are asynchronous. Local and import replace the entire database. Remove uninstalls the verified source service.",
+        "operationId": "post_panel_hub_api_migration",
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/panel/hub/api/security/fail2ban": {
       "post": {
         "tags": [

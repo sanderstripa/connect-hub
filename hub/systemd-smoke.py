@@ -104,6 +104,10 @@ try:
   else:raise AssertionError('old service did not recover')
   assert run('sudo','find','/opt/connect-hub/backups','-type','d','-name','failed-data').stdout.strip(),'failed data was not retained'
   print('PASS: failed real service update restores prior binary/data and retains backup plus failed data',flush=True)
+ # Run the destructive fixture before the ordinary clean reinstall. The web
+ # update check needs fresh Hub credentials, never the source password.
+ if __import__('os').environ.get('RUNNER_ENVIRONMENT') == 'github-hosted':
+  subprocess.run(['python3',str(root/'hub/migration-systemd.py')],check=True)
  removed=subprocess.run(['sudo','bash','/usr/local/bin/connect-hub','uninstall'],input='y\n',text=True,capture_output=True)
  assert removed.returncode==0,removed.stderr[-2000:]
  assert not pathlib.Path('/opt/connect-hub').exists() and not pathlib.Path('/etc/connect-hub').exists()

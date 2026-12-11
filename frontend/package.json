@@ -1,7 +1,7 @@
 {
   "name": "connect-hub-frontend",
   "private": true,
-  "version": "1.1.9",
+  "version": "1.2.0",
   "type": "module",
   "description": "Connect Hub panel frontend (React 19 + Ant Design 6 + Vite 8).",
   "engines": {

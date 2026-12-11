@@ -557,7 +557,11 @@ try{
  await page.locator('.app-header').getByRole('link',{name:'Settings',exact:true}).click();
  const tiles=page.locator('.settings-tile-grid');
  await tiles.waitFor();
- assert.equal(await tiles.getByRole('link').count(),11);
+ assert.equal(await tiles.getByRole('link').count(),12);
+ await tiles.locator('a[href$="#migration"]').click();
+ await page.locator('h1').filter({hasText:'Миграция'}).waitFor();
+ await page.locator('.settings-tile-back').click();
+ await tiles.waitFor();
  await tiles.getByRole('link',{name:'Security',exact:true}).click();
  await page.getByRole('heading',{name:'Security',exact:true}).waitFor();
  await page.locator('.settings-tile-back').click();

@@ -2,7 +2,7 @@
 # Connect Hub installer, added 2026-10-23. GPL-3.0.
 set -Eeuo pipefail
 umask 077
-package= checksum= update=0 service=1
+package= checksum= update=0 service=1 migrate_legacy=no migration_complete=0
 prefix=${CONNECT_HUB_PREFIX:-/opt/connect-hub}
 data=${CONNECT_HUB_DATA:-/etc/connect-hub}
 logs=${CONNECT_HUB_LOGS:-/var/log/connect-hub}
@@ -148,6 +148,10 @@ export XUI_NODE_TOKEN_KEY_FILE=$data/node_token_key.json
 ln -s "$target" "$prefix/current.new";mv -Tf "$prefix/current.new" "$prefix/current"
 if ((service)) && ! id connect-hub >/dev/null 2>&1;then useradd --system --user-group --no-create-home --home-dir "$data" --shell /usr/sbin/nologin connect-hub;fi
 if ((!update && service));then
+ migrate_legacy=no
+ if [[ -f /etc/x-ui/x-ui.db && $data == /etc/connect-hub && -t 2 && -r /dev/tty ]];then
+  read -r -p '3X-UI обнаружена / detected. Перенести после установки? Migrate after setup? [y/N] ' migrate_legacy </dev/tty || migrate_legacy=no
+ fi
  python3 "$target/hub/setup-wizard.py" --prefix "$prefix" --data "$data"
  while IFS='=' read -r key value;do
   case $key in CONNECT_HUB_LANGUAGE|CONNECT_HUB_HOST|CONNECT_HUB_DOMAIN|CONNECT_HUB_ADDRESS_MODE) export "$key=$value";;esac
@@ -293,6 +297,15 @@ PY
  done
  [[ $health == 1 ]] && systemctl is-active --quiet connect-hub || die 'Service failed health check' 
 fi
+if [[ ${migrate_legacy:-no} =~ ^([Yy]|[Yy][Ee][Ss]|да|Да)$ ]];then
+ if [[ $XUI_DB_TYPE == sqlite ]] && python3 -I "$target/hub/migration.py" local;then
+  migration_complete=1
+  echo 'Используйте прежний адрес и учётную запись 3X-UI / Use the previous 3X-UI address and credentials.'
+ else
+  echo 'Миграция не завершена. Проверьте историю миграции / Check migration history.' >&2
+  exit 1
+ fi
+fi
 green= cyan= yellow= bold= reset=
 if [[ -t 1 && -z ${NO_COLOR:-} ]];then green=$'\033[32m';cyan=$'\033[36m';yellow=$'\033[33m';bold=$'\033[1m';reset=$'\033[0m';fi
 printf '\n%s============================================================%s\n' "$green" "$reset"
@@ -306,10 +319,9 @@ while IFS='=' read -r key value;do
   CERTIFICATE) if [[ $value == trusted ]];then printf '%s  HTTPS: trusted Let’s Encrypt certificate; automatic renewal.%s\n\n' "$green" "$reset";else printf '%s  HTTPS: temporary certificate — browser warning expected.\n  Retry trusted issuance: sudo connect-hub → SSL certificate.%s\n\n' "$yellow" "$reset";fi;;
  esac
 done < "$data/initial-access.txt"
-if ((update));then printf '  Use your current login and password / Логин и пароль сохранены.\n\n';fi
+if ((update || migration_complete));then printf '  Use your current login and password / Логин и пароль сохранены.\n\n';fi
 printf '  Access details / Данные входа: %s/initial-access.txt\n' "$data"
 printf '  Management menu / Меню управления: sudo connect-hub\n'
 printf '  If blocked, allow only the chosen new panel TCP port.\n'
 [[ -z $backup ]] || printf '  Backup retained / Резервная копия: %s\n' "$backup"
 printf '\n%s============================================================%s\n\n' "$green" "$reset"
-

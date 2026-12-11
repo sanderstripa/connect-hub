@@ -1,3 +1,4 @@
+import Migration from './Migration';
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLocation } from 'react-router';
@@ -49,6 +50,7 @@ const tabSlugs = [
   'appearance',
   'security',
   'ssh-security',
+  'migration',
   'api',
   'ldap',
   'external-traffic',
@@ -240,6 +242,8 @@ export default function SettingsPage() {
               <AppSidebar />
             ) : activeSlug === 'about' ? (
               <AboutTab />
+            ) : activeSlug === 'migration' ? (
+              <Migration />
             ) : activeSlug === 'ssh-security' ? (
               <SecurityPage />
             ) : activeSlug === 'appearance' ? (
