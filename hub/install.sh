@@ -148,6 +148,10 @@ export XUI_NODE_TOKEN_KEY_FILE=$data/node_token_key.json
 ln -s "$target" "$prefix/current.new";mv -Tf "$prefix/current.new" "$prefix/current"
 if ((service)) && ! id connect-hub >/dev/null 2>&1;then useradd --system --user-group --no-create-home --home-dir "$data" --shell /usr/sbin/nologin connect-hub;fi
 if ((!update && service));then
+ migrate_legacy=no
+ if [[ -f /etc/x-ui/x-ui.db && $data == /etc/connect-hub && -t 2 && -r /dev/tty ]];then
+  read -r -p '3X-UI обнаружена / detected. Перенести после установки? Migrate after setup? [y/N] ' migrate_legacy </dev/tty || migrate_legacy=no
+ fi
  python3 "$target/hub/setup-wizard.py" --prefix "$prefix" --data "$data"
  while IFS='=' read -r key value;do
   case $key in CONNECT_HUB_LANGUAGE|CONNECT_HUB_HOST|CONNECT_HUB_DOMAIN|CONNECT_HUB_ADDRESS_MODE) export "$key=$value";;esac
@@ -313,3 +317,12 @@ printf '  If blocked, allow only the chosen new panel TCP port.\n'
 [[ -z $backup ]] || printf '  Backup retained / Резервная копия: %s\n' "$backup"
 printf '\n%s============================================================%s\n\n' "$green" "$reset"
 
+
+if [[ ${migrate_legacy:-no} =~ ^([Yy]|[Yy][Ee][Ss]|да|Да)$ ]];then
+ if [[ $XUI_DB_TYPE == sqlite ]] && python3 -I "$target/hub/migration.py" local;then
+  echo 'Используйте прежний адрес и учётную запись 3X-UI / Use the previous 3X-UI address and credentials.'
+ else
+  echo 'Миграция не завершена. Проверьте историю миграции / Check migration history.' >&2
+  exit 1
+ fi
+fi
