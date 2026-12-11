@@ -41,6 +41,13 @@ with tempfile.TemporaryDirectory() as tmp:
 
 sudo('systemctl','daemon-reload')
 sudo(prefix+'/x-ui','setting','-listenIP','127.0.0.1','-port','38432','-username','migration','-password',secrets.token_hex(24))
+# Reserve a separate subscription endpoint for this fixture. The next
+# independent smoke test owns port 2096 and binds without SO_REUSEADDR.
+sudo('python3','-c', '''import sqlite3
+with sqlite3.connect('/etc/x-ui/x-ui.db') as db:
+    db.execute("delete from settings where key='subPort'")
+    db.execute("insert into settings(key,value) values ('subPort','38433')")
+''')
 sudo('systemctl','enable','--now','x-ui')
 time.sleep(4)
 sudo('systemctl','is-active','x-ui')
@@ -64,4 +71,17 @@ execute('remove','removed')
 sudo('test','-f','/etc/x-ui/x-ui.db')
 sudo('test','!','-e',unit)
 sudo('test','!','-e',prefix+'/x-ui')
+sudo('systemctl','stop','connect-hub')
+# Wait out any TIME_WAIT sockets from the packaged Xray API.
+import socket
+for port in (2053,2096,11111,62789):
+    for attempt in range(75):
+        try:
+            with socket.socket() as sock:
+                sock.bind(('127.0.0.1',port))
+            break
+        except OSError:
+            if attempt==74:
+                raise
+            time.sleep(1)
 print('PASS: 3X-UI 3.12.0 service switch, rollback and opt-in removal')
