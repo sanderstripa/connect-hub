@@ -9555,6 +9555,36 @@
         }
       }
     },
+    "/panel/hub/api/security/fail2ban": {
+      "post": {
+        "tags": [
+          "Connect Hub integrations"
+        ],
+        "summary": "Native admin session and CSRF required. JSON action: status, install, remove, start, stop, restart, enable, disable, protect, unprotect, save, ban, unban, trust or untrust. IP operations take ip. Ban and remove require confirm=true. Save takes maxretry, findtime and bantime in seconds (-1 for permanent bans), and boolean increment.",
+        "operationId": "post_panel_hub_api_security_fail2ban",
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/panel/hub/api/sudoku/inbounds": {
       "get": {
         "tags": [
