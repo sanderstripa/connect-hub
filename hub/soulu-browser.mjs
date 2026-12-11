@@ -231,7 +231,8 @@ try{
    assert.ok(movement.scroll>0 && movement.position==='static' && movement.separated);
    assert.ok(Math.abs(movement.filterDelta-movement.scroll)<1 && Math.abs(movement.cardDelta-movement.scroll)<1);
    assert.equal(movement.headerDelta,0);
-   await key.getByRole('button',{name:'Client Information',exact:true}).click();
+   assert.equal(await key.getByRole('button',{name:'Client Information',exact:true}).count(),0);
+   await key.locator('.client-open').click();
    const mobileInfo = safari.locator('.client-info-surface');
    await mobileInfo.getByRole('heading',{name:'Connection details',exact:true}).waitFor();
    const copyLayout = await mobileInfo.locator('.client-info-field dd:has(button[aria-label^="Copy"])').first().evaluate(row => {
