@@ -79,6 +79,14 @@ def main():
                 say('Создаётся дополнительный swap-файл: '+size+' GB…','Creating an additional swap file: '+size+' GB…')
                 result=create_swap(int(size),args.prefix);say('Подкачка: '+result,'Swap: '+str(size)+' GB created');break
             except Exception as error:say('Не удалось завершить настройку подкачки: '+str(error),'Could not complete swap setup: '+str(error))
+        if shutil.which('fail2ban-client'):
+            say('Fail2ban уже установлен. Настройки сохранены.', 'Existing Fail2ban configuration preserved.')
+        elif ask('Установить Fail2ban для SSH? 5 ошибок за 30 минут, бан на 30 дней. Возможна блокировка своего IP. [y/N]', 'Install Fail2ban for SSH? 5 failures in 30 minutes, 30-day ban. Your IP may be blocked. [y/N]', 'n').lower() in ('y','yes','д','да'):
+            try:
+                from ssh_guard import main as configure_guard
+                configure_guard({'action':'install'})
+            except Exception as error:
+                say('Ошибка Fail2ban: '+str(error),'Fail2ban error: '+str(error))
     host=os.environ.get('CONNECT_HUB_HOST','');addresses=set()
     if host:
         try:host=str(ipaddress.ip_address(host));addresses.add(host)

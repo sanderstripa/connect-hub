@@ -294,3 +294,26 @@ func panelTimeZone(loc *time.Location) string {
 	}
 	return fmt.Sprintf("%s%02d:%02d", sign, seconds/3600, seconds/60%60)
 }
+
+// RefreshProtection replaces immutable row slices so concurrent readers keep
+// a consistent snapshot while the scheduled journal collection continues.
+func RefreshProtection(ctx context.Context) {
+	protection := loadFail2ban(ctx)
+	snapshots.Lock()
+	defer snapshots.Unlock()
+	snapshots.value.Fail2ban = protection
+	periods := make(map[string]Period)
+	for key, period := range snapshots.value.Periods {
+		period.IPs = append([]IPRow(nil), period.IPs...)
+		for i := range period.IPs {
+			row := &period.IPs[i]
+			row.Blocked = nil
+			if protection.Current != nil {
+				blocked := protection.blocked[row.IP]
+				row.Blocked = &blocked
+			}
+		}
+		periods[key] = period
+	}
+	snapshots.value.Periods = periods
+}
