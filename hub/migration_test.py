@@ -68,3 +68,38 @@ class Migration(unittest.TestCase):
         with self.assertRaises(m.Blocked):
             m.run('local')
         m.system.assert_not_called()
+
+    def test_backup_import_and_token_reuse(self):
+        import io
+        from types import SimpleNamespace
+        with patch.object(m.sys,'stdin',SimpleNamespace(buffer=io.BytesIO(self.original))):
+            token=m.run('preview')['token']
+        job=m.ROOT/token
+        with patch.object(m,'OLD',m.DATA/'absent.db'), patch.object(m,'state',side_effect=lambda u,p:'active' if u==m.HUB else 'inactive'):
+            m.run('import',job)
+            self.assertEqual(m.inspect(m.DB)['ports'][0],31001)
+            self.assertFalse((job/'upload.db').exists())
+            m.run('rollback')
+            with self.assertRaises(m.Blocked):
+                m.run('import',job)
+        self.assertEqual(m.inspect(m.DB)['ports'][0],31000)
+
+    def test_changed_client_rollback(self):
+        def change(_):
+            with sqlite3.connect(m.DB) as db:
+                db.execute("update client_traffics set email='changed'")
+            db.close()
+        m.health.side_effect=change
+        with self.assertRaisesRegex(m.Blocked,'client_traffics'):
+            m.run('local')
+        self.assertEqual(m.history()[0]['status'],'rolled-back')
+        self.assertEqual(m.inspect(m.DB)['ports'][0],31000)
+
+    def test_unrecognized_trigger(self):
+        with sqlite3.connect(m.OLD) as db:
+            db.execute('create trigger snapshot_revision_clients_update after update on users begin delete from users; end')
+        db.close()
+        self.original=m.OLD.read_bytes()
+        with self.assertRaises(m.Blocked):
+            m.run('local')
+        m.system.assert_not_called()

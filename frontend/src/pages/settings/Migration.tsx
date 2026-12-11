@@ -64,6 +64,8 @@ export default function Migration() {
         <Flex vertical gap="middle">
           <Button disabled={busy} onClick={() => run('status')}>Обновить</Button>
           {state.history?.map(item => <div key={item.id}>{new Date(item.time*1000).toLocaleString()} · {item.local ? '3X-UI' : 'SQLite'} · {item.status} {item.error}</div>)}
+          {last && ['checking','switching','recovering'].includes(last.status) &&
+            <Button disabled={busy} onClick={() => confirm('rollback','Восстановить прерванную миграцию?')}>Восстановить исходное состояние</Button>}
           {last?.status === 'verified' && <>
             <Button disabled={busy} onClick={() => confirm('rollback','Восстановить состояние до миграции? Текущие данные останутся в резервной копии.')}>Откатить миграцию</Button>
             {last.local && <Button danger disabled={busy} onClick={() => confirm('remove','Удалить службу и программу 3X-UI? База и архив сохранятся. Автоматический откат станет недоступен.')}>Удалить 3X-UI</Button>}

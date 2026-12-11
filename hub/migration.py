@@ -4,6 +4,7 @@ import fcntl
 import hashlib
 import json
 import os
+import signal
 from pathlib import Path
 import re
 import shutil
@@ -91,6 +92,8 @@ def inspect(src):
         extra = [t for t in tables if not tables[t] <= supported.get(t, set())]
         require(not extra, 'Incompatible schema: ' + ', '.join(extra))
         require(db.execute('pragma integrity_check').fetchone() == ('ok',), 'SQLite integrity check failed')
+        if 'nodes' in tables and db.execute('select 1 from nodes limit 1').fetchone():
+            require(src == OLD and (OLD.parent/KEY).is_file() or src.parent.name=='source' and (src.parent/KEY).is_file() or src==DB and (DATA/KEY).is_file(), 'External node encryption key required')
         require(not db.execute('pragma foreign_key_check').fetchone(), 'Broken references')
         require(db.execute('select 1 from users limit 1').fetchone(), 'Missing panel account')
         opts = dict(db.execute('select key,value from settings'))
@@ -118,6 +121,38 @@ def inspect(src):
         path = opts.get('webBasePath','/')
         require(re.fullmatch('/[a-zA-Z0-9_./-]*',path), 'Unsupported panel path')
         return dict(ports=ports,path=path,tls=bool(opts.get('webCertFile')),inbounds=db.execute('select count(*) from inbounds').fetchone()[0])
+
+
+def verify_identity(source):
+    """Compare stable fields after Hub's own schema migrations have run."""
+    checks = {
+        'users': 'id username password',
+        'clients': 'id email sub_id uuid password auth flow security secret limit_ip total_gb expiry_time',
+        'client_inbounds': 'client_id inbound_id flow_override',
+        'client_traffics': 'email inbound_id total expiry_time',
+        'inbounds': 'id port protocol stream_settings total expiry_time',
+    }
+    with read(source) as before, read(DB) as after:
+        for table, names in checks.items():
+            cols = {r[1] for r in before.execute('select * from pragma_table_info(?)',(table,))}
+            fields = [name for name in names.split() if name in cols]
+            if not fields:
+                continue
+            query = 'select '+','.join(fields)+' from '+table+' order by '+','.join(fields)
+            from itertools import zip_longest
+            for old,new in zip_longest(before.execute(query),after.execute(query)):
+                require(old == new, 'Changed migration data: '+table)
+        for table in ('client_traffics','inbounds'):
+            cols = {r[1] for r in before.execute('select * from pragma_table_info(?)',(table,))}
+            if {'up','down','id'} <= cols:
+                counters = dict((r[0],r[1:]) for r in after.execute('select id,up,down from '+table))
+                for identity,up,down in before.execute('select id,up,down from '+table):
+                    new = counters.get(identity)
+                    require(new and (new[0] or 0)>=(up or 0) and (new[1] or 0)>=(down or 0),'Traffic counter regression')
+        target = dict(after.execute('select key,value from settings'))
+        for key,value in before.execute('select key,value from settings'):
+            if key.startswith(('web','sub')) or key == 'xrayTemplateConfig':
+                require(target.get(key)==value,'Changed panel, subscription or Xray configuration')
 
 
 def health(info):
@@ -209,6 +244,8 @@ def migrate(job, local):
         system('stop',HUB)
         save(before)
         saved = True
+        meta['saved'] = True
+        record(job,meta,'switching')
         snapshot(OLD if local else job/'upload.db',incoming/DB.name)
         if local and (OLD.parent/KEY).is_file():
             shutil.copyfile(OLD.parent/KEY,incoming/KEY)
@@ -228,10 +265,15 @@ def migrate(job, local):
         replace(incoming)
         system('start',HUB)
         health(info)
+        verify_identity(incoming/DB.name)
         record(job,meta,'verified')
     except Exception as exc:
         meta['error'] = str(exc) if isinstance(exc,Blocked) else type(exc).__name__
-        record(job,meta,'recovering' if stopped else 'blocked')
+        if __name__=='__main__':
+            for sig in (signal.SIGTERM,signal.SIGINT,signal.SIGHUP):
+                signal.signal(sig,signal.SIG_IGN)
+        with contextlib.suppress(OSError):
+            record(job,meta,'recovering' if stopped else 'blocked')
         if stopped:
             if saved:
                 restore(before,meta)
@@ -256,6 +298,9 @@ def run(action, job=None):
         fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
         entries = history()
         last = next((e for e in entries if e['status'] not in ('blocked','rolled-back')),None)
+        for staged in ROOT.glob('*/upload.db'):
+            if not (staged.parent/'status.json').exists() and time.time()-staged.stat().st_mtime>3600:
+                staged.unlink(missing_ok=True)
         if action=='status':
             return dict(local=OLD.is_file(),history=entries[:50])
         if action=='remove':
@@ -289,6 +334,22 @@ def run(action, job=None):
                 system('daemon-reload')
                 raise
             return {}
+        if action=='rollback' and last and last['status'] in ('checking','switching','recovering'):
+            # No other worker holds the exclusive lock, so the previous one exited.
+            folder = ROOT/last['id']
+            if last['status']=='checking':
+                record(folder,last,'blocked')
+            else:
+                if last.get('saved'):
+                    restore(folder/'before',last)
+                else:
+                    if last['enabled']:
+                        system('enable',SOURCE)
+                    if last['active']:
+                        system('start',SOURCE)
+                    system('start',HUB)
+                record(folder,last,'rolled-back')
+            return {}
         if action=='rollback':
             require(last and last['status']=='verified','No verified migration')
             folder = ROOT/last['id']
@@ -308,6 +369,8 @@ def run(action, job=None):
         if job is None:
             job = ROOT/uuid.uuid4().hex
             job.mkdir()
+        if action=='import':
+            require(job and (job/'upload.db').is_file() and not (job/'status.json').exists(),'Invalid or expired upload')
         if action=='preview':
             upload = job/'upload.db'
             try:
@@ -318,11 +381,20 @@ def run(action, job=None):
             except Exception:
                 shutil.rmtree(job)
                 raise
-        migrate(job,action=='local')
+        try:
+            migrate(job,action=='local')
+        finally:
+            (job/'upload.db').unlink(missing_ok=True)
         return {}
 
 
+def interrupted(signum, frame):
+    raise Blocked('Migration interrupted')
+
+
 if __name__=='__main__':
+    for sig in (signal.SIGTERM,signal.SIGINT,signal.SIGHUP):
+        signal.signal(sig,interrupted)
     try:
         token = sys.argv[2] if len(sys.argv)>2 else ''
         require(not token or re.fullmatch('[0-9a-f]{32}',token),'Invalid token')
