@@ -201,7 +201,7 @@ jobs:
             gh release edit "$tag" --notes-file release-notes.md --latest=true
             exit 0
           fi
-          gh release create "$tag" release-assets/Connect-Hub-Setup.exe release-assets/connect-hub-linux-amd64.tar.gz release-assets/SHA256SUMS --target "$GITHUB_SHA" --title "Connect Hub ${version}" --notes-file release-notes.md --latest=true
+          gh release create "$tag" release-assets/Connect-Hub-Setup.exe release-assets/connect-hub-linux-amd64.tar.gz release-assets/SHA256SUMS --target "$GITHUB_SHA" --title "$(head -n 1 release-notes.md | sed 's/^#  *//')" --notes-file release-notes.md --latest=true
   public-install:
     needs: publish
     runs-on: ubuntu-24.04

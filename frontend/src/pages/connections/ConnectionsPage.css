@@ -107,11 +107,10 @@
   border-radius: var(--hub-radius);
   transition: box-shadow .16s, transform .16s, background .16s;
 }
-.connections-workspace .inbound-card:not(.is-selected) {
-  border-color: #f0f0f3;
-  background: repeating-linear-gradient(135deg, #fff0 0 5px, #85899716 5px 6px),
-    linear-gradient(140deg, #e7e8ec, #dddfe4);
-  box-shadow: inset 0 1px 0 #fff8;
+body .connections-page .connections-workspace .inbound-card:not(.is-selected) {
+  background: var(--surface);
+  border-color: var(--border);
+  box-shadow: none;
 }
 .connections-workspace .inbound-card.is-selected {
   border-color: var(--hub-primary);
@@ -225,4 +224,107 @@ body .client-detail-toolbar .back-to-keys.ant-btn:active {
     padding-inline-start: 0;
     margin-block-start: 8px;
   }
+}
+
+.connections-workspace .inbound-browser-tools {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 15px;
+}
+.connections-workspace .inbound-card-list { gap: 8px; }
+.connections-workspace .inbound-card { padding: 11px 12px; overflow-wrap: anywhere; }
+.connections-workspace .inbound-card.is-selected {
+  background: color-mix(in srgb, var(--hub-primary) 8%, var(--surface));
+  box-shadow: inset 3px 0 var(--hub-primary);
+}
+.connections-workspace .inbound-card-stats { margin-top: 7px; }
+.connections-pane-header:has(.inbound-metrics) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 12px;
+  margin-bottom: 8px;
+  padding-bottom: 14px;
+}
+.inbound-metrics {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.inbound-metrics dt, .key-list .key-meta { font-size: 12px; color: var(--text-secondary); }
+.inbound-metrics dd { margin: 3px 0 0; font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.connections-workspace .network-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+.connections-workspace .network-state::before {
+  content: '';
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: .55;
+}
+.connections-workspace .network-state.connected::before {
+  background: var(--hub-lime);
+  box-shadow: 0 0 0 1px var(--hub-primary);
+  opacity: 1;
+}
+body .connections-pane .key-list.ant-card {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+}
+.connections-pane .key-list > .ant-card-head { padding: 0; border: 0; }
+.connections-pane .key-list > .ant-card-body { padding: 4px 0 0; }
+.key-list .mobile-keys-title { font-size: 16px; }
+.key-list .filter-bar { margin: 0 0 10px; padding: 0; background: transparent; }
+.key-list .filter-bar > .ant-input-affix-wrapper { flex: 1 1 140px; min-width: 0; max-width: none !important; }
+body .connections-pane .key-list .ant-table table { border-spacing: 0; }
+body .connections-page .connections-pane .key-list .ant-table-tbody > tr.ant-table-row:not(.ant-table-row-selected) > td {
+  border-radius: 0;
+  border-bottom: 1px solid var(--border);
+  padding: 8px 6px;
+  background: transparent;
+}
+.key-list .client-open {
+  font: inherit;
+  font-weight: 600;
+  color: var(--text-primary);
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+.key-list .client-open .anticon { margin-inline-end: 6px; color: var(--text-secondary); }
+.key-list .client-traffic-cell { background: transparent; padding-inline: 0; }
+.key-list .client-traffic-cell.is-unlimited .client-traffic-cell-bar { display: none; }
+.key-list .client-traffic-cell.is-unlimited .client-traffic-cell-used { text-align: start; flex: none; min-width: 0; }
+.key-list .client-cards { gap: 0; }
+.connections-pane .key-list .client-card {
+  border: 0;
+  border-top: 1px solid var(--border);
+  border-radius: 0;
+  padding: 12px 0;
+}
+.connections-pane .key-list .client-card:not(.is-selected) { background: transparent; }
+.key-list .key-meta { display: flex; gap: 6px 12px; flex-wrap: wrap; margin-top: 5px; }
+.key-list .card-head { flex-wrap: wrap; }
+.key-list .card-head .tag-name { flex-basis: 90px; }
+.key-list .card-actions { margin-inline-start: auto; }
+@media (max-width: 768px) {
+  .connections-workspace { grid-template-columns: minmax(0, 1fr); }
+  .inbound-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .key-list .filter-bar .ant-select { flex: 1 1 130px; }
+  .key-list .filter-bar > .ant-input-affix-wrapper { flex-basis: 100%; }
+  .key-list .mobile-keys-title { font-size: 14px; }
+  .connections-pane .key-list.ant-card { padding: 0 10px 8px; }
 }

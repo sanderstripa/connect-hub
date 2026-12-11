@@ -51,6 +51,7 @@ import {
   StopOutlined,
   TagsOutlined,
   TeamOutlined,
+  UserOutlined,
   UploadOutlined,
   UsergroupAddOutlined,
   UsergroupDeleteOutlined,
@@ -323,7 +324,7 @@ function sortValueFor(column: string | null, order: 'ascend' | 'descend' | null)
   return `${column}:${order}`;
 }
 
-export default function ClientsPage({ embedded = false, explorer = false, inboundId }: { embedded?: boolean; explorer?: boolean; inboundId?: number } = {}) {
+export default function ClientsPage({ embedded = false, explorer = false, inboundId, inboundOnline }: { inboundOnline?: string[]; embedded?: boolean; explorer?: boolean; inboundId?: number } = {}) {
   const Heading = embedded ? 'h2' : 'h1';
   const Shell = embedded ? 'section' : Layout;
   const Inner = embedded ? 'div' : Layout;
@@ -1071,6 +1072,10 @@ export default function ClientsPage({ embedded = false, explorer = false, inboun
     if (pag?.pageSize) setPageSizeChoice(pag.pageSize);
   };
 
+  const keyList = explorer && inboundId !== undefined;
+  const connectedKeys = useMemo(() => inboundOnline && new Set(inboundOnline), [inboundOnline]);
+  const keyOnline = useCallback((email: string) => connectedKeys?.has(email) ?? isOnline(email), [connectedKeys, isOnline]);
+
   const baseColumns = useMemo<ColumnsType<ClientRecord>>(
     () => [
       {
@@ -1111,6 +1116,16 @@ export default function ClientsPage({ embedded = false, explorer = false, inboun
           const lastOnline = record.traffic?.lastOnline ?? 0;
           const lastSubFetch = record.traffic?.lastSubFetch ?? 0;
           const lastOnlineTitle = `${t('lastOnline')}: ${lastOnline > 0 ? IntlUtil.formatDate(lastOnline, datepicker) : '-'}\n${t('lastSubFetch')}: ${lastSubFetch > 0 ? IntlUtil.formatDate(lastSubFetch, datepicker) : '-'}`;
+          if (keyList) {
+            const connected = keyOnline(record.email);
+            return (
+              <Tooltip title={lastOnlineTitle}>
+                <span className={connected ? 'network-state connected' : 'network-state'}>
+                  {t(connected ? 'online' : 'offline')}
+                </span>
+              </Tooltip>
+            );
+          }
           if (bucket === 'depleted')
             return (
               <Tooltip title={lastOnlineTitle}>
@@ -1137,7 +1152,7 @@ export default function ClientsPage({ embedded = false, explorer = false, inboun
         width: 220,
         render: (_v, record) => (
           <div className="email-cell">
-            <span className="email" title={record.email}>{explorer ? <button type="button" className="client-open" onClick={() => void onShowInfo(record.email)}>{record.email}</button> : record.email}</span>
+            <span className="email" title={record.email}>{explorer ? <button type="button" className="client-open" onClick={() => void onShowInfo(record.email)}>{keyList && <UserOutlined aria-hidden />}{record.email}</button> : record.email}</span>
             {(record.subId || record.comment) && <span className="client-secondary">
             {record.subId && (
               <span className="sub" title={record.subId}>
@@ -1246,6 +1261,8 @@ export default function ClientsPage({ embedded = false, explorer = false, inboun
     [
       t,
       togglingEmail,
+      keyList,
+      keyOnline,
       clientBucket,
       isOnline,
       inboundsById,
@@ -1275,21 +1292,13 @@ export default function ClientsPage({ embedded = false, explorer = false, inboun
     showTotal: (n: number) => `${n}`,
   };
 
-  const compactColumns = columns.filter(column => ['email', 'enable', 'online', 'traffic', 'expiryTime', 'actions'].includes(String(column.key))).map(column => {
-    if (column.key === 'inboundIds') return { ...column, hidden: true };
-    if (column.key === 'traffic') return { ...column, width: 200 };
-    if (column.key === 'actions') return {
-      ...column,
-      width: 84,
-      render: (_value: unknown, row: ClientRecord) => (
-        <div className="client-compact-actions">
-          <Button size="small" type="text" icon={<QrcodeOutlined aria-hidden />} aria-label={t('pages.clients.qrCode')} onClick={() => void onShowQr(row.email)} />
-          <Button size="small" type="text" icon={<InfoCircleOutlined aria-hidden />} aria-label={t('pages.clients.clientInfo')} onClick={() => void onShowInfo(row.email)} />
-        </div>
-      ),
-    };
-    return { ...column, width: column.key === 'email' ? 180 : column.key === 'expiryTime' ? 110 : 70 };
+  const keyWidths = { email: 176, online: 106, enable: 78, traffic: 206, expiryTime: 118, actions: 164 };
+  const compactColumns = Object.entries(keyWidths).flatMap(([key, width]) => {
+    const column = columns.find(item => item.key === key);
+    return column ? [{ ...column, width }] : [];
   });
+  const keyOptions = columnOptions.filter(option => option.key in keyWidths);
+  const showKeyColumn = (key: (typeof hiddenColumns)[number]) => !keyList || !hiddenColumns.includes(key);
   const rowSelection = {
     selectedRowKeys,
     onChange: (keys: React.Key[]) => setSelectedRowKeys(keys as string[]),
@@ -1490,10 +1499,11 @@ export default function ClientsPage({ embedded = false, explorer = false, inboun
                   <Col span={24}>
                     <Card
                       size="small"
-                      hoverable
+                      hoverable={!keyList}
+                      className={keyList ? 'key-list' : undefined}
                       title={
                         <div className="card-toolbar">
-                          {explorer && isMobile && <h3 className="mobile-keys-title">{t('connections.keys')} ({filteredClients.length})</h3>}
+                          {explorer && (keyList || isMobile) && <h3 className="mobile-keys-title">{keyList ? t('connections.keyListTitle', t('connections.keys')) : t('connections.keys')} ({keyList ? filtered : filteredClients.length})</h3>}
                           {selectedRowKeys.length === 0 ? (
                             <Button
                               type="primary"
@@ -1501,7 +1511,7 @@ export default function ClientsPage({ embedded = false, explorer = false, inboun
                               onClick={onAdd}
                               aria-label={t(explorer ? 'connections.createKey' : 'pages.clients.addClients')}
                             >
-                              {!isMobile && t(explorer ? 'connections.createKey' : 'pages.clients.addClients')}
+                              {(keyList || !isMobile) && t(explorer ? 'connections.createKey' : 'pages.clients.addClients')}
                             </Button>
                           ) : (
                             <Tag
@@ -1657,9 +1667,9 @@ export default function ClientsPage({ embedded = false, explorer = false, inboun
                             {!isMobile && t('filter')}
                           </Button>
                         </Badge>
-                        {!isMobile && (
+                        {(keyList || !isMobile) && (
                           <ClientColumnPicker
-                            options={columnOptions}
+                            options={keyList ? keyOptions : columnOptions}
                             hidden={hiddenColumns}
                             onChange={setHiddenColumns}
                           />
@@ -1821,7 +1831,7 @@ export default function ClientsPage({ embedded = false, explorer = false, inboun
                           }}
                           pagination={tablePagination}
                           size="small"
-                          scroll={{ x: explorer && inboundId !== undefined ? 740 : 'max-content', y: fitBodyHeight }}
+                          scroll={{ x: explorer && inboundId !== undefined ? 880 : 'max-content', y: fitBodyHeight }}
                           onChange={onTableChange}
                           locale={{
                             emptyText: (
@@ -1891,8 +1901,12 @@ export default function ClientsPage({ embedded = false, explorer = false, inboun
                                       checked={selectedRowKeys.includes(row.email)}
                                       onChange={(e) => toggleSelect(row.email, e.target.checked)}
                                     />
-                                    <span className={`client-status-dot is-${state}`} aria-hidden />
-                                    <span className="tag-name">{row.email}</span>
+                                    {!keyList && <span className={`client-status-dot is-${state}`} aria-hidden />}
+                                    <span className="tag-name">{keyList ? (
+                                      <button type="button" className="client-open" onClick={() => void onShowInfo(row.email)}>
+                                        <UserOutlined aria-hidden />{row.email}
+                                      </button>
+                                    ) : row.email}</span>
                                     {bucket === 'depleted' && (
                                       <Tag className="status-tag client-status is-depleted">
                                         {t('depleted')}
@@ -1904,7 +1918,7 @@ export default function ClientsPage({ embedded = false, explorer = false, inboun
                                       </Tag>
                                     )}
                                     <div className="card-actions">
-                                      <Tooltip title={t('pages.clients.clientInfo')}>
+                                      {showKeyColumn('actions') && <Tooltip title={t('pages.clients.clientInfo')}>
                                         <InfoCircleOutlined
                                           className="row-action-trigger"
                                           role="button"
@@ -1915,15 +1929,15 @@ export default function ClientsPage({ embedded = false, explorer = false, inboun
                                             activateOnKey(() => onShowInfo(row.email))(event);
                                           }}
                                         />
-                                      </Tooltip>
-                                      <Switch
+                                      </Tooltip>}
+                                      {showKeyColumn('enable') && <Switch
                                         checked={!!row.enable}
                                         size="small"
                                         loading={togglingEmail === row.email}
                                         aria-label={t('pages.clients.enabled')}
                                         onChange={(next) => onToggleEnable(row, next)}
-                                      />
-                                      <Dropdown
+                                      />}
+                                      {showKeyColumn('actions') && <Dropdown
                                         trigger={['click']}
                                         placement="bottomRight"
                                         menu={{
@@ -1977,18 +1991,24 @@ export default function ClientsPage({ embedded = false, explorer = false, inboun
                                           icon={<MoreOutlined aria-hidden />}
                                           aria-label={t('more')}
                                         />
-                                      </Dropdown>
+                                      </Dropdown>}
                                     </div>
                                   </div>
+                                  {keyList && <div className="key-meta">
+                                    {showKeyColumn('online') && <span className={keyOnline(row.email) ? 'network-state connected' : 'network-state'}>
+                                      {t(keyOnline(row.email) ? 'online' : 'offline')}
+                                    </span>}
+                                    {showKeyColumn('expiryTime') && <span title={expiryLabel(row)}>{t('pages.clients.duration')} · {row.expiryTime ? expiryRelative(row) : '∞'}</span>}
+                                  </div>}
                                   <ClientCardComment comment={row.comment} />
-                                  <ClientTrafficCell
+                                  {showKeyColumn('traffic') && <ClientTrafficCell
                                     compact
                                     up={row.traffic?.up}
                                     down={row.traffic?.down}
                                     total={row.totalGB}
                                     enabled={row.enable}
                                     trafficDiff={trafficDiff}
-                                  />
+                                  />}
                                   {(() => {
                                     const speed = clientSpeed[row.email];
                                     if (!isActiveSpeed(speed)) return null;

@@ -20,6 +20,19 @@ interface Props {
   onGeneral: (key: GeneralAction) => void;
 }
 
+function isActive(row: DBInboundRecord, now: number) {
+  return (
+    row.enable &&
+    (!row.expiryTime || row.expiryTime > now) &&
+    (!row.total || row.up + row.down < row.total)
+  );
+}
+
+function protocolLabel(row: DBInboundRecord) {
+  const { network } = readStreamHints(row.streamSettings);
+  return [row.protocol.toUpperCase(), network && networkLabel(network)].filter(Boolean).join(' · ');
+}
+
 export default function ConnectionsWorkspace({
   inbounds,
   counts,
@@ -48,6 +61,8 @@ export default function ConnectionsWorkspace({
   const selected = inbounds.find((row) => row.id === choice) ?? inbounds[0] ?? null;
   const all = choice === 'all';
   const visible = inbounds;
+  const stream = readStreamHints(selected?.streamSettings);
+  const stats = selected && counts[selected.id];
   const selectInbound = (id: number) => {
     setChoice(id);
     document
@@ -64,21 +79,21 @@ export default function ConnectionsWorkspace({
     <div className="connections-workspace">
       <aside id="connection-inbounds" className="inbound-browser" aria-label={t('menu.inbounds')}>
         <div className="inbound-browser-tools">
-          <Button type="primary" block icon={<PlusOutlined aria-hidden />} onClick={onAdd}>
-            {t('connections.addInbound')}
-          </Button>
+          <strong>
+            {t('connections.inboundListTitle', t('menu.inbounds'))} · {inbounds.length}
+          </strong>
+          <Button
+            type="primary"
+            icon={<PlusOutlined aria-hidden />}
+            onClick={onAdd}
+            aria-label={t('connections.addInbound')}
+            title={t('connections.addInbound')}
+          />
         </div>
         <div className="inbound-card-list">
           {visible.map((row) => {
-            const active =
-              row.enable &&
-              (!row.expiryTime || row.expiryTime > now) &&
-              (!row.total || row.up + row.down < row.total);
-            const stream = readStreamHints(row.streamSettings);
-            const protocol =
-              row.protocol === 'vless' && stream.network === 'xhttp'
-                ? 'VLESS · XHTTP'
-                : row.protocol.toUpperCase();
+            const active = isActive(row, now);
+            const online = counts[row.id]?.online?.length;
             return (
               <button
                 type="button"
@@ -96,10 +111,20 @@ export default function ConnectionsWorkspace({
                   />
                 </span>
                 <span className="inbound-card-meta">
-                  {protocol} · {row.port} · {t(active ? 'enabled' : 'disabled')}
+                  {protocolLabel(row)} · {row.port} · {t(active ? 'enabled' : 'disabled')}
                 </span>
                 <span className="inbound-card-stats">
-                  <span>{t('connections.keyCount', { count: counts[row.id]?.clients ?? 0 })}</span>
+                  <span>
+                    {counts[row.id]
+                      ? t('connections.keyCount', { count: counts[row.id].clients })
+                      : '—'}
+                    {online != null && (
+                      <>
+                        {' '}
+                        · {t('online')} {online}
+                      </>
+                    )}
+                  </span>
                   <span>
                     ↑ {SizeFormatter.sizeFormat(row.up)} · ↓ {SizeFormatter.sizeFormat(row.down)}
                   </span>
@@ -141,24 +166,30 @@ export default function ConnectionsWorkspace({
         <header className="connections-pane-header">
           <div>
             <h2>
-              {all ? t('connections.allKeys') : selected?.remark || t('connections.chooseInbound')}
+              {all
+                ? t('connections.allKeys')
+                : selected
+                  ? selected.remark || `Inbound ${selected.id}`
+                  : t('connections.chooseInbound')}
             </h2>
             {all ? (
               <p>{t('connections.allKeysHint')}</p>
             ) : (
               selected && (
                 <Space size={8} wrap>
-                  <Tag>{selected.protocol.toUpperCase()}</Tag>
-                  <span>
-                    {selected.port} ·{' '}
-                    {networkLabel(readStreamHints(selected.streamSettings).network)}
+                  <span
+                    className={
+                      isActive(selected, now) ? 'network-state connected' : 'network-state'
+                    }
+                  >
+                    {t(isActive(selected, now) ? 'enabled' : 'disabled')}
                   </span>
+                  <Tag>{protocolLabel(selected)}</Tag>
+                  {(stream.isReality || stream.isTls) && (
+                    <span>{stream.isReality ? 'REALITY' : 'TLS'}</span>
+                  )}
                   <span>
-                    {t('connections.keyCount', { count: counts[selected.id]?.clients ?? 0 })}
-                  </span>
-                  <span>
-                    ↑ {SizeFormatter.sizeFormat(selected.up)} · ↓{' '}
-                    {SizeFormatter.sizeFormat(selected.down)}
+                    {t('pages.inbounds.port')} {selected.port}
                   </span>
                 </Space>
               )
@@ -195,12 +226,33 @@ export default function ConnectionsWorkspace({
               </Dropdown>
             </Space>
           )}
+          {!all && selected && (
+            <dl className="inbound-metrics">
+              <div>
+                <dt>{t('connections.keyListTitle', t('connections.keys'))}</dt>
+                <dd>{stats?.clients ?? '—'}</dd>
+              </div>
+              <div>
+                <dt>{t('online')}</dt>
+                <dd>{stats?.online?.length ?? '—'}</dd>
+              </div>
+              <div>
+                <dt>↑ {t('pages.index.sent')}</dt>
+                <dd>{SizeFormatter.sizeFormat(selected.up)}</dd>
+              </div>
+              <div>
+                <dt>↓ {t('pages.index.received')}</dt>
+                <dd>{SizeFormatter.sizeFormat(selected.down)}</dd>
+              </div>
+            </dl>
+          )}
         </header>
         {all || selected ? (
           <ClientsPage
             key={all ? 'all' : selected!.id}
             embedded
             explorer
+            inboundOnline={all ? undefined : stats?.online}
             inboundId={all ? undefined : selected!.id}
           />
         ) : (

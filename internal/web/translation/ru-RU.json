@@ -3616,6 +3616,8 @@
     "settings": "Настройки"
   },
   "connections": {
+    "keyListTitle": "Ключи",
+    "inboundListTitle": "Инбаунды",
     "keys": "Ключи и клиенты",
     "shadowrocketHint": "Прямая подписка YAML, как в Sudoku UI. Добавьте URL как подписку в Shadowrocket. Адрес панели должен быть доступен с телефона; для HTTPS нужен доверенный сертификат.",
     "copyProfileURL": "Копировать URL профиля",
