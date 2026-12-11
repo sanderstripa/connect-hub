@@ -113,12 +113,16 @@ def apply(changes):
                 if was:
                     client('stop', 'sshd')
             else:
-                client('reload', 'sshd')
+                client('reload', '--if-exists', 'sshd')
             if enabled() != (values.get('enabled','true') == 'true'):
                 raise RuntimeError('SSH jail state mismatch')
             for key in ('maxretry','findtime','bantime','bantime.increment'):
                 if key in changes and client('get','sshd',key).lower() != str(changes[key]).lower():
                     raise RuntimeError('SSH setting mismatch: ' + key)
+            if 'ignoreip' in changes:
+                actual = set(re.findall(r'^[|`]- (.+)$', client('get','sshd','ignoreip'), re.M))
+                if actual != set(changes['ignoreip'].split()):
+                    raise RuntimeError('Trusted IP list mismatch')
     except Exception:
         if old is None:
             CONF.unlink()
@@ -126,7 +130,7 @@ def apply(changes):
             write(CONF, old)
         if touched:
             if was:
-                client('reload', 'sshd')
+                client('reload', '--if-exists', 'sshd')
             elif enabled():
                 client('stop','sshd')
         raise
