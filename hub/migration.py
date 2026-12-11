@@ -271,7 +271,45 @@ def omit_statistics(path):
                     db.execute('update '+table+' set '+','.join(name+'=0' for name in fields))
 
 
-def migrate(job, local, include_statistics=True):
+def select_snapshot(path, fallback, omitted):
+    """Apply optional omissions only to the staged copy; core identities stay linked."""
+    require(set(omitted) <= {'statistics','limits','expiry','outbounds','routing','dns'}, 'Unknown migration category')
+    if 'statistics' in omitted:
+        omit_statistics(path)
+    with contextlib.closing(sqlite3.connect(path)) as db:
+        with db:
+            if 'limits' in omitted or 'expiry' in omitted:
+                for table in ('inbounds','clients','client_traffics'):
+                    columns = {r[1] for r in db.execute('select * from pragma_table_info(?)',(table,))}
+                    fields = set()
+                    if 'limits' in omitted:
+                        fields |= {'total','total_gb','limit_ip'}
+                    if 'expiry' in omitted:
+                        fields.add('expiry_time')
+                    fields &= columns
+                    if fields:
+                        db.execute('update '+table+' set '+','.join(name+'=0' for name in sorted(fields)))
+                for rowid, raw in db.execute('select rowid,settings from inbounds').fetchall():
+                    settings = json.loads(raw)
+                    for client in settings.get('clients') or []:
+                        for field in (('totalGB','limitIp') if 'limits' in omitted else ()) + (('expiryTime',) if 'expiry' in omitted else ()):
+                            if field in client:
+                                client[field] = 0
+                    db.execute('update inbounds set settings=? where rowid=?',(json.dumps(settings,separators=(',',':')),rowid))
+            template_fields = set(omitted) & {'outbounds','routing','dns'}
+            if template_fields:
+                # Routing and outbound tags are coupled. DNS can also reference them.
+                require(template_fields == {'outbounds','routing','dns'}, 'Xray template sections must be selected together')
+                with read(fallback) as default:
+                    row = default.execute("select value from settings where key='xrayTemplateConfig'").fetchone()
+                if row:
+                    db.execute("update settings set value=? where key='xrayTemplateConfig'",(row[0],))
+                else:
+                    db.execute("delete from settings where key='xrayTemplateConfig'")
+    return
+
+
+def migrate(job, local, include_statistics=True, omitted=()):
     meta = dict(id=job.name,time=int(time.time()),local=local,active=False,enabled=False)
     record(job,meta,'checking')
     before = job/'before'
@@ -301,8 +339,10 @@ def migrate(job, local, include_statistics=True):
         snapshot(OLD if local else job/'upload.db',incoming/DB.name)
         if local and (OLD.parent/KEY).is_file():
             shutil.copyfile(OLD.parent/KEY,incoming/KEY)
-        if not include_statistics:
-            omit_statistics(incoming/DB.name)
+        exclusions = set(omitted) | ({'statistics'} if not include_statistics else set())
+        if exclusions:
+            select_snapshot(incoming/DB.name,before/DB.name,exclusions)
+        meta['omitted'] = sorted(exclusions)
         info = inspect(incoming/DB.name)
         for port in info['ports']:
             with socket.socket() as sock:
@@ -349,7 +389,7 @@ def history():
     return [json.loads(p.read_bytes()) for p in sorted(ROOT.glob('*/status.json'),key=lambda p:p.stat().st_mtime_ns,reverse=True)]
 
 
-def run(action, job=None, include_statistics=True):
+def run(action, job=None, include_statistics=True, omitted=()):
     os.umask(0o077)
     ROOT.mkdir(mode=0o700,exist_ok=True)
     with (ROOT/'lock').open('a') as lock:
@@ -440,7 +480,7 @@ def run(action, job=None, include_statistics=True):
                 shutil.rmtree(job)
                 raise
         try:
-            migrate(job,action=='local',include_statistics)
+            migrate(job,action=='local',include_statistics,omitted)
         finally:
             (job/'upload.db').unlink(missing_ok=True)
         return {}
@@ -459,7 +499,7 @@ if __name__=='__main__':
             sys.exit(0)
         token = sys.argv[2] if len(sys.argv)>2 else ''
         require(not token or re.fullmatch('[0-9a-f]{32}',token),'Invalid token')
-        print(json.dumps(run(sys.argv[1],ROOT/token if token else None,include_statistics=os.environ.get('CONNECT_HUB_MIGRATE_STATISTICS','1')=='1')))
+        print(json.dumps(run(sys.argv[1],ROOT/token if token else None,include_statistics=os.environ.get('CONNECT_HUB_MIGRATE_STATISTICS','1')=='1',omitted=json.loads(os.environ.get('CONNECT_HUB_MIGRATE_OMITTED','[]')))))
     except Exception as error:
         print(json.dumps(dict(error=str(error) if isinstance(error,Blocked) else type(error).__name__)))
         sys.exit(1)

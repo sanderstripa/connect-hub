@@ -65,6 +65,22 @@ class Migration(unittest.TestCase):
         m.run('rollback')
         self.assertEqual(m.inspect(m.DB)['ports'][0],31000)
 
+    def test_selective_limits_expiry_and_template(self):
+        for path in (m.OLD,m.DB):
+            with sqlite3.connect(path) as db:
+                db.execute("alter table inbounds add column total integer default 123")
+                db.execute("alter table inbounds add column expiry_time integer default 456")
+                db.execute("insert into settings values (?,?)",('xrayTemplateConfig',json.dumps({'outbounds':[{'tag':'legacy' if path==m.OLD else 'direct'}]})))
+                db.execute("update inbounds set settings=?", (json.dumps({'clients':[{'id':'fixed','subId':'same','expiryTime':456,'totalGB':123}]}),))
+        self.original=m.OLD.read_bytes()
+        m.run('local', omitted=('limits','expiry','outbounds','routing','dns'))
+        with m.read(m.DB) as db:
+            row=db.execute('select total,expiry_time,settings from inbounds').fetchone()
+            self.assertEqual(row[:2],(0,0))
+            self.assertEqual(json.loads(row[2])['clients'][0],dict(id='fixed',subId='same',expiryTime=0,totalGB=0))
+            self.assertEqual(json.loads(db.execute("select value from settings where key='xrayTemplateConfig'").fetchone()[0])['outbounds'][0]['tag'],'direct')
+        m.run('rollback')
+
     def test_unhealthy(self):
         m.health.side_effect=m.Blocked('unavailable')
         with self.assertRaises(m.Blocked):

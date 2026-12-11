@@ -41,7 +41,7 @@ if os.environ['CH_UPDATE']=='0':
         except Exception:warnings.append('SWAP_UNAVAILABLE')
 if os.environ.get('CH_MIGRATE')=='1':
     import subprocess,sqlite3
-    env=dict(os.environ,CONNECT_HUB_MIGRATE_STATISTICS=os.environ.get('CH_MIGRATE_STATISTICS','1'))
+    env=dict(os.environ,CONNECT_HUB_MIGRATE_STATISTICS=os.environ.get('CH_MIGRATE_STATISTICS','1'),CONNECT_HUB_MIGRATE_OMITTED=os.environ.get('CH_MIGRATE_OMITTED','[]'))
     migration=json.loads(subprocess.check_output([sys.executable,'-I','/opt/connect-hub/current/hub/migration.py','local'],env=env,text=True))
     if migration.get('error'):raise SystemExit('Migration failed: '+migration['error'])
     with sqlite3.connect('file:/etc/connect-hub/connect-hub.db?mode=ro',uri=True) as db:

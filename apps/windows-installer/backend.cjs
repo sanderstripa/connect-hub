@@ -48,7 +48,7 @@ function options(input={}){
   domain=domainToASCII(raw);
   if(!domain||domain.length>253||isIP(domain)||!domain.includes('.')||domain.split('.').some(label=>!/^([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)$/.test(label)))throw failure('INVALID_DOMAIN');
  }
- return {language,domain,swap,theme:input.theme==='light'?'light':'dark',bbr:input.bbr===true,fail2ban:input.fail2ban===true,migrate:input.migrate===true,statistics:input.statistics===true};
+ return {language,domain,swap,theme:input.theme==='light'?'light':'dark',bbr:input.bbr===true,fail2ban:input.fail2ban===true,migrate:input.migrate===true,statistics:input.statistics===true,omitted:Array.isArray(input.omitted)?input.omitted.filter(x=>['limits','expiry','outbounds','routing','dns'].includes(x)):[]};
 }
 function panelURL(raw){
  let value;try{value=new URL(raw);}catch{throw failure('INVALID_RESULT');}
@@ -143,7 +143,7 @@ fi`);
   const selected=options(input);if(selected.migrate&&(!this.migration?.present||this.migration.error||this.installed))throw failure('INVALID_OPTIONS');
   const job='job.'+randomBytes(16).toString('hex');let bootstrap=this.bootstrap;
   if(this.installed){if(!bootstrap.includes('bash "$t"'))throw failure('INVALID_BOOTSTRAP');bootstrap=bootstrap.replace('bash "$t"','bash "$t" --update');}
-  const env={CH_LANGUAGE:selected.language,CH_THEME:selected.theme,CH_DOMAIN:this.installed?'':selected.domain,CH_HOST:isIP(this.secret.host)?this.secret.host:'',CH_BBR:!this.installed&&selected.bbr?'1':'0',CH_SWAP:this.installed?'0':String(selected.swap),CH_MIGRATE:selected.migrate?'1':'0',CH_MIGRATE_STATISTICS:selected.statistics?'1':'0',CH_FAIL2BAN:!this.installed&&selected.fail2ban?'1':'0',CH_UPDATE:this.installed?'1':'0',CH_BOOTSTRAP_B64:Buffer.from(bootstrap).toString('base64')};
+  const env={CH_LANGUAGE:selected.language,CH_THEME:selected.theme,CH_DOMAIN:this.installed?'':selected.domain,CH_HOST:isIP(this.secret.host)?this.secret.host:'',CH_BBR:!this.installed&&selected.bbr?'1':'0',CH_SWAP:this.installed?'0':String(selected.swap),CH_MIGRATE:selected.migrate?'1':'0',CH_MIGRATE_STATISTICS:selected.statistics?'1':'0',CH_MIGRATE_OMITTED:JSON.stringify(selected.omitted),CH_FAIL2BAN:!this.installed&&selected.fail2ban?'1':'0',CH_UPDATE:this.installed?'1':'0',CH_BOOTSTRAP_B64:Buffer.from(bootstrap).toString('base64')};
   const source=Object.entries(env).map(([key,value])=>'export '+key+'='+quote(value)).join('\n')+'\n'+this.jobSource;
   await this.execRoot(`set -eu
 umask 077
