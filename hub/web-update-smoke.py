@@ -118,6 +118,7 @@ with tempfile.TemporaryDirectory(prefix='hub-web-upgrade-') as raw:
         run('sudo','mkdir','-p','/opt/connect-hub/current/bin/mtproto')
         run('sudo','tee','/opt/connect-hub/current/bin/mtproto/orphan-test.toml',input='stale runtime configuration\n')
         print('PASS: wrong release checksum reports failure and preserves installed binary, access and key; retry remains available',flush=True)
+        previous_active=original_revision
         for tag in tags:
             active['tag']=tag
             info=api('panel/api/server/getPanelUpdateInfo')['obj']
@@ -128,6 +129,11 @@ with tempfile.TemporaryDirectory(prefix='hub-web-upgrade-') as raw:
             login()
             assert run('sudo','readlink','-f','/opt/connect-hub/current').stdout.strip().endswith(revisions[tag])
             assert run('sudo','/opt/connect-hub/current/connect-hub','-v').stdout.strip()==tag.removeprefix('v')
+            current_active=run('sudo','readlink','-f','/opt/connect-hub/current').stdout.strip()
+            assert run('sudo','readlink','-f','/opt/connect-hub/previous').stdout.strip()==previous_active
+            retained=set(run('sudo','find','/opt/connect-hub/releases','-mindepth','1','-maxdepth','1','-type','d').stdout.splitlines())
+            assert retained=={current_active,previous_active},retained
+            previous_active=current_active
             assert owned_read('/etc/connect-hub/initial-access.txt')==original_access
             assert api(f'panel/hub/api/sudoku/inbounds/{inbound}/devices/{device}/export',{},True)['obj']['privateKey']==secret
             assert run('sudo','systemctl','is-active','connect-hub').stdout.strip()=='active'

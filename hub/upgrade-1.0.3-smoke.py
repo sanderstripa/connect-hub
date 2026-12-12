@@ -152,6 +152,18 @@ process.stdout.write(JSON.stringify(inbound));
                 geodata = {name: sudo('sha256sum', '/opt/connect-hub/current/bin/' + name).split()[0]
                            for name in ('geoip.dat', 'geosite.dat')}
 
+            # A legacy deployment with 27 accumulated builds must be cleaned by
+            # the first successful update, retaining the exact old active release.
+            previous_active = sudo('readlink', '-f', '/opt/connect-hub/current').strip()
+            sudo('python3', '-c', """
+import pathlib
+root=pathlib.Path('/opt/connect-hub/releases')
+for i in range(26):
+    p=root/f'{i:040x}'
+    p.mkdir()
+    (p/'BUILD.json').write_text('{}')
+    (p/'connect-hub').write_bytes(b'legacy fixture')
+""")
             candidate = ROOT / 'dist/connect-hub-linux-amd64.tar.gz'
             if CHECK_XRAY:
                 with tarfile.open(candidate) as package:
@@ -159,6 +171,13 @@ process.stdout.write(JSON.stringify(inbound));
                 assert bundled != selected, 'Regression fixture must select a different core than the new package'
             install(ROOT / 'hub/install.sh', candidate,
                     hashlib.sha256(candidate.read_bytes()).hexdigest(), '--update')
+            current_active = sudo('readlink', '-f', '/opt/connect-hub/current').strip()
+            assert sudo('readlink', '-f', '/opt/connect-hub/previous').strip() == previous_active
+            retained = set(sudo('find', '/opt/connect-hub/releases', '-mindepth', '1', '-maxdepth', '1', '-type', 'd').splitlines())
+            assert retained == {current_active, previous_active}, retained
+            report = json.loads(sudo('cat', '/opt/connect-hub/storage-state.json'))
+            assert len(report['removed']) >= 26, report
+            print('PASS: first update removed 26 stale builds, preserved prior active release, recorded maintenance', flush=True)
             expected = (ROOT / 'internal/config/version').read_text().strip()
             assert sudo(BIN, '-v').strip() == expected
             pid = sudo('systemctl', 'show', 'connect-hub', '-p', 'MainPID', '--value').strip()
