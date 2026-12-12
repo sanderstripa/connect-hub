@@ -115,7 +115,8 @@ try{
     await page.locator('.inbound-card').filter({hasText:'Other inbound'}).click();
     const other = page.locator('#connection-keys .ant-table-row').filter({hasText:'other-phone'});
     await other.waitFor();
-    assert.equal(await other.locator('.key-avatar').count(),1);
+    assert.equal(await other.locator('.key-avatar').count(),0);
+    assert.equal(await other.locator('.key-identity .sub').count(),1);
     assert.equal(await other.getByRole('button',{name:'QR Code',exact:true}).count(),1);
     assert.equal(await other.getByRole('button',{name:'Edit',exact:true}).count(),1);
     assert.equal(await other.getByRole('button',{name:'Delete',exact:true}).count(),1);
@@ -126,6 +127,11 @@ try{
     assert.ok(await table.evaluate(el=>el.scrollWidth <= el.clientWidth + 1),'Key table fits a standard desktop viewport');
     await other.locator('.client-open').click();
     const otherInfo = page.locator('.client-info-surface');
+    for (const label of ['Last IP address','HWID Devices']) {
+     const field=otherInfo.locator('.client-info-field').filter({has:page.getByText(label,{exact:true})});
+     await field.getByText('No data',{exact:true}).waitFor();
+     assert.equal(await field.locator('.anticon-eye').count(),0);
+    }
     const passwordField = otherInfo.locator('.client-info-field').filter({has: page.getByText('Password',{exact:true})});
     const copyPassword = passwordField.getByRole('button',{name:/^Copy/});
     await copyPassword.waitFor();
@@ -233,9 +239,15 @@ try{
    assert.ok(Math.abs(movement.filterDelta-movement.scroll)<1 && Math.abs(movement.cardDelta-movement.scroll)<1);
    assert.equal(movement.headerDelta,0);
    assert.equal(await key.getByRole('button',{name:'Client Information',exact:true}).count(),0);
+   assert.equal(await key.locator('.key-avatar').count(),0);
    await key.locator('.client-open').click();
    const mobileInfo = safari.locator('.client-info-surface');
    await mobileInfo.getByRole('heading',{name:'Connection details',exact:true}).waitFor();
+   for (const label of ['Last IP address','HWID Devices']) {
+    const field=mobileInfo.locator('.client-info-field').filter({has:safari.getByText(label,{exact:true})});
+    await field.getByText('No data',{exact:true}).waitFor();
+    assert.equal(await field.locator('.anticon-eye').count(),0);
+   }
    const copyLayout = await mobileInfo.locator('.client-info-field dd:has(button[aria-label^="Copy"])').first().evaluate(row => {
     const value = row.querySelector('.client-info-value').getBoundingClientRect();
     const button = row.querySelector('button').getBoundingClientRect();
