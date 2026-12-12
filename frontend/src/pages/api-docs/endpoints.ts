@@ -535,6 +535,18 @@ export const sections: readonly Section[] = [
       },
       {
         method: 'POST',
+        path: '/panel/hub/api/storage',
+        summary: 'Native storage maintenance',
+        description: 'Requires a panel session and CSRF. Status analyses disk allocation; clean performs maintenance; settings saves automatic maintenance, backup retention and system journal limits.',
+        params: [
+          { name: 'action', in: 'body (json)', type: 'string', enum: ['status', 'clean', 'settings'] },
+          { name: 'enabled', in: 'body (json)', type: 'boolean', optional: true, desc: 'Required for settings.' },
+          { name: 'backups', in: 'body (json)', type: 'integer', optional: true, desc: 'Required for settings; 1–30.' },
+          { name: 'journalMB', in: 'body (json)', type: 'integer', optional: true, desc: 'Required for settings; 20–10000 MB.' },
+        ],
+      },
+      {
+        method: 'POST',
         path: '/panel/hub/api/migration',
         summary:
           'Native SQLite migration from 3X-UI. Requires a panel session and CSRF. Set the action query to status, check or preview (multipart database file up to 64 MiB). For local, import, rollback and remove set X-Confirm-Migration to the action name. Import also requires the token from preview. These operations are asynchronous. Local and import replace the entire database. Remove uninstalls the verified source service.',
