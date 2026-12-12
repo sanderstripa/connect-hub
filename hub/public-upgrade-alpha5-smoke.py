@@ -63,7 +63,7 @@ with tempfile.TemporaryDirectory(prefix='hub-public-alpha5-upgrade-') as raw:
         assert owned('/etc/connect-hub/initial-access.txt')==before
         assert api(f'panel/hub/api/sudoku/inbounds/{inbound}/devices/{device}/export',{},csrf,json_body=True)['obj']['privateKey']==secret
         check(config)
-        assert run('sudo','find','/opt/connect-hub/backups','-name','connect-hub.db').stdout.strip()
+        assert run('sudo','python3','-c',"import pathlib,tarfile; p=pathlib.Path('/opt/connect-hub/backups'); assert any('data/connect-hub.db' in tarfile.open(a).getnames() for a in p.glob('*.tar.gz'))").returncode == 0
         print('PASS: actual public alpha.5 -> '+expected_version+' via ordinary browser button, exact published revision, same login/key and real post-upgrade Sudoku HTTP',flush=True)
     finally:
         if fixture:fixture.shutdown();fixture.server_close()

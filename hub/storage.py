@@ -137,14 +137,25 @@ class Storage:
         dev = pathlib.Path('/').stat().st_dev
         def size(paths):
             return sum(allocated(p, seen, dev) for p in paths)
+        swap_paths = []
+        try:
+            for line in pathlib.Path('/proc/swaps').read_text().splitlines()[1:]:
+                fields=line.split()
+                if len(fields)>1 and fields[1]=='file':
+                    swap_paths.append(pathlib.Path(fields[0]))
+        except OSError:
+            pass
         categories = {
+            'network':size([self.data/'integrations', *(p/'bin' for p in releases)]),
             'current':size([current]) if current in releases else 0, 'previous':size([previous]) if previous in releases else 0,
             'obsolete':size([p for p in releases if p not in (current,previous)]),
-            'backups':size([self.prefix/'backups']), 'network':size([self.data/'integrations']),
-            'systemLogs':size([pathlib.Path('/var/log/journal')]),
-            'applicationLogs':size([self.logs]), 'swap':size([pathlib.Path('/swapfile')]),
+            'backups':size([self.prefix/'backups']),
+            'applicationLogs':size([self.logs]),
+            'systemLogs':size([pathlib.Path('/var/log'),pathlib.Path('/run/log/journal')]),
+            'swap':size(swap_paths),
             'cache':size([pathlib.Path('/var/cache')]), 'temporary':size([pathlib.Path('/tmp'),pathlib.Path('/var/tmp')]),
         }
+        categories['os'] = size([pathlib.Path(x) for x in ('/usr','/boot','/etc','/lib','/lib64','/bin','/sbin','/var/lib')])
         categories['other'] = max(0, used-sum(categories.values()))
         return dict(total=total, used=used, available=available, percent=percent,
                     categories=categories, reclaimable=sum(allocated(p) for p in stale+outdated),
@@ -195,10 +206,12 @@ class Storage:
             removed.append(p.name)
         # Journald's own rotation mechanism, only when no administrator-defined
         # storage limits exist. Do not touch other applications' log files.
-        configs = [pathlib.Path('/etc/systemd/journald.conf'), *pathlib.Path('/etc/systemd/journald.conf.d').glob('*.conf')]
+        configs = [pathlib.Path('/etc/systemd/journald.conf'), *(p for d in ('/etc','/run','/usr/lib','/usr/local/lib') for p in pathlib.Path(d+'/systemd/journald.conf.d').glob('*.conf'))]
         has_limits = any(re.search(r'^\s*(SystemMaxUse|RuntimeMaxUse|MaxRetentionSec)\s*=', p.read_text(errors='replace'), re.M) for p in configs if p.is_file())
         if os.geteuid() == 0 and not has_limits and shutil.which('journalctl'):
             subprocess.run(['journalctl','--rotate','--vacuum-size='+str(self.settings['journalMB'])+'M'],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,check=False,timeout=60)
+        if os.geteuid() == 0 and shutil.which('apt-get'):
+            subprocess.run(['apt-get','clean'],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,check=False,timeout=60)
         after = os.statvfs(self.prefix)
         atomic(self.state, {'timestamp':int(time.time()), 'freed':max(0,after.f_bavail-before)*after.f_frsize,'removed':removed})
         return self.report()

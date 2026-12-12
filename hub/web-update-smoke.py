@@ -131,7 +131,7 @@ with tempfile.TemporaryDirectory(prefix='hub-web-upgrade-') as raw:
             assert owned_read('/etc/connect-hub/initial-access.txt')==original_access
             assert api(f'panel/hub/api/sudoku/inbounds/{inbound}/devices/{device}/export',{},True)['obj']['privateKey']==secret
             assert run('sudo','systemctl','is-active','connect-hub').stdout.strip()=='active'
-            assert run('sudo','find','/opt/connect-hub/backups','-name','connect-hub.db').stdout.strip()
+            assert run('sudo','python3','-c',"import pathlib,tarfile; p=pathlib.Path('/opt/connect-hub/backups'); assert any('data/connect-hub.db' in tarfile.open(a).getnames() for a in p.glob('*.tar.gz'))").returncode == 0
             assert owned_read('/opt/connect-hub/current/bin/own-custom-test.dat')=='Connect Hub custom asset\n'
             assert owned_read('/opt/connect-hub/current/bin/own-custom-link.dat')=='Connect Hub custom asset\n'
             assert run('sudo','test','-e','/opt/connect-hub/current/bin/mtproto/orphan-test.toml',check=False).returncode!=0

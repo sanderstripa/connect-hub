@@ -62,15 +62,15 @@ ACME_WRAPPER
 uninstall(){
  confirm 'Remove Connect Hub service and retain its data in a backup?' 'n' || return 0
  [[ -f /etc/connect-hub/.connect-hub-owned ]] || { LOGE 'Not a managed Connect Hub installation';return 1; }
- systemctl stop connect-hub connect-hub-cert-renew.timer connect-hub-cert-renew.service || true
- systemctl disable connect-hub connect-hub-cert-renew.timer || true
+ systemctl stop connect-hub-storage.timer connect-hub-storage.service connect-hub connect-hub-cert-renew.timer connect-hub-cert-renew.service || true
+ systemctl disable connect-hub connect-hub-cert-renew.timer connect-hub-storage.timer || true
  local backup="/var/backups/connect-hub/uninstall-$(date -u +%Y%m%dT%H%M%SZ)-$$"
  [[ -d /opt/connect-hub && ! -L /opt/connect-hub && ! -L /etc/connect-hub && ! -L /var/log/connect-hub ]] || { LOGE 'Unexpected installation paths';return 1; }
  command install -d -m 0700 "$backup"
  mv /etc/connect-hub "$backup/data"
  mv /opt/connect-hub "$backup/app"
  [[ ! -d /var/log/connect-hub ]] || mv /var/log/connect-hub "$backup/logs"
- for unit in connect-hub.service connect-hub-cert-renew.service connect-hub-cert-renew.timer;do
+ for unit in connect-hub.service connect-hub-cert-renew.service connect-hub-cert-renew.timer connect-hub-storage.service connect-hub-storage.timer;do
   local file="/etc/systemd/system/$unit"
   if [[ -f $file ]] && grep -q '^# Managed by Connect Hub$' "$file";then rm -- "$file";fi
  done

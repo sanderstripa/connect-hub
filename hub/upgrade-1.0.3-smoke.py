@@ -171,7 +171,7 @@ process.stdout.write(JSON.stringify(inbound));
                 saved['id'], saved['remark'], saved['protocol'], saved['enable'],
             )
             assert client(after)['sudokuKey'] == saved_key
-            assert sudo('find', '/opt/connect-hub/backups', '-name', 'connect-hub.db').strip()
+            sudo('python3','-c',"import pathlib,tarfile; p=pathlib.Path('/opt/connect-hub/backups'); assert any('data/connect-hub.db' in tarfile.open(a).getnames() for a in p.glob('*.tar.gz'))")
             if CHECK_XRAY:
                 assert 'Xray 26.10.31 ' in sudo(XRAY_BIN, '-version')
                 assert sudo('sha256sum', XRAY_BIN).split()[0] == selected

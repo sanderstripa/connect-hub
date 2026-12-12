@@ -3734,7 +3734,8 @@
       "swap": "Swap file",
       "cache": "Cache",
       "temporary": "Temporary files",
-      "other": "OS and other data"
+      "os": "Operating system",
+      "other": "Other data"
     }
   },
   "resourceWarnings": {
