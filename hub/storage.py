@@ -161,7 +161,7 @@ class Storage:
             'cache':size([pathlib.Path('/var/cache')]), 'temporary':size([pathlib.Path('/tmp'),pathlib.Path('/var/tmp')]),
         }
         categories['os'] = size([pathlib.Path(x) for x in ('/usr','/boot','/etc','/lib','/lib64','/bin','/sbin','/var/lib')])
-        categories['other'] = max(0, used-sum(categories.values()))
+        categories['remaining'] = max(0, used-sum(categories.values()))
         return dict(total=total, used=used, available=available, percent=percent,
                     categories=categories, reclaimable=sum(allocated(p) for p in stale+outdated),
                     settings=self.settings, last=json.loads(self.state.read_text()) if self.state.exists() else None)

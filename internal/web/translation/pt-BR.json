@@ -3736,7 +3736,7 @@
       "cache": "Cache",
       "temporary": "Temporary files",
       "os": "Operating system",
-      "other": "Other data"
+      "remaining": "Other data"
     }
   },
   "resourceWarnings": {
