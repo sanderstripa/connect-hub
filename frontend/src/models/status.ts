@@ -10,12 +10,13 @@ export class CurTotal {
   current: number;
   total: number;
 
-  constructor(current: number, total: number) {
+  constructor(current: number, total: number, private reportedPercent?: number) {
     this.current = current;
     this.total = total;
   }
 
   get percent(): number {
+    if (this.reportedPercent !== undefined) return this.reportedPercent;
     if (this.total === 0) return 0;
     return NumberFormatter.toFixed((this.current / this.total) * 100, 2);
   }
@@ -73,7 +74,7 @@ interface StatusInput extends Pick<ParsedStatusInput, 'resourceScope' | 'unavail
   cpuCores?: number;
   logicalPro?: number;
   cpuSpeedMhz?: number;
-  disk?: { current?: number; total?: number };
+  disk?: { current?: number; total?: number; available?: number; percent?: number };
   loads?: number[] | null;
   mem?: { current?: number; total?: number };
   netIO?: NetIO;
@@ -103,6 +104,7 @@ export class Status {
   logicalPro = 0;
   cpuSpeedMhz = 0;
   disk: CurTotal = new CurTotal(0, 0);
+  diskAvailable = 0;
   loads: number[] = [];
   mem: CurTotal = new CurTotal(0, 0);
   netIO: NetIO = { up: 0, down: 0 };
@@ -127,7 +129,8 @@ export class Status {
     this.cpuCores = data.cpuCores ?? 0;
     this.logicalPro = data.logicalPro ?? 0;
     this.cpuSpeedMhz = data.cpuSpeedMhz ?? 0;
-    this.disk = new CurTotal(data.disk?.current ?? 0, data.disk?.total ?? 0);
+    this.disk = new CurTotal(data.disk?.current ?? 0, data.disk?.total ?? 0, data.disk?.percent);
+    this.diskAvailable = data.disk?.available ?? Math.max(0, this.disk.total - this.disk.current);
     this.loads = data.loads?.slice() ?? [];
     this.mem = new CurTotal(data.mem?.current ?? 0, data.mem?.total ?? 0);
     this.netIO = data.netIO ?? this.netIO;

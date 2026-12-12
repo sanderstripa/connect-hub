@@ -55,7 +55,7 @@ with tempfile.TemporaryDirectory(prefix='hub-alpha2-upgrade-')as raw:
    print(run('sudo','journalctl','-u','connect-hub','--no-pager','-n','50').stdout,flush=True)
    raise AssertionError('Earlier inbound absent from first authenticated response: '+repr([(i['id'],i['name'])for i in listed]))
   assert api(f'panel/hub/api/sudoku/inbounds/{inbound}/devices/{device}/export',{},True)['obj']['privateKey']==old_key
-  assert run('sudo','find','/opt/connect-hub/backups','-name','connect-hub.db').stdout.strip()
+  assert run('sudo','python3','-c',"import pathlib,tarfile; p=pathlib.Path('/opt/connect-hub/backups'); assert any('data/connect-hub.db' in tarfile.open(a).getnames() for a in p.glob('*.tar.gz'))").returncode == 0
   print('PASS: actual public alpha.2 -> updated panel, HTTPS login, same credentials/path/port, inbound/device key and retained backup',flush=True)
  finally:run('sudo','systemctl','stop','connect-hub')
 

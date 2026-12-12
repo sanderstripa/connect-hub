@@ -43,7 +43,29 @@ else
  [[ ! -e $prefix && ! -e $data && ! -e $logs ]] || die 'Fresh installation refuses existing destination directories; use --update only for Connect Hub'
 fi
 printf '%s  %s\n' "$checksum" "$package" | sha256sum --check --status || die 'Package checksum mismatch'
-tmp=$(mktemp -d);trap 'rm -rf -- "$tmp"' EXIT
+# Serialize updates and scheduled maintenance.
+if ((update)); then
+ exec 9>"$prefix/storage.lock"
+ flock -n 9 || die 'Storage maintenance or update already running'
+fi
+# Check extraction and destination separately, including the uncompressed data backup.
+python3 - "$package" "$prefix" "$data" <<'SPACE'
+import os, pathlib, shutil, sys, tarfile
+archive,prefix,data=map(pathlib.Path,sys.argv[1:])
+with tarfile.open(archive) as t:
+ required=sum(m.size for m in t if m.isfile())
+def existing(p):
+ while not p.exists(): p=p.parent
+ return p
+dest=existing(prefix)
+temp=pathlib.Path(os.environ.get('TMPDIR','/tmp'))
+backup=sum(p.stat().st_size for p in data.rglob('*') if p.is_file() and not p.is_symlink()) if data.exists() else 0
+need=required+2*backup+16*1024*1024
+if dest.stat().st_dev==temp.stat().st_dev: need+=required
+if shutil.disk_usage(dest).free<need or shutil.disk_usage(temp).free<required:
+ raise SystemExit('Insufficient space for verified update and rollback backup')
+SPACE
+tmp=$(mktemp -d /tmp/connect-hub-install.XXXXXXXX);touch "$tmp/.connect-hub-temporary";trap 'rm -rf -- "$tmp"' EXIT
 # Do not extract arbitrary paths or symlinks from an archive supplied to root.
 python3 - "$package" "$tmp" <<'PY'
 import pathlib,shutil,sys,tarfile
@@ -109,7 +131,7 @@ if ((update)); then
 else
  mkdir -p "$data/integrations";touch "$data/.connect-hub-owned"
 fi
-cp -a "$tmp/connect-hub" "$target"
+cp -a --reflink=auto "$tmp/connect-hub" "$target"
 # Xray and its geodata can be updated independently through the panel. Keep
 # the active files across panel updates, along with administrator-added assets.
 # Other bundled components come from the verified release.
@@ -120,16 +142,31 @@ if ((update)) && [[ -d $old/bin ]];then
   case "$relative" in
    xray-linux-amd64|xray-linux-arm64|geoip.dat|geosite.dat)
     if [[ -f $asset && ! -L $asset && -f $target/bin/$relative ]];then
-     cp -- "$asset" "$target/bin/$relative"
+     cp --reflink=auto -- "$asset" "$target/bin/$relative"
      continue
     fi
     ;;
   esac
   if [[ ! -e $target/bin/$relative && ! -L $target/bin/$relative ]];then
    mkdir -p "$target/bin/$(dirname "$relative")"
-   cp -a "$asset" "$target/bin/$relative"
+   cp -a --reflink=auto "$asset" "$target/bin/$relative"
   fi
  done < <(find "$old/bin" \( -type f -o -type l \) -print0)
+fi
+# Independent copy-on-write clones avoid physically duplicating identical bundled files
+# where supported, without coupling independently updatable component versions.
+if ((update)); then
+ for asset in "$target"/bin/*; do
+  old_asset="$old/bin/${asset##*/}"
+  if [[ -f $asset && ! -L $asset && -f $old_asset && ! -L $old_asset ]] && cmp -s "$old_asset" "$asset";then
+   clone="$asset.storage-clone"
+   if cp --reflink=always --preserve=mode -- "$old_asset" "$clone" 2>/dev/null;then
+    mv -Tf "$clone" "$asset"
+   else
+    rm -f -- "$clone"
+   fi
+  fi
+ done
 fi
 # Never inherit database DSNs, keys, ports or paths exported by another 3x-ui
 # installation in the invoking shell. This installer always initializes SQLite.
@@ -311,6 +348,45 @@ if [[ ${migrate_legacy:-no} =~ ^([Yy]|[Yy][Ee][Ss]|да|Да)$ ]];then
  else
   echo 'Миграция не завершена. Проверьте историю миграции / Check migration history.' >&2
   exit 1
+ fi
+fi
+# No destructive maintenance before successful service validation.
+if ((service)); then
+ if ((update)); then
+  ln -s "$old" "$prefix/previous.new";mv -Tf "$prefix/previous.new" "$prefix/previous"
+ fi
+ # Maintenance is best-effort after commit: an error here must not roll back a healthy release.
+ trap 'rm -rf -- "$tmp"' EXIT
+ if [[ -n $backup ]]; then
+  python3 -I "$target/hub/storage.py" --prefix "$prefix" --data "$data" --logs "$logs" --seal "$backup" --automatic --locked || echo 'Storage maintenance deferred; backup retained' >&2
+ else
+  python3 -I "$target/hub/storage.py" --prefix "$prefix" --data "$data" --logs "$logs" --automatic --locked || true
+ fi
+ if [[ ! -e /etc/systemd/system/connect-hub-storage.service ]] || grep -q '^# Managed by Connect Hub$' /etc/systemd/system/connect-hub-storage.service; then
+  cat >/etc/systemd/system/connect-hub-storage.service <<EOF
+# Managed by Connect Hub
+[Unit]
+Description=Connect Hub storage maintenance
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -I $prefix/current/hub/storage.py --prefix $prefix --data $data --logs $logs --automatic
+Nice=10
+IOSchedulingClass=idle
+EOF
+ fi
+ if [[ ! -e /etc/systemd/system/connect-hub-storage.timer ]] || grep -q '^# Managed by Connect Hub$' /etc/systemd/system/connect-hub-storage.timer;then
+  cat >/etc/systemd/system/connect-hub-storage.timer <<EOF
+# Managed by Connect Hub
+[Unit]
+Description=Daily Connect Hub storage maintenance
+[Timer]
+OnCalendar=daily
+Persistent=true
+RandomizedDelaySec=15m
+[Install]
+WantedBy=timers.target
+EOF
+  systemctl daemon-reload && systemctl enable --now connect-hub-storage.timer || echo 'Storage timer could not be enabled' >&2
  fi
 fi
 green= cyan= yellow= bold= reset=

@@ -91,6 +91,7 @@ export default function AppSidebar({ header = false }: { header?: boolean }) {
         icon: <SettingOutlined aria-hidden />,
         label: 'Миграция',
       },
+      { key: '/settings#storage', icon: <ToolOutlined aria-hidden />, label: t('storage.title') },
       {
         key: '/settings#ssh-security',
         icon: <SafetyOutlined aria-hidden />,
@@ -240,7 +241,7 @@ export default function AppSidebar({ header = false }: { header?: boolean }) {
   const settingsGroups = [
     { key: 'subscriptions', label: t('pages.settings.subSettings'), icon: <CloudServerOutlined aria-hidden />, children: selectEntries(['/settings#subscription', '/settings#subscription-formats', '/settings#subscription-balancers', '/settings#subscription-chains']) },
     { key: 'integrations', label: t('menu.integrations', { defaultValue: 'Integrations' }), icon: <ApiOutlined aria-hidden />, children: selectEntries(['/settings#telegram', '/settings#discord', '/settings#wechat', '/settings#email', '/settings#ldap', '/settings#external-traffic', '/settings#api', '/api-docs', '/assistant']) },
-    { key: 'maintenance', label: t('menu.maintenance', { defaultValue: 'Maintenance' }), icon: <ToolOutlined aria-hidden />, children: selectEntries(['/logs']) },
+    { key: 'maintenance', label: t('menu.maintenance', { defaultValue: 'Maintenance' }), icon: <ToolOutlined aria-hidden />, children: selectEntries(['/settings#storage', '/logs']) },
   ];
   const selected =
     pathname +

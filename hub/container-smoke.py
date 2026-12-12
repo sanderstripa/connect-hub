@@ -22,7 +22,9 @@ try:
  for _ in range(120):
   try:body=req('');break
   except OSError:time.sleep(.5)
- else:raise AssertionError('Container HTTP listener did not start')
+ else:
+  subprocess.run(['docker','compose','logs','--tail=80','connect-hub'],cwd=root,check=False)
+  raise AssertionError('Container HTTP listener did not start')
  assert b'Connect. Hub' in body
  token=json.loads(req('csrf-token'))['obj'];assert json.loads(req('login',{'username':creds['USERNAME'],'password':creds['PASSWORD']},token))['success']
  state=json.loads(req('panel/hub/api/status'))['obj'];assert state['sudoku']['enabled'] and not state['connectCore']['enabled']

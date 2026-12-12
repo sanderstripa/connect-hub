@@ -11,12 +11,6 @@ import {
 } from '@ant-design/icons';
 
 import { HttpUtil, CPUFormatter, SizeFormatter, ClipboardManager, FileManager } from '@/utils';
-import {
-  USAGE_CRIT_COLOR,
-  USAGE_CRIT_PERCENT,
-  USAGE_WARN_COLOR,
-  USAGE_WARN_PERCENT,
-} from '@/models/status';
 import { useTheme } from '@/hooks/useTheme';
 import { useStatusQuery } from '@/api/queries/useStatusQuery';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
@@ -161,27 +155,7 @@ export default function IndexPage() {
 
   const pageClass = `index-page ${isDark ? 'is-dark' : ''} ${isUltra ? 'is-ultra' : ''}`.trim();
   const totalDisk = status.disk.total;
-  const freeDisk = Math.max(0, totalDisk - status.disk.current);
-
-  const health = useMemo(() => {
-    const items = [
-      { name: t('pages.index.cpu'), value: status.cpu.percent },
-      { name: t('pages.index.memory'), value: status.mem.percent },
-      { name: t('pages.index.swap'), value: status.swap.percent },
-      { name: t('pages.index.storage'), value: status.disk.percent },
-    ];
-    const list = (xs: typeof items) => xs.map((i) => `${i.name} ${i.value.toFixed(0)}%`).join(', ');
-    const crit = items.filter((i) => i.value >= USAGE_CRIT_PERCENT);
-    if (crit.length)
-      return {
-        text: t('pages.index.healthCritical', { list: list(crit) }),
-        color: USAGE_CRIT_COLOR,
-      };
-    const warm = items.filter((i) => i.value >= USAGE_WARN_PERCENT);
-    if (warm.length)
-      return { text: t('pages.index.healthWarm', { list: list(warm) }), color: USAGE_WARN_COLOR };
-    return null;
-  }, [status, t]);
+  const freeDisk = status.diskAvailable;
 
   return (
     <ConfigProvider theme={antdThemeConfig}>
@@ -234,13 +208,6 @@ export default function IndexPage() {
                     onSudokuUptime={setSudokuUptime}
                   />
 
-                  {health && (
-                    <div className="ov-health" style={{ color: health.color }}>
-                      <span className="ov-health-mark" />
-                      {health.text}
-                    </div>
-                  )}
-
                   <DashboardGrid widgets={{
                       cpu: { label: t('pages.index.cpu'), node: (
                         <VitalTile
@@ -249,6 +216,7 @@ export default function IndexPage() {
                       available={status.metricAvailable('cpu')}
                       extraContent={<LoadAverage status={status} />}
                       percent={status.cpu.percent}
+                      resource="cpu"
                       detail={
                         status.resourceScope === 'container'
                           ? `${status.logicalPro} vCPU`
@@ -273,6 +241,7 @@ export default function IndexPage() {
                       icon={<DatabaseOutlined aria-hidden />}
                       label={t('pages.index.memory')}
                       percent={status.mem.percent}
+                      resource="memory"
                       detail={`${SizeFormatter.sizeFormat(status.mem.current)} / ${SizeFormatter.sizeFormat(status.mem.total)}`}
                       footLeft={metricFoot(
                         t('pages.index.avg'),
@@ -294,6 +263,7 @@ export default function IndexPage() {
                       label={t('pages.index.swap')}
                       available={status.metricAvailable('swap')}
                       percent={status.swap.percent}
+                      resource="swap"
                       detail={`${SizeFormatter.sizeFormat(status.swap.current)} / ${SizeFormatter.sizeFormat(status.swap.total)}`}
                       footLeft={metricFoot(
                         t('pages.index.avg'),
@@ -314,6 +284,7 @@ export default function IndexPage() {
                       icon={<HddOutlined aria-hidden />}
                       label={t('pages.index.storage')}
                       percent={status.disk.percent}
+                      resource="disk"
                       detail={`${SizeFormatter.sizeFormat(status.disk.current)} / ${SizeFormatter.sizeFormat(totalDisk)}`}
                       footLeft={isMobile ? `${t('pages.index.avg')} ${resourceSummary(history.resources.diskUsage, mean, 1)}` : `${t('pages.index.free')} ${SizeFormatter.sizeFormat(freeDisk)}`}
                       footRight={isMobile ? `${t('pages.index.peak')} ${resourceSummary(history.resources.diskUsage, peak, 1)}` : `${t('pages.index.avg')} ${resourceSummary(history.resources.diskUsage, mean, 1)}`}

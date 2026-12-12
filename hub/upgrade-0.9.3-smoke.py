@@ -122,7 +122,7 @@ process.stdout.write(JSON.stringify(inbound));
                 saved['id'], saved['remark'], saved['protocol'], saved['enable'],
             )
             assert client(after)['sudokuKey'] == saved_key
-            assert sudo('find', '/opt/connect-hub/backups', '-name', 'connect-hub.db').strip()
+            sudo('python3','-c',"import pathlib,tarfile; p=pathlib.Path('/opt/connect-hub/backups'); assert any('data/connect-hub.db' in tarfile.open(a).getnames() for a in p.glob('*.tar.gz'))")
             print(f'PASS: installed 0.9.3 → {expected} retains login, access settings, inbound and key')
         finally:
             subprocess.run(['sudo', 'systemctl', 'stop', 'connect-hub'], check=False)

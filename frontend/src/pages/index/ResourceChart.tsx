@@ -7,7 +7,7 @@ const TOP = 8;
 const LEFT = 34;
 const timeLabel = (t: number) => new Date(t * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
-export default function ResourceChart({ data, label, height = DEFAULT_HEIGHT }: { data: ResourcePoint[]; label: string; height?: number }) {
+export default function ResourceChart({ data, label, height = DEFAULT_HEIGHT, color = "var(--accent)" }: { data: ResourcePoint[]; label: string; height?: number; color?: string }) {
   const gradient = useId();
   const container = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(260);
@@ -47,8 +47,8 @@ export default function ResourceChart({ data, label, height = DEFAULT_HEIGHT }: 
         onPointerLeave={() => setActive(null)}>
         <defs>
           <linearGradient id={gradient} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="var(--accent)" stopOpacity=".25" />
-            <stop offset="100%" stopColor="var(--accent)" stopOpacity="0" />
+            <stop offset="0%" stopColor={color} stopOpacity=".25" />
+            <stop offset="100%" stopColor={color} stopOpacity="0" />
           </linearGradient>
         </defs>
         {TICKS.map((tick) => <g key={tick}>
@@ -59,9 +59,9 @@ export default function ResourceChart({ data, label, height = DEFAULT_HEIGHT }: 
           <text key={point.t} x={x(point)} y={height - 4} textAnchor={point === last ? 'end' : point === first ? 'start' : 'middle'}>{timeLabel(point.t)}</text>
         ))}
         {area && <path d={area} fill={'url(#' + gradient + ')'} />}
-        {line && <path d={line} fill="none" stroke="var(--accent)" strokeWidth="1.5" strokeLinejoin="round" />}
-        {last && <circle cx={x(last)} cy={y(last.v)} r="3" fill="var(--accent)" />}
-        {selected && <circle cx={x(selected)} cy={y(selected.v)} r="4" fill="var(--accent)" stroke="var(--bg-card)" />}
+        {line && <path d={line} fill="none" stroke={color} strokeWidth="1.5" strokeLinejoin="round" />}
+        {last && <circle cx={x(last)} cy={y(last.v)} r="3" fill={color} />}
+        {selected && <circle cx={x(selected)} cy={y(selected.v)} r="4" fill={color} stroke="var(--bg-card)" />}
       </svg>
       {selected && <output className="resource-chart-tooltip">{new Date(selected.t * 1000).toLocaleString()} · {selected.v}%</output>}
     </div>
