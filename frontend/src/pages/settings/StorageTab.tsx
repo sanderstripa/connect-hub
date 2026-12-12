@@ -36,7 +36,7 @@ export default function StorageTab() {
         {(['total','used','available','reclaimable'] as const).map(k => <p key={k}>{t('storage.' + k)}: <b>{bytes(report[k])}</b></p>)}
         <p>{t('storage.percent')}: <b>{report.percent}%</b></p>
         <p>{t('storage.last')}: {report.last ? new Date(report.last.timestamp * 1000).toLocaleString() : '—'}</p>
-        {report.last && <p>{t('storage.freed')}: {bytes(report.last.freed)}</p>}
+        {report.last && <><p>{t('storage.freed')}: {bytes(report.last.freed)}</p><p>{t('storage.removed')}: {report.last.removed.length}</p></>}
       </Card>
       <Card title={t('storage.analysis')}>
         {Object.entries(report.categories).map(([k,v]) => <p key={k} style={{display:'flex',justifyContent:'space-between',gap:12}}><span>{t('storage.categories.' + k)}</span><b>{bytes(v)}</b></p>)}

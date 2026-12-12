@@ -3715,6 +3715,7 @@
     "reclaimable": "Potentially reclaimable",
     "percent": "Disk usage",
     "last": "Last maintenance",
+    "removed": "Removed items",
     "freed": "Space freed",
     "analysis": "Storage analysis",
     "maintenance": "Maintenance",

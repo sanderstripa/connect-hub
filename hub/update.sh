@@ -19,7 +19,7 @@ PY
 trap finish EXIT
 version=$(python3 /opt/connect-hub/current/hub/release.py amd64 "${XUI_UPDATE_TAG:-}")
 base=https://github.com/sanderstripa/connect-hub/releases/download/$version
-temporary_dir=$(mktemp -d)
+temporary_dir=$(mktemp -d /tmp/connect-hub-update.XXXXXXXX);touch "$temporary_dir/.connect-hub-temporary"
 archive=$temporary_dir/connect-hub-linux-amd64.tar.gz
 curl --fail --location --proto '=https' --proto-redir '=https' --retry 3 --output "$temporary_dir/SHA256SUMS" "$base/SHA256SUMS"
 checksum=$(python3 - "$temporary_dir/SHA256SUMS" <<'PY'

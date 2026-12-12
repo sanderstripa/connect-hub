@@ -65,7 +65,7 @@ if dest.stat().st_dev==temp.stat().st_dev: need+=required
 if shutil.disk_usage(dest).free<need or shutil.disk_usage(temp).free<required:
  raise SystemExit('Insufficient space for verified update and rollback backup')
 SPACE
-tmp=$(mktemp -d);trap 'rm -rf -- "$tmp"' EXIT
+tmp=$(mktemp -d /tmp/connect-hub-install.XXXXXXXX);touch "$tmp/.connect-hub-temporary";trap 'rm -rf -- "$tmp"' EXIT
 # Do not extract arbitrary paths or symlinks from an archive supplied to root.
 python3 - "$package" "$tmp" <<'PY'
 import pathlib,shutil,sys,tarfile
@@ -152,6 +152,21 @@ if ((update)) && [[ -d $old/bin ]];then
    cp -a --reflink=auto "$asset" "$target/bin/$relative"
   fi
  done < <(find "$old/bin" \( -type f -o -type l \) -print0)
+fi
+# Independent copy-on-write clones avoid physically duplicating identical bundled files
+# where supported, without coupling independently updatable component versions.
+if ((update)); then
+ for asset in "$target"/bin/*; do
+  old_asset="$old/bin/${asset##*/}"
+  if [[ -f $asset && ! -L $asset && -f $old_asset && ! -L $old_asset ]] && cmp -s "$old_asset" "$asset";then
+   clone="$asset.storage-clone"
+   if cp --reflink=always --preserve=mode -- "$old_asset" "$clone" 2>/dev/null;then
+    mv -Tf "$clone" "$asset"
+   else
+    rm -f -- "$clone"
+   fi
+  fi
+ done
 fi
 # Never inherit database DSNs, keys, ports or paths exported by another 3x-ui
 # installation in the invoking shell. This installer always initializes SQLite.

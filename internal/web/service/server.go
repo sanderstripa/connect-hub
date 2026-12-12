@@ -86,9 +86,9 @@ type Status struct {
 		Total   uint64 `json:"total"`
 	} `json:"swap"`
 	Disk struct {
-		Current   uint64 `json:"current"`
-		Total     uint64 `json:"total"`
-		Available uint64 `json:"available"`
+		Current   uint64  `json:"current"`
+		Total     uint64  `json:"total"`
+		Available uint64  `json:"available"`
 		Percent   float64 `json:"percent"`
 	} `json:"disk"`
 	DiskIO struct {

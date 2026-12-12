@@ -79,7 +79,7 @@ export default function VitalTile({
 
       <div className="ov-tile-value" style={{ color }}>
         <span className="ov-tile-number" style={{ color }}>{available ? percent.toFixed(1) : '—'}</span>
-        {available && <span className="ov-tile-unit">%</span>}
+        {available && <span className="ov-tile-unit" style={{ color }}>%</span>}
       </div>
 
       <div className="ov-tile-detail">{available ? detail : '—'}</div>

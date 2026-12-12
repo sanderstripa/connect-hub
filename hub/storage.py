@@ -168,7 +168,10 @@ class Storage:
 
     def snapshot(self):
         db = self.data/'connect-hub.db'
-        if not db.is_file():
+        envfile = self.data/'panel.env'
+        db_config = dict(line.split('=',1) for line in envfile.read_text().splitlines() if '=' in line) if envfile.exists() else {}
+        postgres = db_config.get('XUI_DB_TYPE') == 'postgres'
+        if not postgres and not db.is_file():
             return
         root = self.prefix/'backups'
         root.mkdir(mode=0o700, exist_ok=True)
@@ -180,11 +183,18 @@ class Storage:
             stage = pathlib.Path(tmp)/'data'
             shutil.copytree(self.data, stage, symlinks=True,
                             ignore=shutil.ignore_patterns('connect-hub.db','connect-hub.db-wal','connect-hub.db-shm','*.log','update-status.json'))
-            with contextlib.closing(sqlite3.connect(db.as_uri()+'?mode=ro',uri=True)) as source:
-                with contextlib.closing(sqlite3.connect(stage/'connect-hub.db')) as target:
-                    source.backup(target)
-                    if target.execute('PRAGMA quick_check').fetchone()[0] != 'ok':
-                        raise ValueError('SQLite backup validation failed')
+            if postgres:
+                # The DSN is not passed in argv or logged.
+                env = dict(os.environ, PGDATABASE=db_config['XUI_DB_DSN'])
+                dump = stage/'connect-hub.dump'
+                subprocess.run(['pg_dump','--format=custom','--file',str(dump)],env=env,check=True,timeout=300,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+                subprocess.run(['pg_restore','--list',str(dump)],check=True,timeout=60,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+            else:
+                with contextlib.closing(sqlite3.connect(db.as_uri()+'?mode=ro',uri=True)) as source:
+                    with contextlib.closing(sqlite3.connect(stage/'connect-hub.db')) as target:
+                        source.backup(target)
+                        if target.execute('PRAGMA quick_check').fetchone()[0] != 'ok':
+                            raise ValueError('SQLite backup validation failed')
             name = time.strftime('%Y%m%dT%H%M%SZ', time.gmtime())+'-'+str(os.getpid())
             backup = root/name
             pathlib.Path(tmp,'previous-release').write_text(str((self.prefix/'current').resolve()))
@@ -214,6 +224,14 @@ class Storage:
         for p in outdated:
             p.unlink()
             removed.append(p.name)
+        if os.geteuid() == 0:
+            for p in pathlib.Path('/tmp').glob('connect-hub-*'):
+                try:
+                    if not p.is_symlink() and p.is_dir() and p.stat().st_uid == 0 and time.time()-p.stat().st_mtime > 48*3600 and (p/'.connect-hub-temporary').is_file() and mount_free(p) and not references([p]):
+                        shutil.rmtree(p)
+                        removed.append(p.name)
+                except OSError:
+                    continue
         # Journald's own rotation mechanism, only when no administrator-defined
         # storage limits exist. Do not touch other applications' log files.
         configs = [pathlib.Path('/etc/systemd/journald.conf'), *(p for d in ('/etc','/run','/usr/lib','/usr/local/lib') for p in pathlib.Path(d+'/systemd/journald.conf.d').glob('*.conf'))]
@@ -277,7 +295,10 @@ def main():
             s.settings = settings
         if action == 'clean' and (not args.automatic or s.settings['enabled']):
             if args.automatic and not args.seal:
-                s.snapshot()
+                try:
+                    s.snapshot()
+                except (OSError, ValueError, sqlite3.Error, subprocess.SubprocessError):
+                    pass # Preserve existing snapshots and continue maintenance.
             result = s.clean()
             if not args.automatic:
                 result = s.report()

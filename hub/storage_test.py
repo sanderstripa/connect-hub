@@ -37,3 +37,27 @@ class StorageTest(unittest.TestCase):
             (backup/'data'/'.connect-hub-owned').touch();(backup/'previous-release').write_text('old')
             Storage(root,data,root/'logs').seal(backup)
             self.assertFalse(backup.exists());self.assertTrue(backup.with_suffix('.tar.gz').exists())
+
+    def test_snapshot_sqlite_round_trip_and_preserves_manual_backup(self):
+        import sqlite3,tarfile
+        with tempfile.TemporaryDirectory() as tmp:
+            root=pathlib.Path(tmp);data=root/'data';data.mkdir();(data/'.connect-hub-owned').touch()
+            releases=root/'releases';releases.mkdir()
+            db=data/'connect-hub.db'
+            with sqlite3.connect(db) as conn:
+                conn.execute('create table links (id text)')
+                conn.execute("insert into links values ('test-client')")
+            s=Storage(root,data,root/'logs')
+            manual=root/'backups'/'manual.tar.gz';manual.parent.mkdir();manual.write_bytes(b'manual')
+            s.snapshot()
+            archives=[p for p in manual.parent.glob('*.tar.gz') if p!=manual]
+            self.assertEqual(len(archives),1)
+            with tarfile.open(archives[0]) as archive:
+                restored=root/'restored.db'
+                restored.write_bytes(archive.extractfile('data/connect-hub.db').read())
+                with sqlite3.connect(restored) as conn:
+                    self.assertEqual(conn.execute('select id from links').fetchone()[0],'test-client')
+            with patch('storage.references',return_value=set()),patch('storage.os.geteuid',return_value=1000):
+                s.clean()
+            self.assertTrue(manual.exists())
+            self.assertTrue(archives[0].exists())
