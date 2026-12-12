@@ -25,6 +25,13 @@ interface VitalTileProps {
   onRangeChange?: (range: OverviewRange) => void;
 }
 
+const warningLabels = {
+  cpu: { warning: 'resourceWarnings.cpu.warning', critical: 'resourceWarnings.cpu.critical' },
+  memory: { warning: 'resourceWarnings.memory.warning', critical: 'resourceWarnings.memory.critical' },
+  swap: { warning: 'resourceWarnings.swap.warning', critical: 'resourceWarnings.swap.critical' },
+  disk: { warning: 'resourceWarnings.disk.warning', critical: 'resourceWarnings.disk.critical' },
+} as const;
+
 const ignoreRangeChange = () => undefined;
 
 export default function VitalTile({
@@ -84,7 +91,7 @@ export default function VitalTile({
 
       <div className="ov-tile-detail">{available ? detail : '—'}</div>
 
-      {severity && <div role="status" style={{ color, fontSize: 12 }}><WarningOutlined aria-hidden /> {t('resourceWarnings.' + resource + '.' + severity)}</div>}
+      {severity && resource && <div role="status" style={{ color, fontSize: 12 }}><WarningOutlined aria-hidden /> {t(warningLabels[resource][severity])}</div>}
       {extraContent}
 
       <div className="ov-tile-foot">

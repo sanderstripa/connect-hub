@@ -33,7 +33,7 @@ export default function StorageTab() {
     {error && <Alert type="error" title={t('storage.error')} />}
     {report && settings && <>
       <Card title={t('storage.summary')}>
-        {(['total','used','available','reclaimable'] as const).map(k => <p key={k}>{t('storage.' + k)}: <b>{bytes(report[k])}</b></p>)}
+        {([['total', 'storage.total'], ['used', 'storage.used'], ['available', 'storage.available'], ['reclaimable', 'storage.reclaimable']] as const).map(([k, translation]) => <p key={k}>{t(translation)}: <b>{bytes(report[k])}</b></p>)}
         <p>{t('storage.percent')}: <b>{report.percent}%</b></p>
         <p>{t('storage.last')}: {report.last ? new Date(report.last.timestamp * 1000).toLocaleString() : '—'}</p>
         {report.last && <><p>{t('storage.freed')}: {bytes(report.last.freed)}</p><p>{t('storage.removed')}: {report.last.removed.length}</p></>}
