@@ -120,8 +120,13 @@ class Storage:
             try:
                 with tarfile.open(p, 'r:gz') as archive:
                     if archive.getmember('data/.connect-hub-owned').isfile():
+                        for member in archive:
+                            if member.isfile():
+                                with archive.extractfile(member) as f:
+                                    while f.read(1024*1024):
+                                        pass
                         good.append(p)
-            except (OSError, tarfile.TarError, KeyError):
+            except (OSError, EOFError, tarfile.TarError, KeyError):
                 continue
         outdated = good[max(1, self.settings['backups']):]
         return current, previous, releases, stale, outdated
@@ -188,19 +193,24 @@ class Storage:
 
     def clean(self):
         before = os.statvfs(self.prefix).f_bavail
-        for p in (self.prefix/'backups').glob('*'):
-            if p.is_symlink() or not p.is_dir() or not STAMP.fullmatch(p.name):
-                continue
-            if {x.name for x in p.iterdir()} == {'data','previous-release'} and (p/'data'/'.connect-hub-owned').is_file():
-                # Legacy managed update archives are identifiable by both the marker and exact layout.
-                self.seal(p)
-
         _, _, _, stale, outdated = self.plan()
         removed = []
         for p in stale:
             if p not in references([p]) and managed_release(p) and p not in ((self.prefix/'current').resolve(), (self.prefix/'previous').resolve()):
                 shutil.rmtree(p)
                 removed.append(p.name)
+        for p in (self.prefix/'backups').glob('*'):
+            if p.is_symlink() or not p.is_dir() or not STAMP.fullmatch(p.name):
+                continue
+            if {x.name for x in p.iterdir()} == {'data','previous-release'} and (p/'data'/'.connect-hub-owned').is_file():
+                # Legacy managed update archives are identifiable by both the marker and exact layout.
+                try:
+                    self.seal(p)
+                except (OSError, ValueError, tarfile.TarError):
+                    continue
+
+        # Retention is recalculated after converting legacy backups.
+        _, _, _, _, outdated = self.plan()
         for p in outdated:
             p.unlink()
             removed.append(p.name)
@@ -214,7 +224,7 @@ class Storage:
             subprocess.run(['apt-get','clean'],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,check=False,timeout=60)
         after = os.statvfs(self.prefix)
         atomic(self.state, {'timestamp':int(time.time()), 'freed':max(0,after.f_bavail-before)*after.f_frsize,'removed':removed})
-        return self.report()
+        return json.loads(self.state.read_text())
 
     def seal(self, backup):
         # Successful update only: archive the pre-update data, verify it, then remove the redundant directory.
@@ -253,7 +263,10 @@ def main():
             lock = stack.enter_context(open(s.prefix/'storage.lock','a'))
             fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
         if args.seal:
-            s.seal(pathlib.Path(args.seal))
+            try:
+                s.seal(pathlib.Path(args.seal))
+            except (OSError, ValueError, tarfile.TarError):
+                pass # Keep the uncompressed backup; release cleanup still proceeds.
         request = {'action':'clean'} if args.automatic else json.load(__import__('sys').stdin)
         action = request.get('action')
         if action == 'settings':
@@ -266,6 +279,8 @@ def main():
             if args.automatic and not args.seal:
                 s.snapshot()
             result = s.clean()
+            if not args.automatic:
+                result = s.report()
         elif action in ('status','settings','clean'):
             result = s.report()
         else:
