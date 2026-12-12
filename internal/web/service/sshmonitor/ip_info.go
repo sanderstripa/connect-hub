@@ -78,3 +78,21 @@ func lookupIP(addr netip.Addr, city, asn *maxminddb.Reader, fallback *geodata.Co
 	}
 	return country, info
 }
+
+// LookupClientLocations uses the existing local city database and country fallback.
+func LookupClientLocations(ips []string, fallback *geodata.CountryIndex) map[string]struct{ Country, City string } {
+	city := openIPDatabase(cityDBName)
+	if city != nil {
+		defer city.Close()
+	}
+	out := make(map[string]struct{ Country, City string }, len(ips))
+	for _, ip := range ips {
+		addr, err := netip.ParseAddr(ip)
+		if err != nil {
+			continue
+		}
+		country, info := lookupIP(addr, city, nil, fallback)
+		out[ip] = struct{ Country, City string }{country, info.City}
+	}
+	return out
+}

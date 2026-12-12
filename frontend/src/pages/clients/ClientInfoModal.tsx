@@ -6,18 +6,17 @@ import ClientSpeedTag from '@/components/clients/ClientSpeedTag';
 import ClientWireguardDevices from './ClientWireguardDevices';
 import { useClientWireguardDevices } from '@/hooks/useClientWireguardDevices';
 import { useTranslation } from 'react-i18next';
-import { Button, Modal, Popover, Tag, Tooltip, message } from 'antd';
+import { Button, Modal, Pagination, Popover, Tag, Tooltip, message } from 'antd';
 import {
   CopyOutlined,
   DownloadOutlined,
-  EyeOutlined,
   QrcodeOutlined,
   ReloadOutlined,
 } from '@ant-design/icons';
 
 import { ClipboardManager, FileManager, HttpUtil, IntlUtil, SizeFormatter } from '@/utils';
 import { formatInboundLabel, formatTunnelConfigMeta } from '@/lib/inbounds/label';
-import { normalizeClientIps, type ClientIpInfo } from '@/lib/clients/ip-log';
+import { normalizeClientIPHistory, type ClientIPHistory } from '@/lib/clients/ip-history';
 import { useDatepicker } from '@/hooks/useDatepicker';
 import { useClientHwids } from '@/hooks/useClientHwids';
 import type { ClientRecord, ClientSpeedEntry, InboundOption } from '@/hooks/useClients';
@@ -100,7 +99,11 @@ const SUBSCRIPTION_DOWNLOAD_NAMES = {
   clash: 'subscription-clash.yaml',
 } as const;
 
-export default function ClientInfoModal({ embedded = false, inboundScope,
+export default function ClientInfoModal(props: ClientInfoModalProps) {
+  return <ClientInfoContent key={props.open ? props.client?.email : 'closed'} {...props} />;
+}
+
+function ClientInfoContent({ embedded = false, inboundScope,
   open,
   client,
   inboundsById,
@@ -113,7 +116,7 @@ export default function ClientInfoModal({ embedded = false, inboundScope,
   onOpenChange,
 }: ClientInfoModalProps) {
   const { datepicker } = useDatepicker();
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const expiryLabel = (ts?: number) => {
     if (!ts) return <InfinityIcon />;
     if (ts < 0) {
@@ -125,10 +128,11 @@ export default function ClientInfoModal({ embedded = false, inboundScope,
   const dateLabel = (ts?: number) => (!ts || ts <= 0 ? '-' : IntlUtil.formatDate(ts, datepicker));
   const [messageApi, messageContextHolder] = message.useMessage();
   const [links, setLinks] = useState<string[]>([]);
-  const [clientIps, setClientIps] = useState<ClientIpInfo[]>([]);
+  const [clientIps, setClientIps] = useState<ClientIPHistory[]>([]);
   const [ipsLoading, setIpsLoading] = useState(false);
-  const [ipsClearing, setIpsClearing] = useState(false);
   const [ipsModalOpen, setIpsModalOpen] = useState(false);
+  const [ipHistoryPage, setIpHistoryPage] = useState(1);
+  const [ipHistoryError, setIpHistoryError] = useState(false);
   const {
     clientHwids,
     hwidsLoading,
@@ -260,44 +264,54 @@ export default function ClientInfoModal({ embedded = false, inboundScope,
     }
   }
 
-  async function loadIps() {
+  async function loadIps(full = false) {
     if (!client?.email) return;
     setIpsLoading(true);
+    setIpHistoryError(false);
     try {
-      const msg = (await HttpUtil.post(
-        `/panel/api/clients/ips/${encodeURIComponent(client.email)}`,
+      const msg = (await HttpUtil.get(
+        `/panel/api/clients/ipHistory/${encodeURIComponent(client.email)}${full ? "" : "?latest=1"}`,
       )) as ApiMsg<unknown[]>;
       if (!msg?.success) {
+        setIpHistoryError(true);
         setClientIps([]);
         return;
       }
-      setClientIps(normalizeClientIps(msg.obj));
+      setClientIps(normalizeClientIPHistory(msg.obj));
+    } catch {
+      setIpHistoryError(true);
     } finally {
       setIpsLoading(false);
     }
   }
 
-  async function clearIps() {
-    if (!client?.email) return;
-    setIpsClearing(true);
-    try {
-      const msg = (await HttpUtil.post(
-        `/panel/api/clients/clearIps/${encodeURIComponent(client.email)}`,
-      )) as ApiMsg;
-      if (msg?.success) setClientIps([]);
-    } finally {
-      setIpsClearing(false);
+  useEffect(() => {
+    if (open && client?.email) {
+      void Promise.resolve().then(() => {
+        void loadIps();
+        void loadHwids();
+      });
     }
-  }
+    // The keyed content remounts when the client or open state changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, client?.email]);
 
   function openIpsModal() {
     setIpsModalOpen(true);
-    if (clientIps.length === 0) void loadIps();
+    setIpHistoryPage(1);
+    void loadIps(true);
   }
 
   function openHwidsModal() {
     setHwidsModalOpen(true);
-    if (clientHwids.length === 0) void loadHwids();
+    void loadHwids();
+  }
+
+  function locationLabel(entry: ClientIPHistory) {
+    const country = /^[A-Z]{2}$/.test(entry.country)
+      ? new Intl.DisplayNames([i18n?.resolvedLanguage || "en"], { type: 'region' }).of(entry.country) ?? entry.country
+      : t('pages.clients.geoUnknown');
+    return `${country} · ${entry.city || t('pages.clients.cityUnknown')}`;
   }
 
   function copyButton(value: string | undefined, label: string) {
@@ -539,15 +553,18 @@ export default function ClientInfoModal({ embedded = false, inboundScope,
                   <InfoField label={t('pages.inbounds.createdAt')}>{dateLabel(client.createdAt)}</InfoField>
                   <InfoField label={t('pages.inbounds.updatedAt')}>{dateLabel(client.updatedAt)}</InfoField>
                   <InfoField label={t('lastSubFetch')}>{dateLabel(traffic?.lastSubFetch)}</InfoField>
-                  <InfoField label={t('pages.inbounds.IPLimitlog')}>
-                    <Button size="small" icon={<EyeOutlined aria-hidden />} aria-label={t('pages.clients.ipLog')} loading={ipsLoading} onClick={openIpsModal}>
-                      {clientIps.length || null}
-                    </Button>
+                  <InfoField label={t('pages.clients.lastIPAddress')}>
+                    {ipsLoading && !clientIps.length ? '…' : clientIps.length ? (
+                      <span className="client-ip-location">
+                        <Button type="link" className="client-history-link" onClick={openIpsModal}>{clientIps[0].ip}</Button>
+                        <span>{locationLabel(clientIps[0])}</span>
+                      </span>
+                    ) : ipHistoryError ? t('somethingWentWrong') : t('pages.clients.historyNoData')}
                   </InfoField>
                   <InfoField label={t('pages.clients.hwidLog')}>
-                    <Button size="small" icon={<EyeOutlined aria-hidden />} aria-label={t('pages.clients.hwidLog')} loading={hwidsLoading} onClick={openHwidsModal}>
-                      {clientHwids.length || null}
-                    </Button>
+                    {hwidsLoading && !clientHwids.length ? '…' : clientHwids.length ? (
+                      <Button type="link" className="client-history-link" onClick={openHwidsModal}>{clientHwids.length}</Button>
+                    ) : t('pages.clients.historyNoData')}
                   </InfoField>
                   {CLIENT_GROUPS_UI_ENABLED && client.group && (
                     <InfoField label={t('pages.clients.group')}>{client.group}</InfoField>
@@ -615,7 +632,7 @@ export default function ClientInfoModal({ embedded = false, inboundScope,
 
       <Modal
         open={ipsModalOpen}
-        title={`${t('pages.inbounds.IPLimitlog')}${client?.email ? ` — ${client.email}` : ''}`}
+        title={`${t('pages.clients.ipHistory')}${client?.email ? ` — ${client.email}` : ''}`}
         width={440}
         onCancel={() => setIpsModalOpen(false)}
         footer={[
@@ -623,18 +640,9 @@ export default function ClientInfoModal({ embedded = false, inboundScope,
             key="refresh"
             icon={<ReloadOutlined aria-hidden />}
             loading={ipsLoading}
-            onClick={loadIps}
+            onClick={() => { setIpHistoryPage(1); void loadIps(true); }}
           >
             {t('refresh')}
-          </Button>,
-          <Button
-            key="clear"
-            danger
-            loading={ipsClearing}
-            disabled={clientIps.length === 0}
-            onClick={clearIps}
-          >
-            {t('pages.clients.clearAll')}
           </Button>,
           <Button key="close" type="primary" onClick={() => setIpsModalOpen(false)}>
             {t('close')}
@@ -643,32 +651,19 @@ export default function ClientInfoModal({ embedded = false, inboundScope,
       >
         {clientIps.length > 0 ? (
           <div style={{ maxHeight: 360, overflowY: 'auto' }}>
-            {clientIps.map((entry, idx) => (
-              <Tag
-                key={idx}
-                color="blue"
-                style={{
-                  display: 'block',
-                  width: 'fit-content',
-                  maxWidth: '100%',
-                  marginBottom: 6,
-                  padding: '2px 8px',
-                  fontFamily: 'Onest, sans-serif',
-                }}
-              >
-                {entry.ip}
-                {entry.time ? ` (${entry.time})` : ''}
-                {entry.node ? (
-                  <span style={{ marginInlineStart: 6, opacity: 0.85, fontWeight: 600 }}>
-                    @ {entry.node}
-                  </span>
-                ) : null}
-              </Tag>
+            {clientIps.slice((ipHistoryPage - 1) * 50, ipHistoryPage * 50).map((entry) => (
+              <div className="client-ip-history-row" key={entry.ip}>
+                <strong>{entry.ip}</strong>
+                <span>{locationLabel(entry)}</span>
+                <span>{t('pages.clients.ipFirstSeen')}: {dateLabel(entry.firstSeen * 1000)}</span>
+                <span>{t('pages.clients.ipLastSeen')}: {dateLabel(entry.lastSeen * 1000)}</span>
+              </div>
             ))}
           </div>
         ) : (
-          <Tag>{t('tgbot.noIpRecord')}</Tag>
+          <span>{ipsLoading ? '…' : ipHistoryError ? t('somethingWentWrong') : t('pages.clients.historyNoData')}</span>
         )}
+        {clientIps.length > 50 && <Pagination size="small" current={ipHistoryPage} pageSize={50} total={clientIps.length} showSizeChanger={false} onChange={setIpHistoryPage} />}
       </Modal>
 
       <ClientHwidListModal

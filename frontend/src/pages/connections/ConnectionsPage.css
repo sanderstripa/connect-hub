@@ -333,8 +333,7 @@ body .connections-page .connections-pane .key-list .ant-table-tbody > tr.ant-tab
 .connections-workspace .inbound-browser-tools > .ant-btn { width: 100%; justify-content: center; }
 html[data-mode='dark'] body .connections-page .inbound-browser .inbound-browser-tools > .ant-btn-primary:not(:disabled) { background: #fff; color: #171717; border-color: #fff; }
 .connections-pane .key-list .card-toolbar { justify-content: flex-start; }
-.key-list .key-identity { display: flex; align-items: center; gap: 8px; min-width: 0; }
-.key-list .key-avatar { flex: none; width: 32px; height: 32px; display: grid; place-items: center; border-radius: 8px; background: color-mix(in srgb, var(--accent) 10%, var(--bg-card)); color: var(--text-secondary); }
+.key-list .key-identity { display: flex; align-items: center; min-width: 0; }
 .key-list .key-identity .email-cell, .key-list .key-mobile-identity { min-width: 0; display: flex; flex-direction: column; }
 .key-list .key-identity .client-open { white-space: normal; overflow-wrap: anywhere; }
 .key-list .key-identity .sub { white-space: normal; overflow-wrap: anywhere; color: var(--text-secondary); font-size: 11px; }

@@ -171,3 +171,8 @@
 .link-row-title-anchor:hover {
   text-decoration-color: var(--ant-color-primary);
 }
+
+.client-history-link.ant-btn { padding: 0; height: auto; white-space: normal; overflow-wrap: anywhere; text-align: start; }
+.client-ip-location, .client-ip-history-row { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; overflow-wrap: anywhere; }
+.client-ip-location > span, .client-ip-history-row > span { color: var(--ant-color-text-secondary); font-size: 12px; }
+.client-ip-history-row { padding: 8px 0; border-bottom: 1px solid var(--ant-color-border-secondary); }

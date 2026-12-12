@@ -431,6 +431,9 @@ func (j *CheckClientIpJob) processObserved(observed map[string]map[string]int64,
 	}
 
 	j.recordLocalAttribution(attribution)
+	if err := service.RecordClientIPHistory(attribution); err != nil {
+		logger.Warning("record client IP history failed:", err)
+	}
 
 	return shouldCleanLog
 }
@@ -977,6 +980,9 @@ func (j *CheckClientIpJob) pruneStaleIpRows() {
 		return
 	}
 	j.lastIpPrune = now
+	if err := service.PruneClientIPHistory(time.Unix(now, 0)); err != nil {
+		logger.Warning("prune client IP history failed:", err)
+	}
 	if err := (&service.InboundService{}).PruneStaleClientIps(); err != nil {
 		logger.Warning("prune stale client ip rows failed:", err)
 	}

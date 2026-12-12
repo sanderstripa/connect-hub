@@ -11,6 +11,8 @@ import (
 	"github.com/mhsanaei/3x-ui/v3/internal/database/model"
 	"github.com/mhsanaei/3x-ui/v3/internal/web/entity"
 	"github.com/mhsanaei/3x-ui/v3/internal/web/service"
+	"github.com/mhsanaei/3x-ui/v3/internal/web/service/logview"
+	"github.com/mhsanaei/3x-ui/v3/internal/web/service/sshmonitor"
 	"github.com/mhsanaei/3x-ui/v3/internal/web/websocket"
 
 	"github.com/gin-gonic/gin"
@@ -97,6 +99,7 @@ func (a *ClientController) initRouter(g *gin.RouterGroup) {
 	g.POST("/resetTraffic/:email", a.resetTrafficByEmail)
 	g.POST("/updateTraffic/:email", a.updateTrafficByEmail)
 	g.POST("/ips/:email", a.getIps)
+	g.GET("/ipHistory/:email", a.getIPHistory)
 	g.POST("/clearIps/:email", a.clearIps)
 	g.POST("/hwids/:email", a.getHwids)
 	g.DELETE("/hwids/:email", a.clearHwids)
@@ -859,4 +862,28 @@ func (a *ClientController) bulkResetTraffic(c *gin.Context) {
 	jsonObj(c, gin.H{"affected": affected}, nil)
 	a.xrayService.SetToNeedRestart()
 	notifyClientsChanged()
+}
+
+func (a *ClientController) getIPHistory(c *gin.Context) {
+	rows, err := service.GetClientIPHistory(c.Param("email"), c.Query("latest") == "1")
+	if err != nil {
+		jsonObj(c, nil, err)
+		return
+	}
+	ips := make([]string, len(rows))
+	for i, row := range rows {
+		ips[i] = row.IP
+	}
+	locations := sshmonitor.LookupClientLocations(ips, logview.LocalCountryIndex())
+	type item struct {
+		model.ClientIPHistory
+		Country string `json:"country"`
+		City    string `json:"city"`
+	}
+	out := make([]item, 0, len(rows))
+	for _, row := range rows {
+		location := locations[row.IP]
+		out = append(out, item{row, location.Country, location.City})
+	}
+	jsonObj(c, out, nil)
 }

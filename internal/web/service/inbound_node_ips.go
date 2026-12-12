@@ -9,6 +9,7 @@ import (
 
 	"github.com/mhsanaei/3x-ui/v3/internal/database"
 	"github.com/mhsanaei/3x-ui/v3/internal/database/model"
+	"github.com/mhsanaei/3x-ui/v3/internal/logger"
 
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
@@ -155,6 +156,9 @@ func (s *InboundService) MergeClientIpsByGuid(node *model.Node, trees map[string
 		}
 		if err := upsertNodeClientIps(guid, perEmail); err != nil {
 			return err
+		}
+		if err := RecordClientIPHistory(perEmail); err != nil {
+			logger.Warning("record remote client IP history failed:", err)
 		}
 	}
 	return nil

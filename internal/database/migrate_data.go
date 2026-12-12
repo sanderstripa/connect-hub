@@ -47,6 +47,7 @@ func migrationModels() []any {
 		&xray.ClientTraffic{},
 		&model.OutboundTraffics{},
 		&model.InboundClientIps{},
+		&model.ClientIPHistory{},
 		&model.ClientRecord{},
 		&model.ClientInbound{},
 		&model.ClientHwid{},

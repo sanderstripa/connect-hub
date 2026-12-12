@@ -74,6 +74,7 @@ func allModels() []any {
 		&model.OutboundTraffics{},
 		&model.Setting{},
 		&model.InboundClientIps{},
+		&model.ClientIPHistory{},
 		&xray.ClientTraffic{},
 		&model.HistoryOfSeeders{},
 		&model.Node{},

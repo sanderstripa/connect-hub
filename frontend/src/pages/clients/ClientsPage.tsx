@@ -51,7 +51,6 @@ import {
   StopOutlined,
   TagsOutlined,
   TeamOutlined,
-  AppstoreOutlined,
   UploadOutlined,
   UsergroupAddOutlined,
   UsergroupDeleteOutlined,
@@ -1153,16 +1152,15 @@ export default function ClientsPage({ embedded = false, explorer = false, inboun
         width: 220,
         render: (_v, record) => (
           <div className={keyList ? "key-identity" : undefined}>
-            {keyList && <span className="key-avatar"><AppstoreOutlined aria-hidden /></span>}
             <div className="email-cell">
             <span className="email" title={record.email}>{explorer ? <button type="button" className="client-open" onClick={() => void onShowInfo(record.email)}>{record.email}</button> : record.email}</span>
-            {(record.subId || record.comment) && <span className="client-secondary">
+            {(record.subId || (!keyList && record.comment)) && <span className="client-secondary">
             {record.subId && (
               <span className="sub" title={record.subId}>
                 {record.subId}
               </span>
             )}
-            <ClientCardComment comment={record.comment} className="sub" />
+            {!keyList && <ClientCardComment comment={record.comment} className="sub" />}
             </span>}
             </div>
           </div>
@@ -1909,7 +1907,6 @@ export default function ClientsPage({ embedded = false, explorer = false, inboun
                                     {!keyList && <span className={`client-status-dot is-${state}`} aria-hidden />}
                                     <span className="tag-name">{keyList ? (
                                       <span className="key-identity">
-                                        <span className="key-avatar"><AppstoreOutlined aria-hidden /></span>
                                         <span className="key-mobile-identity">
                                           <button type="button" className="client-open" onClick={() => void onShowInfo(row.email)}>{row.email}</button>
                                           {row.subId && <span className="sub">{row.subId}</span>}
