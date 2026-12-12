@@ -44,7 +44,7 @@ export const StatusSchema = z.object({
   cpuCores: z.number().optional(),
   logicalPro: z.number().optional(),
   cpuSpeedMhz: z.number().optional(),
-  disk: CurTotalInputSchema.optional(),
+  disk: CurTotalInputSchema.extend({ available: z.number().optional(), percent: z.number().optional() }).optional(),
   loads: z.array(z.number()).nullish(),
   mem: CurTotalInputSchema.optional(),
   netIO: NetIOSchema.optional(),

@@ -1,5 +1,7 @@
-import { useId } from 'react';
+import { useEffect, useId, useState } from 'react';
 import type { ReactNode } from 'react';
+import { WarningOutlined } from '@ant-design/icons';
+import { useTranslation } from 'react-i18next';
 import { Card } from 'antd';
 
 import ResourceChart from './ResourceChart';
@@ -9,6 +11,7 @@ import type { OverviewRange } from './OverviewRangeSelect';
 
 interface VitalTileProps {
   available?: boolean;
+  resource?: 'cpu' | 'memory' | 'swap' | 'disk';
   icon: ReactNode;
   label: string;
   percent: number;
@@ -26,6 +29,7 @@ const ignoreRangeChange = () => undefined;
 
 export default function VitalTile({
   available = true,
+  resource,
   icon,
   label,
   percent,
@@ -39,6 +43,24 @@ export default function VitalTile({
   onRangeChange = ignoreRangeChange,
 }: VitalTileProps) {
   const labelId = useId();
+  const { t } = useTranslation();
+  const thresholds = resource === 'memory' ? [85, 95] : resource === 'swap' ? [50, 85] : [80, 95];
+  const [cpuLevel, setCpuLevel] = useState(0);
+  const cpuHigh = resource === 'cpu' && available && percent >= thresholds[0];
+  const cpuVeryHigh = resource === 'cpu' && available && percent >= thresholds[1];
+  useEffect(() => {
+    const timer = window.setTimeout(() => setCpuLevel(cpuHigh ? 1 : 0), cpuHigh ? 60_000 : 0);
+    return () => window.clearTimeout(timer);
+  }, [cpuHigh]);
+  const [cpuCritical, setCpuCritical] = useState(false);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setCpuCritical(cpuVeryHigh), cpuVeryHigh ? 60_000 : 0);
+    return () => window.clearTimeout(timer);
+  }, [cpuVeryHigh]);
+  const sustained = (threshold: number) => percent >= threshold &&
+    (resource !== 'cpu' || (threshold === thresholds[1] ? cpuCritical : cpuLevel > 0));
+  const severity = available && resource ? sustained(thresholds[1]) ? 'critical' : sustained(thresholds[0]) ? 'warning' : undefined : undefined;
+  const color = severity === 'critical' ? '#ff4d4f' : severity === 'warning' ? '#fa8c16' : undefined;
 
   return (
     <Card
@@ -55,13 +77,14 @@ export default function VitalTile({
         </span>
       </div>
 
-      <div className="ov-tile-value">
-        <span className="ov-tile-number">{available ? percent.toFixed(1) : '—'}</span>
+      <div className="ov-tile-value" style={{ color }}>
+        <span className="ov-tile-number" style={{ color }}>{available ? percent.toFixed(1) : '—'}</span>
         {available && <span className="ov-tile-unit">%</span>}
       </div>
 
       <div className="ov-tile-detail">{available ? detail : '—'}</div>
 
+      {severity && <div role="status" style={{ color, fontSize: 12 }}><WarningOutlined aria-hidden /> {t('resourceWarnings.' + resource + '.' + severity)}</div>}
       {extraContent}
 
       <div className="ov-tile-foot">
@@ -73,7 +96,7 @@ export default function VitalTile({
         <OverviewRangeSelect value={range} onChange={onRangeChange} />
       </div>
       <div className="ov-tile-chart">
-        <ResourceChart data={data} label={label} height={isMobile ? (extraContent ? 66 : 78) : 98} />
+        <ResourceChart data={data} label={label} color={color} height={isMobile ? (extraContent ? 66 : 78) : 98} />
       </div>
     </Card>
   );

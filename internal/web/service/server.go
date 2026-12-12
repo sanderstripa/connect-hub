@@ -86,8 +86,10 @@ type Status struct {
 		Total   uint64 `json:"total"`
 	} `json:"swap"`
 	Disk struct {
-		Current uint64 `json:"current"`
-		Total   uint64 `json:"total"`
+		Current   uint64 `json:"current"`
+		Total     uint64 `json:"total"`
+		Available uint64 `json:"available"`
+		Percent   float64 `json:"percent"`
 	} `json:"disk"`
 	DiskIO struct {
 		Read  uint64 `json:"read"`
@@ -751,6 +753,8 @@ func (s *ServerService) GetStatus(lastStatus *Status) *Status {
 	} else {
 		status.Disk.Current = diskInfo.Used
 		status.Disk.Total = diskInfo.Total
+		status.Disk.Available = diskInfo.Free
+		status.Disk.Percent = diskUsePercent(diskInfo.Used, diskInfo.Free)
 	}
 
 	diskIOStats, err := disk.IOCounters()
@@ -878,7 +882,7 @@ func (s *ServerService) AppendStatusSample(t time.Time, status *Status) {
 	systemMetrics.append("diskRead", t, float64(status.DiskIO.Read))
 	systemMetrics.append("diskWrite", t, float64(status.DiskIO.Write))
 	if status.Disk.Total > 0 {
-		systemMetrics.append("diskUsage", t, float64(status.Disk.Current)*100.0/float64(status.Disk.Total))
+		systemMetrics.append("diskUsage", t, status.Disk.Percent)
 	}
 	appendScopedMetric(status, "pktUp", t, float64(status.NetIO.PktUp))
 	appendScopedMetric(status, "pktDown", t, float64(status.NetIO.PktDown))
@@ -3129,4 +3133,11 @@ func (s *ServerService) GetNewmlkem768() (*MLKEM768Response, error) {
 	}
 
 	return keyPair, nil
+}
+
+func diskUsePercent(used, available uint64) float64 {
+	if used == 0 {
+		return 0
+	}
+	return math.Ceil(float64(used) * 100 / (float64(used) + float64(available)))
 }

@@ -3705,5 +3705,54 @@
       "unconfigured": "SSH protection not configured",
       "unavailable": "Data unavailable"
     }
+  },
+  "storage": {
+    "title": "Disk space",
+    "summary": "Overview",
+    "total": "Total",
+    "used": "Used",
+    "available": "Available",
+    "reclaimable": "Potentially reclaimable",
+    "percent": "Disk usage",
+    "last": "Last maintenance",
+    "freed": "Space freed",
+    "analysis": "Storage analysis",
+    "maintenance": "Maintenance",
+    "enabled": "Automatic maintenance",
+    "backups": "Automatic backups to keep",
+    "journalMB": "System journal limit (MB)",
+    "clean": "Run maintenance",
+    "error": "Storage maintenance unavailable or busy",
+    "categories": {
+      "current": "Current release",
+      "previous": "Previous release",
+      "obsolete": "Obsolete releases",
+      "backups": "Backups",
+      "network": "Network components",
+      "systemLogs": "System logs",
+      "applicationLogs": "Application logs",
+      "swap": "Swap file",
+      "cache": "Cache",
+      "temporary": "Temporary files",
+      "other": "OS and other data"
+    }
+  },
+  "resourceWarnings": {
+    "cpu": {
+      "warning": "High CPU load",
+      "critical": "Critical CPU load"
+    },
+    "memory": {
+      "warning": "High memory usage",
+      "critical": "Critical memory usage"
+    },
+    "swap": {
+      "warning": "High swap usage",
+      "critical": "Critical swap usage"
+    },
+    "disk": {
+      "warning": "High disk usage",
+      "critical": "Critical disk usage"
+    }
   }
 }
