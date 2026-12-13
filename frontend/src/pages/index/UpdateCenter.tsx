@@ -120,7 +120,7 @@ export default function UpdateCenter({ target, status, info, devChannelEnable, o
     {inventoryError && <Alert type="error" title={t('somethingWentWrong')} />}
     <Typography.Title level={5}>{t('pages.index.updateCategoryPanel', { defaultValue: 'Control panel' })}</Typography.Title>
     <Collapse activeKey={active} onChange={keys => setActive(previous => [...previous.filter(key => key !== 'panel'), ...(Array.isArray(keys) ? keys : [keys])])} items={[
-      { key: 'panel', label: <Space wrap><span>Connect Hub</span><Tag>{info.currentVersion || '—'}</Tag>{info.updateAvailable && <Tag color="warning">{info.latestVersion}</Tag>}</Space>, children: <PanelUpdateSection info={panelCheckFailed ? { ...info, latestVersion: '', updateAvailable: false } : info} devChannelEnable={devChannelEnable} onClose={onClose} onBusy={onBusy} /> },
+      { key: 'panel', label: <Space wrap><span>Connect Hub</span><Tag>{info.currentVersion || window.X_UI_CUR_VER || '—'}</Tag>{info.updateAvailable && <Tag color="warning">{info.latestVersion}</Tag>}</Space>, children: <PanelUpdateSection info={panelCheckFailed ? { ...info, latestVersion: '', updateAvailable: false } : info} devChannelEnable={devChannelEnable} onClose={onClose} onBusy={onBusy} /> },
     ]} />
     <Typography.Title level={5}>{t('pages.index.updateCategoryNetwork', { defaultValue: 'Network components' })}</Typography.Title>
     <Collapse activeKey={active} onChange={keys => setActive(previous => [...previous.filter(key => key === 'panel'), ...(Array.isArray(keys) ? keys : [keys])])} items={[

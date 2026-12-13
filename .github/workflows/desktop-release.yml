@@ -131,6 +131,8 @@ jobs:
         working-directory: frontend
       - name: Real panel concept 3.0, navigation and adaptive layout
         run: python3 hub/soulu-smoke.py
+      - name: Update Center mobile, desktop and persisted operation smoke
+        run: python3 hub/update-center-smoke.py
       - uses: actions/upload-artifact@v6
         with:
           name: panel-release-binary
@@ -145,6 +147,7 @@ jobs:
             dist/concept-3-*.png
             dist/mobile-*.png
             dist/navigation-*.png
+            dist/update-center-*.png
   apt-matrix:
     runs-on: ubuntu-24.04
     strategy:
@@ -204,9 +207,21 @@ jobs:
         env:
           CONNECT_HUB_UPGRADE_125: "1"
         run: python3 hub/upgrade-1.0.3-smoke.py
+  reboot-smoke:
+    needs: panel-api
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v6
+        with:
+          name: panel-release-binary
+          path: dist
+      - name: Confirmed server reboot in disposable systemd container
+        run: bash hub/reboot-container-smoke.sh
   publish:
     if: github.ref == 'refs/heads/main'
-    needs: [windows, panel-api, panel-arm64, upgrade, apt-matrix]
+    needs: [windows, panel-api, panel-arm64, upgrade, apt-matrix, reboot-smoke]
     runs-on: ubuntu-24.04
     permissions:
       contents: write

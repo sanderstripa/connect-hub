@@ -47,7 +47,7 @@ export default function SystemUpdatesSection({ rebootRequired, onRefresh }: { re
   async function start(action: Action) {
     setStarting(true);
     try {
-      const r = await HttpUtil.post('/panel/hub/api/updates/system', { action, confirm: action !== 'check' });
+      const r = await HttpUtil.post('/panel/hub/api/updates/system', { action, confirm: action !== 'check' }, { headers: { 'Content-Type': 'application/json' } });
       if (!r.success) setError(true);
       else {
         setOperation(previous => ({ ...previous, action, state: 'running' }));

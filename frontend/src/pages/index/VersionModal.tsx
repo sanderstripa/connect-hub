@@ -97,7 +97,7 @@ export default function XrayUpdateSection({ open, status, onClose, onBusy }: Ver
       okText: t('confirm'),
       cancelText: t('cancel'),
       onOk: async () => {
-        const result = await HttpUtil.post<UpdateJob>('/panel/hub/api/updates/component', { component: 'xray', version });
+        const result = await HttpUtil.post<UpdateJob>('/panel/hub/api/updates/component', { component: 'xray', version }, { headers: { 'Content-Type': 'application/json' } });
         if (result.success && result.obj) setJob(result.obj);
       },
     });
@@ -113,7 +113,7 @@ export default function XrayUpdateSection({ open, status, onClose, onBusy }: Ver
       okText: t('confirm'),
       cancelText: t('cancel'),
       onOk: async () => {
-        const result = await HttpUtil.post<UpdateJob>('/panel/hub/api/updates/component', { component: 'geofiles', version: fileName });
+        const result = await HttpUtil.post<UpdateJob>('/panel/hub/api/updates/component', { component: 'geofiles', version: fileName }, { headers: { 'Content-Type': 'application/json' } });
         if (result.success && result.obj) setJob(result.obj);
       },
     });

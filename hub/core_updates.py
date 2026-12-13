@@ -162,9 +162,18 @@ def install(kind, tag):
                 marker = binary.with_name(kind + '.independent.json')
                 checksum = binary.with_name('sudoku.sha256')
                 backups = {file: file.read_bytes() if file.is_file() else None for file in [marker] + ([checksum] if kind == 'sudoku' else [])}
+                # Retain a recovery copy outside the temporary download directory,
+                # including when a subsequent rollback or service restart fails.
+                recovery = PREFIX / 'backups' / ('core-' + kind + '-' + str(time.time_ns()))
+                recovery.mkdir(parents=True, mode=0o700)
+                (recovery / ".connect-hub-core-backup").touch()
                 backup = directory / 'previous'
                 expected_listeners = listeners(kind)
                 shutil.copy2(binary, backup)
+                shutil.copy2(binary, recovery / binary.name)
+                for source, content in backups.items():
+                    if content is not None:
+                        (recovery / source.name).write_bytes(content)
                 owner = binary.stat()
                 try:
                     run(['/usr/bin/systemctl', 'stop', 'connect-hub'])
@@ -189,6 +198,14 @@ def install(kind, tag):
                     health()
                     verify_listeners(kind, expected_listeners)
                     raise
+            owned = sorted((p for p in (PREFIX / 'backups').glob('core-' + kind + '-*')
+                            if p.is_dir() and not p.is_symlink() and (p / '.connect-hub-core-backup').is_file()),
+                           key=lambda p: p.name, reverse=True)
+            for stale in owned[3:]:
+                try:
+                    shutil.rmtree(stale)
+                except OSError:
+                    pass
             state.update(state='success', finishedAt=int(time.time()))
         except Exception as exc:
             state.update(state='failed', error=str(exc)[-2000:], finishedAt=int(time.time()))

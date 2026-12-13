@@ -124,6 +124,7 @@ func startComponentUpdate(c *gin.Context) {
 	}
 	componentJobRunning = true
 	componentJobMu.Unlock()
+	jsonObj(c, job, nil)
 	go func() {
 		var err error
 		if req.Component == "xray" {
@@ -142,5 +143,4 @@ func startComponentUpdate(c *gin.Context) {
 		_ = persistComponentJob(job)
 		componentJobRunning = false
 	}()
-	jsonObj(c, job, nil)
 }

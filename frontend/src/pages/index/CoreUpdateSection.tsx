@@ -34,7 +34,7 @@ export default function CoreUpdateSection({ kind, installed, open }: { kind: 'mt
   async function start(version: string) {
     setStarting(true);
     try {
-      const r = await HttpUtil.post('/panel/hub/api/updates/core', { kind, version, confirm: true });
+      const r = await HttpUtil.post('/panel/hub/api/updates/core', { kind, version, confirm: true }, { headers: { 'Content-Type': 'application/json' } });
       if (r.success) setOperation({ state: 'running', component: kind });
       else setFailed(true);
     } catch { setFailed(true); }

@@ -84,6 +84,7 @@ func startUpdateCheck(c *gin.Context) {
 	}
 	updateCheckRunning = true
 	updateCheckMu.Unlock()
+	jsonObj(c, state, nil)
 	go func() {
 		server := &service.ServerService{}
 		if _, err := (&panel.PanelService{}).GetUpdateInfo(); err != nil {
@@ -130,5 +131,4 @@ func startUpdateCheck(c *gin.Context) {
 		_ = writeUpdateCheck(state)
 		updateCheckRunning = false
 	}()
-	jsonObj(c, state, nil)
 }

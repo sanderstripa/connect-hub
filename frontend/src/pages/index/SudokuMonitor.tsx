@@ -134,7 +134,7 @@ export function SudokuUpdateSection({ open, canUpdate = false }: { open: boolean
   async function start(version: string) {
     setStarting(true);
     try {
-      const r = await HttpUtil.post('/panel/hub/api/updates/core', { kind: 'sudoku', version, confirm: true });
+      const r = await HttpUtil.post('/panel/hub/api/updates/core', { kind: 'sudoku', version, confirm: true }, { headers: { 'Content-Type': 'application/json' } });
       if (r.success) setOperation({ state: 'running', component: 'sudoku' });
       else setError(true);
     } finally { setStarting(false); }
