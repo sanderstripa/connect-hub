@@ -42,7 +42,7 @@ export default function SystemUpdatesSection({ rebootRequired, onRefresh }: { re
   useEffect(() => {
     if (operation.finishedAt) onRefresh();
   }, [operation.finishedAt, onRefresh]);
-  const busy = starting || operation.state === 'running';
+  const busy = starting || operation.state === 'running' || operation.state === 'rebooting';
   const rows = operation.packages ?? [];
   async function start(action: Action) {
     setStarting(true);
@@ -78,7 +78,7 @@ export default function SystemUpdatesSection({ rebootRequired, onRefresh }: { re
       {operation.finishedAt && <Tag>{new Date(operation.finishedAt * 1000).toLocaleString()}</Tag>}
     </Space>
     <Table size="small" rowKey="name" dataSource={rows} scroll={{ x: 460 }} pagination={{ pageSize: 8 }} columns={[
-      { title: t('name'), dataIndex: 'name' },
+      { title: t('pages.index.updatePackageName'), dataIndex: 'name' },
       { title: t('pages.index.sudokuInstalled'), dataIndex: 'installed' },
       { title: t('pages.index.updateCenter'), dataIndex: 'available' },
       { title: t('pages.index.updateCategorySecurity'), dataIndex: 'security', render: (value: boolean) => value ? <Tag color="orange">Security</Tag> : '—' },

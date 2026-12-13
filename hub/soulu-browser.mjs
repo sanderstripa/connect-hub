@@ -107,7 +107,7 @@ try{
     await check('sudoku-releases');await dialog.locator('.ant-modal-close').click();
     // Update Center reuses the dashboard's existing theme and adapts at mobile widths.
     for(const mode of [false,true]){
-      await page.evaluate(mode=>localStorage.setItem('dark-mode',String(mode)),mode);
+      await page.evaluate(mode=>localStorage.setItem('connect-hub-theme-mode',mode?'dark':'light'),mode);
       await page.reload();
       for(const width of [390,768,1440]){
         await page.setViewportSize({width,height:900});
@@ -116,7 +116,7 @@ try{
         await center.getByText('Operating system',{exact:true}).waitFor();
         const bounds=await center.boundingBox();
         assert.ok(bounds && bounds.x >= -1 && bounds.x+bounds.width <= width+1, 'Update Center fits viewport');
-        await page.screenshot({path:path.join(cfg.output,`update-center-${mode?'dark':'light'}-${width}.png`)});
+        await page.waitForTimeout(400);await page.screenshot({path:path.join(cfg.output,`update-center-${mode?'dark':'light'}-${width}.png`)});
         await center.locator('.ant-modal-close').click();
       }
     }

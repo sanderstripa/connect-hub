@@ -92,5 +92,5 @@ func updateInventory(c *gin.Context) {
 		state, version, ok := strings.Cut(strings.TrimSpace(string(output)), "\t")
 		components = append(components, gin.H{"id": "fail2ban", "installed": err == nil && ok && state == "installed", "version": version})
 	}
-	jsonObj(c, gin.H{"os": osInfo, "architecture": runtime.GOARCH, "kernel": strings.TrimSpace(string(kernel)), "rebootRequired": rebootErr == nil, "components": components}, nil)
+	jsonObj(c, gin.H{"native": native,"os": osInfo, "architecture": runtime.GOARCH, "kernel": strings.TrimSpace(string(kernel)), "rebootRequired": rebootErr == nil, "components": components}, nil)
 }

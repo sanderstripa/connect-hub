@@ -9,6 +9,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"strings"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -62,6 +63,15 @@ func coreUpdateStatus(c *gin.Context) {
 	var result map[string]any
 	if err == nil {
 		err = json.Unmarshal(raw, &result)
+	}
+	if err == nil && result["state"] == "running" {
+		ctx, cancel := context.WithTimeout(c.Request.Context(), 2*time.Second)
+		defer cancel()
+		output, checkErr := exec.CommandContext(ctx, "/usr/bin/systemctl", "is-active", "connect-hub-core-update").Output()
+		if checkErr != nil && strings.TrimSpace(string(output)) == "inactive" {
+			result["state"] = "failed"
+			result["error"] = "Update worker interrupted; inspect server logs"
+		}
 	}
 	jsonObj(c, result, err)
 }

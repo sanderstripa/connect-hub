@@ -1,12 +1,15 @@
 package controller
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
+	"time"
 
 	"github.com/gin-gonic/gin"
 )
@@ -27,6 +30,15 @@ func systemUpdateStatus(c *gin.Context) {
 	var state map[string]any
 	if err == nil {
 		err = json.Unmarshal(raw, &state)
+	}
+	if err == nil && state["state"] == "running" {
+		ctx, cancel := context.WithTimeout(c.Request.Context(), 2*time.Second)
+		defer cancel()
+		output, checkErr := exec.CommandContext(ctx, "/usr/bin/systemctl", "is-active", "connect-hub-system-update").Output()
+		if checkErr != nil && strings.TrimSpace(string(output)) == "inactive" {
+			state["state"] = "failed"
+			state["error"] = "Update worker interrupted; inspect server logs"
+		}
 	}
 	jsonObj(c, state, err)
 }
