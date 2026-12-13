@@ -167,13 +167,12 @@ func TestUpdateXray(t *testing.T) {
 			wantVersion: next,
 		},
 		{
-			// A refused restart keeps the old core running, but the new binary is
-			// already on disk, so the error has to say the update is installed.
-			name:        "refused restart reports the installed core",
+			// A refused restart keeps the old process and restores its binary.
+			name:        "refused restart rolls back installed core",
 			candidate:   fakeXrayCore(next, true),
 			conflict:    true,
-			wantErr:     "is installed, but the restart failed: xray config refused",
-			wantBinary:  fakeXrayCore(next, true),
+			wantErr:     "previous core restored: xray config refused",
+			wantBinary:  installed,
 			wantVersion: current,
 		},
 	} {

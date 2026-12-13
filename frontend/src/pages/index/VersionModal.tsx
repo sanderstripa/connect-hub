@@ -10,6 +10,10 @@ import GeodataSection from './GeodataSection';
 import './VersionModal.css';
 import { featuredXrayVersions, type CoreRelease } from './update-versions';
 
+interface GeoInfo { file: string; source: string; installed: boolean; installedVersion?: string; latestVersion?: string; lastUpdated?: number; error?: string }
+
+interface UpdateJob { state: string; component?: string; error?: string }
+
 interface BusyEvent {
   busy: boolean;
   tip?: string;
@@ -39,6 +43,8 @@ export default function XrayUpdateSection({ open, status, onClose, onBusy }: Ver
   const [loading, setLoading] = useState(false);
   const [failed, setFailed] = useState(false);
   const [allVersions, setAllVersions] = useState(false);
+  const [job, setJob] = useState<UpdateJob>();
+  const [geo, setGeo] = useState<GeoInfo[]>([]);
 
   const fetchVersions = useCallback(async () => {
     try {
@@ -62,6 +68,28 @@ export default function XrayUpdateSection({ open, status, onClose, onBusy }: Ver
     if (open) void fetchVersions();
   }, [open, fetchVersions]);
 
+  useEffect(() => {
+    if (!open) return;
+    let live = true;
+    void HttpUtil.get<GeoInfo[]>('/panel/hub/api/updates/geofiles?check=true').then(result => {
+      if (live && result.success) setGeo(result.obj ?? []);
+    }).catch(() => {});
+    return () => { live = false; };
+  }, [open, job?.state]);
+  useEffect(() => {
+    if (!open) return;
+    let live = true;
+    async function refresh() {
+      try {
+        const result = await HttpUtil.get<UpdateJob>('/panel/hub/api/updates/component-status', undefined, { silent: true });
+        if (live && result.success) setJob(result.obj ?? undefined);
+      } catch { /* keep existing state during connection loss */ }
+    }
+    void refresh();
+    const timer = setInterval(() => void refresh(), 2000);
+    return () => { live = false; clearInterval(timer); };
+  }, [open]);
+
   function switchXrayVersion(version: string) {
     modal.confirm({
       title: t('pages.index.xraySwitchVersionDialog'),
@@ -69,13 +97,8 @@ export default function XrayUpdateSection({ open, status, onClose, onBusy }: Ver
       okText: t('confirm'),
       cancelText: t('cancel'),
       onOk: async () => {
-        onClose();
-        onBusy({ busy: true, tip: t('pages.index.dontRefresh') });
-        try {
-          await HttpUtil.post(`/panel/api/server/installXray/${version}`);
-        } finally {
-          onBusy({ busy: false });
-        }
+        const result = await HttpUtil.post<UpdateJob>('/panel/hub/api/updates/component', { component: 'xray', version });
+        if (result.success && result.obj) setJob(result.obj);
       },
     });
   }
@@ -90,16 +113,8 @@ export default function XrayUpdateSection({ open, status, onClose, onBusy }: Ver
       okText: t('confirm'),
       cancelText: t('cancel'),
       onOk: async () => {
-        onClose();
-        onBusy({ busy: true, tip: t('pages.index.dontRefresh') });
-        const url = isSingle
-          ? `/panel/api/server/updateGeofile/${fileName}`
-          : '/panel/api/server/updateGeofile';
-        try {
-          await HttpUtil.post(url);
-        } finally {
-          onBusy({ busy: false });
-        }
+        const result = await HttpUtil.post<UpdateJob>('/panel/hub/api/updates/component', { component: 'geofiles', version: fileName });
+        if (result.success && result.obj) setJob(result.obj);
       },
     });
   }
@@ -109,6 +124,8 @@ export default function XrayUpdateSection({ open, status, onClose, onBusy }: Ver
   return (
     <section>
       {modalContextHolder}
+      {job?.state === 'running' && <Alert type="info" title={t('loading')} />}
+      {job?.state === 'failed' && <Alert type="error" title={job.error || t('somethingWentWrong')} />}
       <Spin aria-live="off" spinning={loading}>
         <Collapse
           accordion
@@ -134,7 +151,7 @@ export default function XrayUpdateSection({ open, status, onClose, onBusy }: Ver
                         <span><Tag color={index % 2 === 0 ? 'purple' : 'green'}>{version}</Tag><Tag>{prerelease ? 'Pre-release' : 'Release'}</Tag></span>
                         <Radio
                           checked={version === `v${status?.xray?.version}`}
-                          disabled={version === `v${status?.xray?.version}`}
+                          disabled={job?.state === 'running' || version === `v${status?.xray?.version}`}
                           onClick={() => switchXrayVersion(version)}
                         />
                       </div>
@@ -150,24 +167,29 @@ export default function XrayUpdateSection({ open, status, onClose, onBusy }: Ver
               children: (
                 <>
                   <div className="version-list">
-                    {GEOFILES.map((file, index) => (
-                      <div key={file} className="version-list-item">
-                        <Tag color={index % 2 === 0 ? 'purple' : 'green'}>{file}</Tag>
+                    {GEOFILES.map((file, index) => {
+                      const info = geo.find(item => item.file === file);
+                      return <div key={file} className="version-list-item">
+                        <div style={{ minWidth: 0, overflowWrap: 'anywhere' }}>
+                          <Tag color={index % 2 === 0 ? 'purple' : 'green'}>{file}</Tag>
+                          {info && <p>{info.source}<br />{info.installedVersion || '—'} → {info.latestVersion || '—'} {info.lastUpdated ? new Date(info.lastUpdated * 1000).toLocaleString() : ''}</p>}
+                          {info?.error && <Tag color="error">{t('somethingWentWrong')}</Tag>}
+                        </div>
                         <Tooltip title={t('update')}>
                           <ReloadOutlined
                             className="reload-icon"
                             role="button"
                             tabIndex={0}
                             aria-label={t('update')}
-                            onClick={() => updateGeofile(file)}
-                            onKeyDown={activateOnKey(() => updateGeofile(file))}
+                            onClick={() => { if (job?.state !== 'running') updateGeofile(file); }}
+                            onKeyDown={activateOnKey(() => { if (job?.state !== 'running') updateGeofile(file); })}
                           />
                         </Tooltip>
-                      </div>
-                    ))}
+                      </div>;
+                    })}
                   </div>
                   <div className="actions-row">
-                    <Button onClick={() => updateGeofile('')}>
+                    <Button disabled={job?.state === 'running'} onClick={() => updateGeofile('')}>
                       {t('pages.index.geofilesUpdateAll')}
                     </Button>
                   </div>

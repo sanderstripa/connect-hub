@@ -1213,6 +1213,14 @@ func parseXrayDigestSHA256(dgst []byte) (string, error) {
 }
 
 func (s *ServerService) UpdateXray(version string) error {
+	release, lockErr := acquireComponentUpdate()
+	if lockErr != nil {
+		return lockErr
+	}
+	defer release()
+	if strings.TrimPrefix(version, "v") == strings.TrimPrefix(s.xrayService.GetXrayVersion(), "v") {
+		return fmt.Errorf("Xray %s is already installed", version)
+	}
 	versions, err := s.GetXrayVersions()
 	if err != nil {
 		return err
@@ -1302,6 +1310,12 @@ func (s *ServerService) UpdateXray(version string) error {
 		return fmt.Errorf("xray %s failed the config check and was not installed: %w", version, err)
 	}
 
+	backup, err := backupUpdateFile(target)
+	if err != nil {
+		return err
+	}
+	defer os.Remove(backup)
+
 	if runtime.GOOS == "windows" {
 		// Windows cannot replace a running executable.
 		if err := s.stopXrayService(XrayOriginBinaryUpdate); err != nil {
@@ -1313,9 +1327,23 @@ func (s *ServerService) UpdateXray(version string) error {
 		return err
 	}
 
+	previousProcess := currentXrayProcess()
 	if err := s.xrayService.RestartXrayFrom(true, XrayOriginBinaryUpdate); err != nil {
 		logger.Error("start xray failed:", err)
-		return fmt.Errorf("xray %s is installed, but the restart failed: %w", version, err)
+		oldStillRunning := previousProcess != nil && currentXrayProcess() == previousProcess && previousProcess.IsRunning()
+		if !oldStillRunning {
+			_ = s.stopXrayService(XrayOriginBinaryUpdate)
+		}
+		if rollbackErr := os.Rename(backup, target); rollbackErr != nil {
+			return fmt.Errorf("Xray restart failed: %v; restoring old core failed: %w", err, rollbackErr)
+		}
+		if oldStillRunning {
+			return fmt.Errorf("Xray update failed; previous core restored: %w", err)
+		}
+		if rollbackErr := s.xrayService.RestartXrayFrom(true, XrayOriginBinaryUpdate); rollbackErr != nil {
+			return fmt.Errorf("Xray restart failed: %v; previous core restored but restart failed: %w", err, rollbackErr)
+		}
+		return fmt.Errorf("Xray update failed; previous core restored: %w", err)
 	}
 
 	return nil
@@ -2502,6 +2530,7 @@ func (entry geofileEntry) taggedURL(tag string) string {
 type stagedGeofile struct {
 	destPath  string
 	stagePath string
+	tag       string
 }
 
 // restartXrayAfterGeofileUpdate is a seam: tests assert that an update which
@@ -2511,6 +2540,11 @@ var restartXrayAfterGeofileUpdate = func(s *ServerService) error {
 }
 
 func (s *ServerService) UpdateGeofile(fileName string) error {
+	release, lockErr := acquireComponentUpdate()
+	if lockErr != nil {
+		return lockErr
+	}
+	defer release()
 	// Strict allowlist check to avoid writing uncontrolled files
 	if fileName != "" {
 		if _, ok := geofileAllowlist[fileName]; !ok {
@@ -2542,6 +2576,15 @@ func (s *ServerService) UpdateGeofile(fileName string) error {
 
 	var errorMessages []string
 	installed := 0
+	var committed []stagedGeofile
+	backups := make(map[string]string)
+	defer func() {
+		for _, path := range backups {
+			if path != "" {
+				_ = os.Remove(path)
+			}
+		}
+	}()
 	for _, repo := range repos {
 		entries := byRepo[repo]
 		slices.SortFunc(entries, func(a, b geofileEntry) int { return strings.Compare(a.FileName, b.FileName) })
@@ -2551,12 +2594,27 @@ func (s *ServerService) UpdateGeofile(fileName string) error {
 			errorMessages = append(errorMessages, err.Error())
 			continue
 		}
+		// Back up a release's files before moving any of its files.
+		ready := true
+		for _, file := range staged {
+			backup, err := backupUpdateFile(file.destPath)
+			if err != nil && !os.IsNotExist(err) {
+				errorMessages = append(errorMessages, err.Error())
+				ready = false
+				break
+			}
+			backups[file.destPath] = backup
+		}
+		if !ready {
+			continue
+		}
 		for _, file := range staged {
 			if err := os.Rename(file.stagePath, file.destPath); err != nil {
 				errorMessages = append(errorMessages, fmt.Sprintf("Failed to install Geofile %s: %v", file.destPath, err))
 				continue
 			}
 			installed++
+			committed = append(committed, file)
 		}
 	}
 
@@ -2564,7 +2622,23 @@ func (s *ServerService) UpdateGeofile(fileName string) error {
 	// client connection.
 	if installed > 0 {
 		if err := restartXrayAfterGeofileUpdate(s); err != nil {
-			errorMessages = append(errorMessages, fmt.Sprintf("Updated Geofiles but Failed to start Xray: %v", err))
+			errorMessages = append(errorMessages, fmt.Sprintf("GeoFiles restart failed: %v; restoring previous files", err))
+			for path, backup := range backups {
+				var restoreErr error
+				if backup == "" {
+					restoreErr = os.Remove(path)
+				} else {
+					restoreErr = os.Rename(backup, path)
+				}
+				if restoreErr != nil && !os.IsNotExist(restoreErr) {
+					errorMessages = append(errorMessages, restoreErr.Error())
+				}
+			}
+			if restartErr := restartXrayAfterGeofileUpdate(s); restartErr != nil {
+				errorMessages = append(errorMessages, restartErr.Error())
+			}
+		} else if err := persistGeoUpdateInfo(committed); err != nil {
+			errorMessages = append(errorMessages, err.Error())
 		}
 	}
 
@@ -2594,7 +2668,7 @@ func (s *ServerService) stageGeofileRelease(client *http.Client, entries []geofi
 			return nil, common.NewErrorf("Error downloading Geofile '%s': %v", entry.FileName, err)
 		}
 		if changed {
-			staged = append(staged, stagedGeofile{destPath: destPath, stagePath: stagePath})
+			staged = append(staged, stagedGeofile{destPath: destPath, stagePath: stagePath, tag: tag})
 		}
 	}
 	return staged, nil

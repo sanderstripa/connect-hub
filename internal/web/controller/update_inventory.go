@@ -3,6 +3,7 @@ package controller
 
 import (
 	"context"
+	"encoding/json"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -33,14 +34,56 @@ func updateInventory(c *gin.Context) {
 	_, rebootErr := os.Stat("/run/reboot-required")
 	native := os.Getenv("CONNECT_HUB_NATIVE_INSTALL") == "1"
 	components := make([]gin.H, 0)
-	for _, name := range []string{"mtg", "nginx"} {
+	for _, name := range []string{"mtg", "nginx", "sudoku"} {
 		path := filepath.Join(bin, name+"-linux-"+runtime.GOARCH)
 		info, err := os.Stat(path)
-		components = append(components, gin.H{"id": name, "installed": err == nil && info.Mode().IsRegular()})
+		installed := err == nil && info.Mode().IsRegular()
+		version := ""
+		if installed && name == "mtg" {
+			if out, e := exec.CommandContext(ctx, path, "--version").Output(); e == nil {
+				fields := strings.Fields(string(out))
+				if len(fields) > 0 {
+					version = fields[0]
+				}
+			}
+		}
+		if installed && name == "sudoku" {
+			var build struct {
+				Dependencies struct {
+					Sudoku map[string]struct {
+						URL string `json:"url"`
+					} `json:"sudoku"`
+				} `json:"dependencies"`
+			}
+			if raw, e := os.ReadFile(filepath.Join(filepath.Dir(bin), "BUILD.json")); e == nil && json.Unmarshal(raw, &build) == nil {
+				for _, dep := range build.Dependencies.Sudoku {
+					if _, tail, ok := strings.Cut(dep.URL, "/download/"); ok {
+						version, _, _ = strings.Cut(tail, "/")
+						break
+					}
+				}
+			}
+			var marker struct {
+				Version string `json:"version"`
+			}
+			if raw, e := os.ReadFile(filepath.Join(bin, "sudoku.independent.json")); e == nil && json.Unmarshal(raw, &marker) == nil && marker.Version != "" {
+				version = marker.Version
+			}
+		}
+		components = append(components, gin.H{"id": name, "installed": installed, "version": version})
 	}
 	if native {
 		info, err := os.Stat("/opt/connect-hub/acme/acme.sh")
-		components = append(components, gin.H{"id": "acme", "installed": err == nil && info.Mode().IsRegular()})
+		version := ""
+		if raw, e := os.ReadFile(filepath.Join(filepath.Dir(bin), "hub/third-party/acme.sh")); e == nil {
+			for _, line := range strings.Split(string(raw), "\n") {
+				if strings.HasPrefix(line, "VER=") {
+					version = strings.TrimPrefix(line, "VER=")
+					break
+				}
+			}
+		}
+		components = append(components, gin.H{"id": "acme", "installed": err == nil && info.Mode().IsRegular(), "version": version})
 	}
 	if osInfo["ID"] == "debian" || osInfo["ID"] == "ubuntu" {
 		cmd := exec.CommandContext(ctx, "/usr/bin/dpkg-query", "-W", "-f=${db:Status-Status}\t${Version}", "fail2ban")

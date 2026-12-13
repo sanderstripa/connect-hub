@@ -28,6 +28,7 @@ import SecurityCard from '@/pages/security/SecurityCard';
 import { mean, peak, useOverviewHistory, type ResourcePoint } from './useOverviewHistory';
 import type { OverviewRange } from './OverviewRangeSelect';
 import type { PanelUpdateInfo } from './PanelUpdateModal';
+import { useUpdateCount } from './useUpdateCount';
 const JsonEditor = lazy(() => import('@/components/form/JsonEditor'));
 const UpdateCenter = lazy(() => import('./UpdateCenter'));
 const LogModal = lazy(() => import('./LogModal'));
@@ -56,6 +57,7 @@ export default function IndexPage() {
   const { isDark, isUltra, antdThemeConfig } = useTheme();
   const { status, fetched, fetchError, refresh } = useStatusQuery();
   const { isMobile } = useMediaQuery();
+  const componentUpdates = useUpdateCount(status.xray.version);
   const [messageApi, messageContextHolder] = message.useMessage();
   useEffect(() => {
     setMessageInstance(messageApi);
@@ -196,7 +198,7 @@ export default function IndexPage() {
                     onOpenPanelUpdate={() => setUpdateTarget('panel')}
                     onOpenSudokuUpdate={() => setUpdateTarget('sudoku')}
                     onOpenUpdates={() => setUpdateTarget('all')}
-                    updateCount={panelUpdateInfo.updateAvailable ? 1 : 0}
+                    updateCount={componentUpdates.count + Number(panelUpdateInfo.updateAvailable)}
                     onOpenVersionSwitch={() => setUpdateTarget('xray')}
                     onSudokuUptime={setSudokuUptime}
                   />
@@ -321,7 +323,7 @@ export default function IndexPage() {
             info={panelUpdateInfo}
             devChannelEnable={devChannelEnable}
             onInfo={setPanelUpdateInfo}
-            onClose={() => setUpdateTarget(null)}
+            onClose={() => { setUpdateTarget(null); void componentUpdates.refresh(); }}
             onBusy={setBusy}
           />
         </LazyMount>}

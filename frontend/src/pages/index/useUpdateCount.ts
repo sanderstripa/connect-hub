@@ -1,0 +1,48 @@
+import { useCallback, useEffect, useState } from 'react';
+import { HttpUtil } from '@/utils';
+import type { CoreRelease } from './update-versions';
+
+function newer(candidate: string, installed: string): boolean {
+  const parts = (value: string) => value.replace(/^core-/, '').replace(/^v/, '').split('.').map(Number);
+  const next = parts(candidate);
+  const current = parts(installed);
+  if (next.length !== 3 || current.length !== 3 || [...next, ...current].some(n => !Number.isFinite(n))) return false;
+  for (let i = 0; i < 3; i++) if (next[i] !== current[i]) return next[i] > current[i];
+  return false;
+}
+
+export function useUpdateCount(xrayVersion: string) {
+  const [count, setCount] = useState(0);
+  const refresh = useCallback(async () => {
+    const get = async <T,>(url: string) => {
+      try {
+        const r = await HttpUtil.get<T>(url, undefined, { silent: true });
+        return r.success ? r.obj : null;
+      } catch { return null; }
+    };
+    const [xray, inventory, sudoku, mtg, geofiles, system] = await Promise.all([
+      get<CoreRelease[]>('/panel/api/server/getXrayVersion?details=true'),
+      get<{ components: { id: string; installed: boolean; version?: string }[] }>('/panel/hub/api/updates/inventory'),
+      get<CoreRelease[]>('/panel/hub/api/updates/core/sudoku'),
+      get<CoreRelease[]>('/panel/hub/api/updates/core/mtg'),
+      get<{ installedVersion?: string; latestVersion?: string; installed: boolean }[]>('/panel/hub/api/updates/geofiles?check=true'),
+      get<{ packages?: unknown[] }>('/panel/hub/api/updates/system'),
+    ]);
+    let total = Number(!!xray?.some(r => !r.prerelease && newer(r.version, xrayVersion)));
+    for (const [kind, releases] of [['sudoku', sudoku], ['mtg', mtg]] as const) {
+      const component = inventory?.components.find(c => c.id === kind);
+      if (component?.installed && component.version && releases?.some(r => newer(r.version, component.version!))) total++;
+    }
+    total += geofiles?.filter(f => f.installed && f.installedVersion && f.latestVersion && f.installedVersion !== f.latestVersion).length ?? 0;
+    total += Number(!!system?.packages?.length);
+    setCount(total);
+  }, [xrayVersion]);
+  useEffect(() => {
+    if (!xrayVersion || xrayVersion === 'Unknown') return;
+    // oxlint-disable-next-line react/set-state-in-effect -- Read release and package state from the server.
+    void refresh();
+    const timer = setInterval(() => void refresh(), 15 * 60 * 1000);
+    return () => clearInterval(timer);
+  }, [refresh, xrayVersion]);
+  return { count, refresh };
+}

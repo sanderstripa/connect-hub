@@ -127,7 +127,7 @@ func (s *PanelService) RestartPanel(delay time.Duration) error {
 	return nil
 }
 
-// GetUpdateInfo checks GitHub for the latest 3x-ui release. When the dev channel
+// GetUpdateInfo checks GitHub for the latest Connect Hub release. When the dev channel
 // is enabled on a dev build it compares commits against the rolling dev release;
 // otherwise it compares versions against the latest stable tag.
 func (s *PanelService) GetUpdateInfo() (*PanelUpdateInfo, error) {
@@ -248,12 +248,24 @@ func (s *PanelService) startUpdate(useDev bool) (int64, error) {
 	mainFolder, serviceFolder := resolveUpdateFolders()
 	updateTag := ""
 	if useDev {
+		info, err := getDevUpdateInfo()
+		if err != nil || !info.UpdateAvailable {
+			_ = os.Remove(scriptPath)
+			if err != nil {
+				return 0, err
+			}
+			return 0, fmt.Errorf("Connect Hub development build is already current")
+		}
 		updateTag = devReleaseTag
 	} else {
 		release, err := fetchPanelRelease("")
 		if err != nil {
 			_ = os.Remove(scriptPath)
 			return 0, fmt.Errorf("resolve panel update release: %w", err)
+		}
+		if !isNewerVersion(release.TagName, config.GetBaseVersion()) {
+			_ = os.Remove(scriptPath)
+			return 0, fmt.Errorf("Connect Hub is already current")
 		}
 		updateTag = release.TagName
 	}
@@ -514,8 +526,10 @@ func fetchInstallablePrerelease(client *http.Client) (*service.Release, error) {
 	}
 	var releases []struct {
 		service.Release
-		Draft bool `json:"draft"`
-		Assets []struct { Name string `json:"name"` } `json:"assets"`
+		Draft  bool `json:"draft"`
+		Assets []struct {
+			Name string `json:"name"`
+		} `json:"assets"`
 	}
 	if err := json.NewDecoder(resp.Body).Decode(&releases); err != nil {
 		return nil, err

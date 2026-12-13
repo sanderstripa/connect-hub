@@ -74,6 +74,7 @@ export function SudokuUpdateSection({ open }: { open: boolean }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
   const [all, setAll] = useState(false);
+  const [original, setOriginal] = useState<string>();
   useEffect(() => {
     if (!open) return;
     let active = true;
@@ -102,7 +103,16 @@ export function SudokuUpdateSection({ open }: { open: boolean }) {
       active = false;
     };
   }, [open]);
+  useEffect(() => {
+    if (!open) return;
+    let active = true;
+    void HttpUtil.get<{ latest: string }>('/panel/hub/api/sudoku/original-release').then(r => {
+      if (active && r.success && r.obj) setOriginal(r.obj.latest);
+    }).catch(() => {});
+    return () => { active = false; };
+  }, [open]);
   return <section>
+        <p>{t('pages.index.updateOriginalSudoku', { defaultValue: 'Original Sudoku (information only)' })}: {original || '—'}</p>
         <p>
           {t('pages.index.sudokuInstalled')}: {state?.version || t('pages.index.xrayStatusUnknown')}
         </p>

@@ -94,6 +94,11 @@ jobs:
       - name: Install build dependencies for bundled Nginx
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libssl-dev make gcc
       - run: python3 hub/package.py
+      - name: Private-network Sudoku core compatibility probe
+        run: |
+          getent passwd connect-hub >/dev/null || sudo useradd --system --no-create-home --shell /usr/sbin/nologin connect-hub
+          sudo unshare --net /usr/bin/python3 -I "$PWD/hub/sudoku_update_probe.py" "$PWD/dist/connect-hub/bin/sudoku-linux-amd64"
+          sudo userdel connect-hub
       - name: Managed Sudoku HTTPS with real Nginx, trusted TLS, web fallback and core traffic
         run: XUI_BIN_FOLDER="$PWD/dist/connect-hub/bin" CONNECT_HUB_MANAGED_HTTPS_TEST=1 go test ./internal/sudoku -run TestManagedHTTPS -count=1 -v
       - name: Managed Sudoku HTTPS under native systemd service restrictions
@@ -137,6 +142,48 @@ jobs:
             dist/concept-3-*.png
             dist/mobile-*.png
             dist/navigation-*.png
+  apt-matrix:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        distro: [debian:12, debian:13, ubuntu:22.04, ubuntu:24.04]
+    steps:
+      - uses: actions/checkout@v7
+      - name: APT planning and safety in a disposable distribution container
+        run: |
+          docker run --rm -v "$PWD/hub:/src:ro" "${{ matrix.distro }}" bash -ec '
+            apt-get update
+            apt-get install -y --no-install-recommends python3 python3-apt
+            PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s /src -p "*updates_test.py"
+            PYTHONDONTWRITEBYTECODE=1 python3 /src/apt_matrix_smoke.py
+          '
+  panel-arm64:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 45
+    env:
+      CGO_ENABLED: '1'
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci --ignore-scripts && npm run build
+        working-directory: frontend
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libssl-dev make gcc
+      - run: python3 hub/package.py
+      - run: test "$(dist/connect-hub/connect-hub -v)" = "$(cat internal/config/version)"
+      - uses: actions/upload-artifact@v6
+        with:
+          name: panel-arm64-release-binary
+          path: |
+            dist/connect-hub-linux-arm64.tar.gz
+            dist/SHA256SUMS
   upgrade:
     needs: panel-api
     runs-on: ubuntu-24.04
@@ -150,11 +197,13 @@ jobs:
         with:
           name: panel-release-binary
           path: dist
-      - name: Upgrade the published 1.0.9 panel and preserve its data
+      - name: Upgrade the published 1.2.5 panel and preserve its data
+        env:
+          CONNECT_HUB_UPGRADE_125: "1"
         run: python3 hub/upgrade-1.0.3-smoke.py
   publish:
     if: github.ref == 'refs/heads/main'
-    needs: [windows, panel-api, upgrade]
+    needs: [windows, panel-api, panel-arm64, upgrade, apt-matrix]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -168,6 +217,10 @@ jobs:
         with:
           name: panel-release-binary
           path: panel-assets
+      - uses: actions/download-artifact@v6
+        with:
+          name: panel-arm64-release-binary
+          path: panel-arm64-assets
       - name: Publish the tested panel and installer together
         env:
           GH_TOKEN: ${{ github.token }}
@@ -176,7 +229,8 @@ jobs:
           version=$(node -p "require('./apps/windows-installer/package.json').version")
           tag="v${version}"
           cp panel-assets/connect-hub-linux-amd64.tar.gz release-assets/
-          cat panel-assets/SHA256SUMS >> release-assets/SHA256SUMS
+          cp panel-arm64-assets/connect-hub-linux-arm64.tar.gz release-assets/
+          cat panel-assets/SHA256SUMS panel-arm64-assets/SHA256SUMS >> release-assets/SHA256SUMS
           cp hub/RELEASE.md release-notes.md
           (cd release-assets && sha256sum -c SHA256SUMS)
           if gh release view "$tag" >/dev/null 2>&1; then
@@ -190,18 +244,10 @@ jobs:
               echo 'The release must be mutable.'
               exit 1
             fi
-            mkdir original-release
-            gh release download "$tag" --dir original-release --pattern 'Connect-Hub-Setup.exe' --pattern 'connect-hub-linux-amd64.tar.gz' --pattern SHA256SUMS
-            (cd original-release && sha256sum -c SHA256SUMS)
-            if ! gh release upload "$tag" release-assets/{Connect-Hub-Setup.exe,connect-hub-linux-amd64.tar.gz,SHA256SUMS} --clobber ||
-               ! git push --force-with-lease="$tag_ref:$current" origin "$GITHUB_SHA:$tag_ref"; then
-              gh release upload "$tag" original-release/{Connect-Hub-Setup.exe,connect-hub-linux-amd64.tar.gz,SHA256SUMS} --clobber
-              exit 1
-            fi
-            gh release edit "$tag" --notes-file release-notes.md --latest=true
-            exit 0
+            echo 'Refusing to replace a release with an expanded artifact set; use a new version.'
+            exit 1
           fi
-          gh release create "$tag" release-assets/Connect-Hub-Setup.exe release-assets/connect-hub-linux-amd64.tar.gz release-assets/SHA256SUMS --target "$GITHUB_SHA" --title "$(head -n 1 release-notes.md | sed 's/^#  *//')" --notes-file release-notes.md --latest=true
+          gh release create "$tag" release-assets/Connect-Hub-Setup.exe release-assets/connect-hub-linux-amd64.tar.gz release-assets/connect-hub-linux-arm64.tar.gz release-assets/SHA256SUMS --target "$GITHUB_SHA" --title "$(head -n 1 release-notes.md | sed 's/^#  *//')" --notes-file release-notes.md --latest=true
   public-install:
     needs: publish
     runs-on: ubuntu-24.04

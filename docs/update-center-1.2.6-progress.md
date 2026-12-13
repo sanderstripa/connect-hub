@@ -1,31 +1,19 @@
-# Update Center 1.2.6 — implementation checkpoint (not a release)
+# Connect Hub 1.2.6 — candidate validation
 
-Base: Connect Hub 1.2.5, revision 08e3a35889f01552148de8ca46414b269269689c.
+This branch is a candidate, not a published release.
 
-## Implemented in this checkpoint
-- Dashboard Updates action; shared modal opened by the dashboard version indicators and About.
-- Existing panel, Xray, GeoFiles and GeoData workflows rendered within the shared modal.
-- Xray release metadata without breaking the legacy string-array API; selection of stable and preview releases.
-- Sudoku compatible release list moved into the shared dialog (read-only).
-- Read-only host inventory of OS/kernel/architecture/reboot marker and bundled MTG/nginx, isolated acme.sh and Fail2ban installation.
-- Panel updater's archive architecture determined from uname, not hardcoded.
-- No actual system upgrades or changes to a live server.
+## Changes
+- Shared Update Center: dashboard action and version indicators, existing About entry, panel/Xray/GeoFiles/GeoData controls, core catalogs, security and system inventory.
+- Server-side asynchronous Xray and GeoFiles operations with persisted state; backup/restore on a failed restart and shared maintenance lock.
+- Native Sudoku/MTG update worker: trusted release repository, SHA-256 digest from GitHub release metadata, bounded archive and exact binary extraction, ELF architecture, candidate compatibility checks, preservation of previous binary and configuration, service/listener health check, rollback. The original Sudoku release is information only.
+- Preserve independently installed core overrides through panel updates; native panel updater selects amd64 or arm64.
+- Native APT worker: trusted package planning, held/ phased policy, simulation, no removals, preserved conffiles, downloaded packages before installation, security/Fail2ban filters, explicit reboot and post-boot service checks. System rollback is not promised.
+- acme.sh remains pinned and panel-managed; isolated account/config/certificates are untouched.
+- GeoFiles display source, known installed/release versions and successful-update time. Legacy files without evidence show unknown rather than fabricated metadata.
+- Preserve GPL/NOTICE, upstream metadata and migration.
+- CI candidate builds for amd64, arm64 and Windows, Debian/Ubuntu APT matrix, and upgrade from exactly the published 1.2.5.
 
-## Dependency audit
-Source: hub/dependencies.json, hub/package.py, hub/install.sh.
-- Xray: bundled but independently updated; existing installer preserves its binary and standard GeoFiles.
-- Sudoku: built from pinned upstream source and local patches; compatible release metadata alone does not prove binary compatibility.
-- MTG: mtg-multi is the bundled native sidecar. An updater must preserve its managed configurations and service lifecycle.
-- nginx: pinned source, custom built with panel-specific packaging; keep panel-managed unless a tested compatible artifact is established.
-- DB-IP city and ASN datasets: separately pinned, distinct from Xray GeoFiles; require dataset-specific validation and license retention.
-- acme.sh: isolated under managed prefix, certificates and accounts must be preserved.
-- Fail2ban and distro packages: use trusted APT policy, never install an arbitrary upstream replacement.
-- Upstream ancestry is recorded in hub/upstream.json, BUILD.json, NOTICE and docs/upstream-3.11.0.md; retain these. Existing managed update script targets Connect Hub releases.
+## Release gates
+Local checks: frontend typecheck, lint, production build, focused UI tests; targeted Go updater/controller tests and Python worker safety tests. The full controller suite cannot pass the existing netlink test in this sandbox due to denied network-interface enumeration. No real VPS has been modified.
 
-## Unfinished release gates
-- Independent verified Sudoku and MTG installation/rollback, real versions and compatibility metadata.
-- GeoFile per-file update status/last successful source version and full GeoData status integration.
-- APT package/security checks and privileged, restricted transactional installation; Fail2ban and acme.sh update paths; explicit reboot and post-reboot checks.
-- Shared durable operation registry, conflict locking across all updater paths/maintenance, server-side recovery and full update count.
-- OS matrix, browser viewport/theme and native upgrade/rollback integration tests, server packages, Windows installer, checksums and public installation smoke.
-- Release version intentionally remains 1.2.5 until these gates pass. Do not tag or publish this checkpoint as 1.2.6.
+Before publication, run hosted CI and review native updater/rollback, OS/architecture matrix, visual behavior, Windows installer and upgrade; prove compatibility of candidate Sudoku builds with the native-listen and access-control protocol. Do not tag or publish if any required gate is failing or unverified.

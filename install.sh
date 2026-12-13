@@ -49,7 +49,7 @@ if ((missing));then
  echo 'Installing required components / Установка необходимых компонентов...'
  "${runner[@]}" -s <<'DEPENDENCIES'
 set -e
-if command -v apt-get >/dev/null;then apt-get update;apt-get install -y curl ca-certificates python3 openssl tar coreutils procps kmod util-linux
+if command -v apt-get >/dev/null;then apt-get update;apt-get install -y curl ca-certificates python3 python3-apt openssl tar coreutils procps kmod util-linux
 elif command -v dnf >/dev/null;then dnf install -y curl ca-certificates python3 openssl tar coreutils procps-ng kmod util-linux
 elif command -v yum >/dev/null;then yum install -y curl ca-certificates python3 openssl tar coreutils procps-ng kmod util-linux
 elif command -v pacman >/dev/null;then pacman -Sy --noconfirm curl ca-certificates python openssl tar coreutils procps-ng kmod util-linux
