@@ -4,6 +4,7 @@ import hashlib
 import json
 import os
 import pathlib
+import pwd
 import re
 import shutil
 import struct
@@ -149,8 +150,18 @@ def install(kind, tag):
                     version = run(['/usr/sbin/runuser', '-u', 'connect-hub', '--', str(candidate), '--version'])
                     if version.split()[0] != tag[1:]:
                         raise RuntimeError('MTG release version mismatch')
+                    # The managed configuration is deliberately root-owned. Give
+                    # the unprivileged verifier an isolated private copy, never
+                    # weaken ownership or permissions on an active config.
                     for config_file in (binary.parent / 'mtproto').glob('mtg-*.toml'):
-                        run(['/usr/sbin/runuser', '-u', 'connect-hub', '--', str(candidate), 'access', str(config_file)])
+                        if config_file.is_symlink() or not config_file.is_file():
+                            raise RuntimeError('Invalid managed MTG configuration')
+                        account = pwd.getpwnam('connect-hub')
+                        probe_config = directory / config_file.name
+                        shutil.copyfile(config_file, probe_config)
+                        probe_config.chmod(0o600)
+                        os.chown(probe_config, account.pw_uid, account.pw_gid)
+                        run(['/usr/sbin/runuser', '-u', 'connect-hub', '--', str(candidate), 'access', str(probe_config)])
                 else:
                     # The upstream compatibility client is not sufficient. A
                     # candidate must pass the actual Connect Hub native-listen and

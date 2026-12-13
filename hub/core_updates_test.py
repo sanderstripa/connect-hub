@@ -54,6 +54,19 @@ class CoreUpdateTests(unittest.TestCase):
             (prefix / 'current').symlink_to(target)
             prefix.joinpath('storage.lock').touch()
             binary.write_bytes(b'old executable')
+            config = binary.parent / 'mtproto' / 'mtg-1.toml'
+            config.parent.mkdir()
+            config.write_text('fixture configuration')
+            config.chmod(0o640)
+            checked = []
+            def candidate_run(args, timeout=30):
+                if 'access' in args:
+                    copy = pathlib.Path(args[-1])
+                    self.assertNotEqual(config, copy)
+                    self.assertEqual(copy.read_text(), config.read_text())
+                    self.assertEqual(copy.stat().st_mode & 0o777, 0o600)
+                    checked.append(copy)
+                return '1.17.0'
             old_marker = binary.with_name('mtg.independent.json')
             old_marker.write_text('{"version":"v1.16.1"}')
             header = bytearray(64)
@@ -73,13 +86,16 @@ class CoreUpdateTests(unittest.TestCase):
                 stack.enter_context(patch.object(core_updates.os,'chown'))
                 stack.enter_context(patch.object(core_updates,'catalog',return_value=[candidate]))
                 stack.enter_context(patch.object(core_updates,'request',return_value=io.BytesIO(raw)))
-                stack.enter_context(patch.object(core_updates,'run',return_value='1.17.0'))
+                stack.enter_context(patch.object(core_updates,'run',side_effect=candidate_run))
+                stack.enter_context(patch.object(core_updates.pwd,'getpwnam',return_value=type('Account',(),{'pw_uid':1000,'pw_gid':1000})()))
                 stack.enter_context(patch.object(core_updates,'listeners',return_value={'127.0.0.1:12345'}))
                 stack.enter_context(patch.object(core_updates,'verify_listeners'))
                 stack.enter_context(patch.object(core_updates,'health',side_effect=[RuntimeError('failed startup'), None]))
                 stack.enter_context(patch.object(core_updates.subprocess,'run'))
                 result = core_updates.install('mtg','v1.17.0')
             self.assertEqual(result,1)
+            self.assertEqual(len(checked),1)
+            self.assertEqual(config.stat().st_mode & 0o777,0o640)
             self.assertEqual(binary.read_bytes(),b'old executable')
             self.assertEqual(json.loads(old_marker.read_text())['version'],'v1.16.1')
             self.assertEqual(json.loads((prefix/'core-update-state.json').read_text())['state'],'failed')
