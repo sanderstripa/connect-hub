@@ -40,20 +40,16 @@ try:
    suite=runpy.run_path(str(root/'hub/sudoku-inbounds-smoke.py'))['run']
    suite(request,csrf,pathlib.Path('/opt/connect-hub/current/bin/sudoku-linux-amd64'),td,fixture.server_port,lambda name:print('PASS:',name,flush=True))
  finally:fixture.shutdown()
- # Exercise the real root web updater against the same public verified release.
- # An already-current version must succeed without changing credentials or keys.
+ # A fresh public install is already at the latest release. The updater
+ # must reject a redundant reinstall without touching the running release.
+ # The previous-version upgrade is covered by upgrade-1.0.3-smoke.py.
+ active=pathlib.Path('/opt/connect-hub/current').resolve(strict=True)
  update=request('panel/api/server/updatePanel',{},csrf)
- assert update['success'],update.get('msg')
- run_id=update['obj']['runId']
- for _ in range(180):
-  status=request('panel/api/server/getUpdateStatus')['obj']
-  if status['runId']==run_id and status['state'] in ('success','failed'):break
-  time.sleep(1)
- else:raise AssertionError('Public web updater did not finish')
- assert status['state']=='success' and status['exitCode']==0,status
+ assert not update['success'] and 'already current' in update.get('msg',''),update
+ assert pathlib.Path('/opt/connect-hub/current').resolve(strict=True)==active
  assert subprocess.check_output(['sudo','cat','/etc/connect-hub/initial-access.txt'],text=True)==raw
  assert request('panel/hub/api/status')['success']
- print('PASS: authenticated root web update installs only the verified public fork release and succeeds without changing current access',flush=True)
+ print('PASS: authenticated updater rejects redundant reinstall and preserves the active release and access',flush=True)
  # Exercise the same bundled removal script used over SSH by the Windows app.
  removal=root/'apps/windows-installer/uninstall.sh'
  # A foreign renewal unit must block removal before stopping the running panel.
