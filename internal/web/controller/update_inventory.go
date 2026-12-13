@@ -32,6 +32,17 @@ func updateInventory(c *gin.Context) {
 	}
 	kernel, _ := os.ReadFile("/proc/sys/kernel/osrelease")
 	_, rebootErr := os.Stat("/run/reboot-required")
+	rebootRequired := rebootErr == nil
+	if !rebootRequired && (osInfo["ID"] == "debian" || osInfo["ID"] == "ubuntu") {
+		images, _ := filepath.Glob("/boot/vmlinuz-*")
+		for _, image := range images {
+			version := strings.TrimPrefix(filepath.Base(image), "vmlinuz-")
+			if exec.CommandContext(ctx, "/usr/bin/dpkg", "--compare-versions", version, "gt", strings.TrimSpace(string(kernel))).Run() == nil {
+				rebootRequired = true
+				break
+			}
+		}
+	}
 	native := os.Getenv("CONNECT_HUB_NATIVE_INSTALL") == "1"
 	components := make([]gin.H, 0)
 	for _, name := range []string{"mtg", "nginx", "sudoku"} {
@@ -92,5 +103,5 @@ func updateInventory(c *gin.Context) {
 		state, version, ok := strings.Cut(strings.TrimSpace(string(output)), "\t")
 		components = append(components, gin.H{"id": "fail2ban", "installed": err == nil && ok && state == "installed", "version": version})
 	}
-	jsonObj(c, gin.H{"native": native,"os": osInfo, "architecture": runtime.GOARCH, "kernel": strings.TrimSpace(string(kernel)), "rebootRequired": rebootErr == nil, "components": components}, nil)
+	jsonObj(c, gin.H{"native": native, "os": osInfo, "architecture": runtime.GOARCH, "kernel": strings.TrimSpace(string(kernel)), "rebootRequired": rebootRequired, "components": components}, nil)
 }

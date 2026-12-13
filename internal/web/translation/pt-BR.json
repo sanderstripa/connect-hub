@@ -416,6 +416,8 @@
       "updateOriginalSudoku": "Original Sudoku (information only)",
       "acmePanelManaged": "Updated with Connect Hub",
       "updatePackageName": "Package",
+      "updateLastCheck": "Last check",
+      "geodataFileModified": "File modified",
       "xrayUpdates": "Atualizações do Xray",
       "xraySwitchClickDesk": "Escolha com cuidado, pois versões mais antigas podem não ser compatíveis com as configurações atuais.",
       "updatePanel": "Atualizar painel",

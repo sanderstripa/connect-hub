@@ -15,7 +15,6 @@ STATE = PREFIX / 'system-update-state.json'
 LOG = PREFIX / 'system-update.log'
 ACTIONS = {'check', 'security', 'all', 'fail2ban', 'reboot'}
 APT = ['/usr/bin/apt-get', '-o', 'DPkg::Lock::Timeout=60',
-       '-o', 'Dpkg::Options::=--force-confdef',
        '-o', 'Dpkg::Options::=--force-confold', '--no-remove']
 ENV = {'PATH': '/usr/sbin:/usr/bin:/sbin:/bin', 'LC_ALL': 'C',
        'DEBIAN_FRONTEND': 'noninteractive', 'NEEDRESTART_MODE': 'l'}
@@ -67,11 +66,29 @@ def parse_plan(output):
     return [line.split()[1] for line in output.splitlines() if line.startswith('Inst ')]
 
 
+def reboot_required():
+    if pathlib.Path('/run/reboot-required').exists():
+        return True
+    running = os.uname().release
+    for image in pathlib.Path('/boot').glob('vmlinuz-*'):
+        version = image.name.removeprefix('vmlinuz-')
+        if subprocess.run(['/usr/bin/dpkg', '--compare-versions', version, 'gt', running], env=ENV, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=5).returncode == 0:
+            return True
+    return False
+
+
 def publish(state):
     tmp = STATE.with_suffix('.tmp')
     tmp.write_text(json.dumps(state))
     os.chmod(tmp, 0o600)
     tmp.replace(STATE)
+    if state.get('state') in ('success', 'failed'):
+        history = PREFIX / 'system-update-history.jsonl'
+        if history.exists() and history.stat().st_size > 1024 * 1024:
+            history.replace(history.with_suffix('.previous.jsonl'))
+        with os.fdopen(os.open(history, os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o600), 'a') as journal:
+            journal.write(json.dumps(state) + '\n')
+
 
 
 def main(action):
@@ -88,7 +105,7 @@ def main(action):
         try:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
             if action == 'reboot':
-                if not pathlib.Path('/run/reboot-required').exists():
+                if not reboot_required():
                     raise RuntimeError('No reboot requirement detected')
                 import sys
                 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))

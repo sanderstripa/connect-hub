@@ -6,6 +6,7 @@ import { PlusOutlined, DeleteOutlined } from '@ant-design/icons';
 import { XrayConfigPayloadSchema } from '@/schemas/xray';
 import { isOutboundProtocol } from '@/schemas/primitives';
 import { HttpUtil } from '@/utils';
+import { useGeodataFiles } from '@/api/queries/useGeodata';
 
 interface GeodataAssetRow {
   url: string;
@@ -34,6 +35,7 @@ function fileNameFromUrl(url: string): string {
 export default function GeodataSection({ active, onBusy, onClose }: GeodataSectionProps) {
   const { t } = useTranslation();
   const uid = useId();
+  const localFiles = useGeodataFiles(active);
   const [modal, modalContextHolder] = Modal.useModal();
   const [messageApi, messageContextHolder] = message.useMessage();
   const [loading, setLoading] = useState(false);
@@ -213,8 +215,10 @@ export default function GeodataSection({ active, onBusy, onClose }: GeodataSecti
           {rows.length === 0 && (
             <Typography.Text type="secondary">{t('pages.index.geodataEmpty')}</Typography.Text>
           )}
-          {rows.map((row, i) => (
-            <Space.Compact key={i} style={{ width: '100%' }}>
+          {rows.map((row, i) => {
+            const file = localFiles.data?.find(value => value.name === row.file);
+            return <div key={i}>
+            <Space.Compact style={{ width: '100%' }}>
               <Input
                 aria-label={`URL ${i + 1}`}
                 style={{ width: '60%' }}
@@ -236,7 +240,11 @@ export default function GeodataSection({ active, onBusy, onClose }: GeodataSecti
                 onClick={() => setRows((p) => p.filter((_, j) => j !== i))}
               />
             </Space.Compact>
-          ))}
+            <Typography.Text type={file?.error ? 'danger' : 'secondary'}>
+              {file?.error || (file ? t('pages.index.geodataFileModified') + ': ' + new Date(file.modifiedAt).toLocaleString() : t('pages.index.updateNotInstalled'))}
+            </Typography.Text>
+            </div>;
+          })}
           <div className="actions-row">
             <Button
               icon={<PlusOutlined aria-hidden />}

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Alert, Button, Collapse, Modal, Space, Tag, Typography } from 'antd';
+import { Alert, Button, Collapse, Modal, Space, Table, Tag, Typography } from 'antd';
 import { HttpUtil } from '@/utils';
 import type { Status } from '@/models/status';
 import PanelUpdateSection, { type PanelUpdateInfo } from './PanelUpdateModal';
@@ -31,11 +31,18 @@ interface Props {
 export default function UpdateCenter({ target, status, info, devChannelEnable, onInfo, onClose, onBusy }: Props) {
   const { t } = useTranslation();
   const [checking, setChecking] = useState(false);
-  const [checkStartedAt, setCheckStartedAt] = useState<Date>();
+  const [checkStatus, setCheckStatus] = useState<{ state: string; startedAt?: number; finishedAt?: number; errors?: Record<string,string> }>();
   const [panelCheckFailed, setPanelCheckFailed] = useState(false);
   const [inventory, setInventory] = useState<Inventory>();
   const [inventoryError, setInventoryError] = useState(false);
   const [acmeLatest, setAcmeLatest] = useState<string>();
+  const [journal, setJournal] = useState<{ component?: string; action?: string; version?: string; state: string; finishedAt?: number }[]>([]);
+  async function loadHistory() {
+    try {
+      const result = await HttpUtil.get<typeof journal>('/panel/hub/api/updates/history');
+      if (result.success) setJournal(result.obj ?? []);
+    } catch { /* HttpUtil reports the error */ }
+  }
   const [generation, setGeneration] = useState(0);
   const [active, setActive] = useState<string[]>(target === 'all' ? ['panel', 'xray', 'sudoku'] : [target]);
 
@@ -66,30 +73,50 @@ export default function UpdateCenter({ target, status, info, devChannelEnable, o
       <Tag>{item.installed ? (id === 'acme' || id === 'nginx' ? t('pages.index.acmePanelManaged', { defaultValue: 'Updated with Connect Hub' }) : t('pages.index.sudokuInstalled')) : t('pages.index.updateNotInstalled', { defaultValue: 'Not installed' })}</Tag>
     </div>;
   }
+  const refreshPanel = useCallback(async () => {
+    try {
+      const response = await HttpUtil.get<PanelUpdateInfo>('/panel/api/server/getPanelUpdateInfo', undefined, { silent: true });
+      if (response.success && response.obj) { onInfo(response.obj); setPanelCheckFailed(false); }
+      else setPanelCheckFailed(true);
+    } catch { setPanelCheckFailed(true); }
+  }, [onInfo]);
+  useEffect(() => {
+    let live = true;
+    const refresh = async () => {
+      try {
+        const response = await HttpUtil.get<NonNullable<typeof checkStatus>>('/panel/hub/api/updates/check', undefined, { silent: true });
+        if (live && response.success && response.obj) setCheckStatus(response.obj);
+      } catch { /* keep the last known server state */ }
+    };
+    void refresh();
+    const interval = setInterval(() => void refresh(), 3000);
+    return () => { live = false; clearInterval(interval); };
+  }, []);
+  useEffect(() => {
+    if (!checkStatus?.finishedAt) return;
+    // oxlint-disable-next-line react/set-state-in-effect -- Show the result of the completed server check.
+    setGeneration(value => value + 1);
+    void refreshPanel();
+    void loadInventory();
+  }, [checkStatus?.finishedAt, refreshPanel, loadInventory]);
   async function check() {
     setChecking(true);
-    setCheckStartedAt(new Date());
     try {
-      const response = await HttpUtil.get<PanelUpdateInfo>('/panel/api/server/getPanelUpdateInfo');
-      if (response.success && response.obj) { onInfo(response.obj); setPanelCheckFailed(false); } else setPanelCheckFailed(true);
-      setGeneration(value => value + 1);
-      setActive(['panel', 'xray', 'sudoku']);
-      await loadInventory();
-      if (inventory?.native && ['debian', 'ubuntu'].includes(inventory.os.ID)) {
-        await HttpUtil.post('/panel/hub/api/updates/system', { action: 'check' });
+      const result = await HttpUtil.post<NonNullable<typeof checkStatus>>('/panel/hub/api/updates/check');
+      if (result.success && result.obj) {
+        setCheckStatus(result.obj);
+        setActive(['panel', 'xray', 'sudoku']);
       }
-    } catch {
-      setPanelCheckFailed(true);
-    } finally {
-      setChecking(false);
-    }
+    } finally { setChecking(false); }
   }
 
   return <Modal open title={t('pages.index.updateCenter', { defaultValue: 'Updates' })} onCancel={onClose} footer={null} width={720} styles={{body:{maxHeight:'calc(100dvh - 180px)',overflowY:'auto'}}}>
     <Space wrap style={{ marginBottom: 16 }}>
-      <Button loading={checking} onClick={() => void check()}>{t('pages.index.checkAllUpdates', { defaultValue: 'Check all' })}</Button>
-      {checkStartedAt && <Typography.Text type="secondary">{t('pages.index.updateCheckStarted', { defaultValue: 'Check started' })}: {checkStartedAt.toLocaleString()}</Typography.Text>}
+      <Button loading={checking || checkStatus?.state === 'running'} onClick={() => void check()}>{t('pages.index.checkAllUpdates', { defaultValue: 'Check all' })}</Button>
+      {checkStatus?.finishedAt && <Typography.Text type="secondary">{t('pages.index.updateLastCheck')}: {new Date(checkStatus.finishedAt * 1000).toLocaleString()}</Typography.Text>}
+      {checkStatus?.state === 'running' && checkStatus.startedAt && <Typography.Text type="secondary">{t('pages.index.updateCheckStarted')}: {new Date(checkStatus.startedAt * 1000).toLocaleString()}</Typography.Text>}
     </Space>
+    {checkStatus?.errors && Object.keys(checkStatus.errors).length > 0 && <Alert type="warning" title={Object.keys(checkStatus.errors).join(", ")} />}
     {panelCheckFailed && <Alert type="error" title={t('somethingWentWrong')} />}
     {inventoryError && <Alert type="error" title={t('somethingWentWrong')} />}
     <Typography.Title level={5}>{t('pages.index.updateCategoryPanel', { defaultValue: 'Control panel' })}</Typography.Title>
@@ -115,5 +142,14 @@ export default function UpdateCenter({ target, status, info, devChannelEnable, o
       {inventory.rebootRequired && <Alert type="warning" title={t('pages.index.updateRebootRequired', { defaultValue: 'Restart required' })} />}
       {inventory.native && ['debian', 'ubuntu'].includes(inventory.os.ID) && <SystemUpdatesSection rebootRequired={inventory.rebootRequired} onRefresh={loadInventory} />}
     </div>}
+    <Collapse onChange={keys => { if (keys.includes('history')) void loadHistory(); }} items={[{
+      key: 'history',
+      label: t('pages.index.logs'),
+      children: <Table size="small" scroll={{x:400}} rowKey={(_,index) => String(index)} pagination={{ pageSize: 8 }} dataSource={journal} columns={[
+        {title: t('pages.index.updateCenter'), render: (_,row) => [row.component, row.action, row.version].filter(Boolean).join(' ')},
+        {title: t('status'), dataIndex:'state'},
+        {title: t('pages.index.updateLastCheck'), render: (_,row) => row.finishedAt ? new Date(row.finishedAt * 1000).toLocaleString() : '—'},
+      ]} />
+    }]}/>
   </Modal>;
 }

@@ -68,7 +68,10 @@ export default function SystemUpdatesSection({ rebootRequired, onRefresh }: { re
     {contextHolder}
     {error && <Alert type="error" title={t('somethingWentWrong')} />}
     {operation.error && <Alert type="error" title={operation.error} />}
+    {operation.state === 'success' && <Tag color="success">{t('success')}</Tag>}
     <Space wrap>
+      <Tag>{t('pages.index.updateCenter')}: {rows.length}</Tag>
+      <Tag color="orange">{t('pages.index.updateCategorySecurity')}: {rows.filter(row => row.security).length}</Tag>
       <Button disabled={busy} onClick={() => void start('check')}>{t('pages.index.checkAllUpdates')}</Button>
       <Button disabled={busy || !rows.some(p => p.security)} onClick={() => confirm('security')}>{t('pages.index.updateSecurityPackages', { defaultValue: 'Install security updates' })}</Button>
       <Button disabled={busy || !rows.length} onClick={() => confirm('all')}>{t('pages.index.updateAllPackages', { defaultValue: 'Install all system updates' })}</Button>

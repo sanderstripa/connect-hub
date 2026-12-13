@@ -47,7 +47,21 @@ func persistComponentJob(job componentJob) error {
 	if err = tmp.Close(); err != nil {
 		return err
 	}
-	return os.Rename(tmp.Name(), path)
+	if err := os.Rename(tmp.Name(), path); err != nil {
+		return err
+	}
+	if job.State == "success" || job.State == "failed" {
+		history := filepath.Join(filepath.Dir(path), "component-update-history.jsonl")
+		if stat, e := os.Stat(history); e == nil && stat.Size() > 1<<20 {
+			_ = os.Rename(history, history+".previous")
+		}
+		file, e := os.OpenFile(history, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0600)
+		if e == nil {
+			_, _ = file.Write(append(data, '\n'))
+			_ = file.Close()
+		}
+	}
+	return nil
 }
 func componentUpdateStatus(c *gin.Context) {
 	c.Header("Cache-Control", "no-store")

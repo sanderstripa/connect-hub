@@ -18,6 +18,9 @@ func registerHubRoutes(g *gin.RouterGroup) {
 	api.POST("/storage", manageStorage)
 	api.GET("/sudoku/monitor", sudokuMonitor)
 	api.GET("/updates/inventory", updateInventory)
+	api.GET("/updates/check", updateCheckStatus)
+	api.POST("/updates/check", startUpdateCheck)
+	api.GET("/updates/history", updateHistory)
 	api.GET("/updates/acme", acmeLatestRelease)
 	api.GET("/updates/geofiles", func(c *gin.Context) {
 		jsonObj(c, (&service.ServerService{}).GetGeoUpdateInfo(c.Query("check") == "true"), nil)

@@ -75,6 +75,13 @@ def publish(state):
     tmp.write_text(json.dumps(state))
     tmp.chmod(0o600)
     tmp.replace(path)
+    if state.get('state') in ('success', 'failed'):
+        history = PREFIX / 'core-update-history.jsonl'
+        if history.exists() and history.stat().st_size > 1024 * 1024:
+            history.replace(history.with_suffix('.previous.jsonl'))
+        with os.fdopen(os.open(history, os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o600), 'a') as journal:
+            journal.write(json.dumps(state) + '\n')
+
 
 
 def health():

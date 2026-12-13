@@ -37,3 +37,49 @@ class CoreUpdateTests(unittest.TestCase):
                 core_updates.extract(archive, destination, 'sudoku')
             self.assertEqual(destination.read_bytes(), header)
             self.assertFalse((pathlib.Path(tmp).parent / 'outside').exists())
+
+    def test_mtg_failed_health_restores_binary_and_metadata(self):
+        import hashlib
+        import json
+        import os
+        from contextlib import ExitStack
+        with tempfile.TemporaryDirectory() as tmp:
+            prefix = pathlib.Path(tmp) / 'prefix'
+            data = pathlib.Path(tmp) / 'data'
+            data.mkdir()
+            (data / '.connect-hub-owned').touch()
+            target = prefix / 'releases' / 'rev'
+            binary = target / 'bin' / 'mtg-linux-amd64'
+            binary.parent.mkdir(parents=True)
+            (prefix / 'current').symlink_to(target)
+            prefix.joinpath('storage.lock').touch()
+            binary.write_bytes(b'old executable')
+            old_marker = binary.with_name('mtg.independent.json')
+            old_marker.write_text('{"version":"v1.16.1"}')
+            header = bytearray(64)
+            header[:6] = b'\x7fELF\x02\x01'
+            struct.pack_into('<H', header, 18, 62)
+            stream = io.BytesIO()
+            with tarfile.open(fileobj=stream, mode='w:gz') as archive:
+                file = tarfile.TarInfo('mtg-multi')
+                file.size = len(header)
+                archive.addfile(file, io.BytesIO(header))
+            raw = stream.getvalue()
+            candidate = {'version': 'v1.17.0', 'url': 'fixture', 'sha256': hashlib.sha256(raw).hexdigest()}
+            with ExitStack() as stack:
+                for key, value in [('PREFIX',prefix), ('DATA',data), ('ARCH','amd64')]:
+                    stack.enter_context(patch.object(core_updates,key,value))
+                stack.enter_context(patch.object(core_updates.os,'geteuid',return_value=0))
+                stack.enter_context(patch.object(core_updates.os,'chown'))
+                stack.enter_context(patch.object(core_updates,'catalog',return_value=[candidate]))
+                stack.enter_context(patch.object(core_updates,'request',return_value=io.BytesIO(raw)))
+                stack.enter_context(patch.object(core_updates,'run',return_value='1.17.0'))
+                stack.enter_context(patch.object(core_updates,'listeners',return_value={'127.0.0.1:12345'}))
+                stack.enter_context(patch.object(core_updates,'verify_listeners'))
+                stack.enter_context(patch.object(core_updates,'health',side_effect=[RuntimeError('failed startup'), None]))
+                stack.enter_context(patch.object(core_updates.subprocess,'run'))
+                result = core_updates.install('mtg','v1.17.0')
+            self.assertEqual(result,1)
+            self.assertEqual(binary.read_bytes(),b'old executable')
+            self.assertEqual(json.loads(old_marker.read_text())['version'],'v1.16.1')
+            self.assertEqual(json.loads((prefix/'core-update-state.json').read_text())['state'],'failed')

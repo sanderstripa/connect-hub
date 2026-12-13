@@ -97,8 +97,11 @@ jobs:
       - name: Private-network Sudoku core compatibility probe
         run: |
           getent passwd connect-hub >/dev/null || sudo useradd --system --no-create-home --shell /usr/sbin/nologin connect-hub
-          sudo unshare --net /usr/bin/python3 -I "$PWD/hub/sudoku_update_probe.py" "$PWD/dist/connect-hub/bin/sudoku-linux-amd64"
-          sudo userdel connect-hub
+          probe_dir=$(mktemp -d)
+          chmod 0755 "$probe_dir"
+          trap 'rm -rf "$probe_dir"; sudo userdel connect-hub' EXIT
+          install -m 0755 "$PWD/dist/connect-hub/bin/sudoku-linux-amd64" "$probe_dir/sudoku"
+          sudo unshare --net /usr/bin/python3 -I "$PWD/hub/sudoku_update_probe.py" "$probe_dir/sudoku"
       - name: Managed Sudoku HTTPS with real Nginx, trusted TLS, web fallback and core traffic
         run: XUI_BIN_FOLDER="$PWD/dist/connect-hub/bin" CONNECT_HUB_MANAGED_HTTPS_TEST=1 go test ./internal/sudoku -run TestManagedHTTPS -count=1 -v
       - name: Managed Sudoku HTTPS under native systemd service restrictions
