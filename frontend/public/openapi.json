@@ -9555,6 +9555,73 @@
         }
       }
     },
+    "/panel/hub/api/storage": {
+      "post": {
+        "tags": [
+          "Connect Hub integrations"
+        ],
+        "summary": "Native storage maintenance",
+        "operationId": "post_panel_hub_api_storage",
+        "description": "Requires a panel session and CSRF. Status analyses disk allocation; clean performs maintenance; settings saves automatic maintenance, backup retention and system journal limits.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "action": {
+                    "type": "string",
+                    "enum": [
+                      "status",
+                      "clean",
+                      "settings"
+                    ],
+                    "description": ""
+                  },
+                  "enabled": {
+                    "type": "boolean",
+                    "description": "Required for settings."
+                  },
+                  "backups": {
+                    "type": "integer",
+                    "description": "Required for settings; 1–30."
+                  },
+                  "journalMB": {
+                    "type": "integer",
+                    "description": "Required for settings; 20–10000 MB."
+                  }
+                },
+                "required": [
+                  "action"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/panel/hub/api/migration": {
       "post": {
         "tags": [
@@ -9819,6 +9886,519 @@
         ],
         "summary": "List available Sudoku update/release metadata without modifying the running installation.",
         "operationId": "get_panel_hub_api_sudoku_releases",
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/hub/api/sudoku/original-release": {
+      "get": {
+        "tags": [
+          "Connect Hub integrations"
+        ],
+        "summary": "Read original upstream Sudoku release metadata. This does not install or replace the compatible core.",
+        "operationId": "get_panel_hub_api_sudoku_original_release",
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/hub/api/updates/acme": {
+      "get": {
+        "tags": [
+          "Connect Hub integrations"
+        ],
+        "summary": "Read upstream acme.sh release metadata; the bundled installation remains panel-managed.",
+        "operationId": "get_panel_hub_api_updates_acme",
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/hub/api/updates/check": {
+      "get": {
+        "tags": [
+          "Connect Hub integrations"
+        ],
+        "summary": "Read the persisted state, timestamps and errors of the latest unified update check.",
+        "operationId": "get_panel_hub_api_updates_check",
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Connect Hub integrations"
+        ],
+        "summary": "Start an asynchronous unified update check. Poll the corresponding GET endpoint.",
+        "operationId": "post_panel_hub_api_updates_check",
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/hub/api/updates/inventory": {
+      "get": {
+        "tags": [
+          "Connect Hub integrations"
+        ],
+        "summary": "Read installed components, OS, kernel, architecture and reboot state.",
+        "operationId": "get_panel_hub_api_updates_inventory",
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/hub/api/updates/history": {
+      "get": {
+        "tags": [
+          "Connect Hub integrations"
+        ],
+        "summary": "Read recent operation metadata from the update journal.",
+        "operationId": "get_panel_hub_api_updates_history",
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/hub/api/updates/geofiles": {
+      "get": {
+        "tags": [
+          "Connect Hub integrations"
+        ],
+        "summary": "Read GeoFile versions, sources and last successful update. Set check=true to query upstream.",
+        "operationId": "get_panel_hub_api_updates_geofiles",
+        "parameters": [
+          {
+            "name": "check",
+            "in": "query",
+            "required": false,
+            "description": "",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/hub/api/updates/component-status": {
+      "get": {
+        "tags": [
+          "Connect Hub integrations"
+        ],
+        "summary": "Read persistent status of an Xray or GeoFiles update.",
+        "operationId": "get_panel_hub_api_updates_component_status",
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/hub/api/updates/core-status": {
+      "get": {
+        "tags": [
+          "Connect Hub integrations"
+        ],
+        "summary": "Read persistent status of a native Sudoku or MTG operation.",
+        "operationId": "get_panel_hub_api_updates_core_status",
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/hub/api/updates/core/{kind}": {
+      "get": {
+        "tags": [
+          "Connect Hub integrations"
+        ],
+        "summary": "List SHA-256-backed candidate releases for mtg or sudoku. Native installation required.",
+        "operationId": "get_panel_hub_api_updates_core_kind",
+        "parameters": [
+          {
+            "name": "kind",
+            "in": "path",
+            "required": true,
+            "description": "",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/hub/api/updates/system": {
+      "get": {
+        "tags": [
+          "Connect Hub integrations"
+        ],
+        "summary": "Read native system operation state and available package updates.",
+        "operationId": "get_panel_hub_api_updates_system",
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Connect Hub integrations"
+        ],
+        "summary": "Start native APT or reboot operation. Action is check, security, all, fail2ban or reboot. All actions except check require confirm=true.",
+        "operationId": "post_panel_hub_api_updates_system",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "action": {
+                    "type": "string",
+                    "description": ""
+                  },
+                  "confirm": {
+                    "type": "boolean",
+                    "description": ""
+                  }
+                },
+                "required": [
+                  "action"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/hub/api/updates/component": {
+      "post": {
+        "tags": [
+          "Connect Hub integrations"
+        ],
+        "summary": "Start an Xray release change or GeoFiles update. JSON component=xray or geofiles; version is a release tag or GeoFile name (empty for all GeoFiles).",
+        "operationId": "post_panel_hub_api_updates_component",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "component": {
+                    "type": "string",
+                    "description": ""
+                  },
+                  "version": {
+                    "type": "string",
+                    "description": ""
+                  }
+                },
+                "required": [
+                  "component"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/hub/api/updates/core": {
+      "post": {
+        "tags": [
+          "Connect Hub integrations"
+        ],
+        "summary": "Start native core installation with a verified repository release. Requires confirmation. Compatibility is checked before replacement.",
+        "operationId": "post_panel_hub_api_updates_core",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "description": ""
+                  },
+                  "version": {
+                    "type": "string",
+                    "description": ""
+                  },
+                  "confirm": {
+                    "type": "boolean",
+                    "description": ""
+                  }
+                },
+                "required": [
+                  "kind",
+                  "version",
+                  "confirm"
+                ]
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Successful response",
@@ -13804,6 +14384,56 @@
                       "total": 2000
                     },
                     "total": 2000
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/clients/ipHistory/{email}": {
+      "get": {
+        "tags": [
+          "Clients"
+        ],
+        "summary": "Read recorded client IP addresses, timestamps and local country/city lookup. Set latest=1 for the latest observation.",
+        "operationId": "get_panel_api_clients_ipHistory_email",
+        "parameters": [
+          {
+            "name": "email",
+            "in": "path",
+            "required": true,
+            "description": "",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "latest",
+            "in": "query",
+            "required": false,
+            "description": "",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
                   }
                 }
               }

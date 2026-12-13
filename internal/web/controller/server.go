@@ -200,6 +200,11 @@ func (a *ServerController) getXrayObservatoryHistoryBucket(c *gin.Context) {
 }
 
 func (a *ServerController) getXrayVersion(c *gin.Context) {
+	if c.Query("details") == "true" {
+		releases, err := a.serverService.GetXrayReleaseDetails()
+		jsonObj(c, releases, err)
+		return
+	}
 	versions, err := a.serverService.GetXrayVersionsCached()
 	if err != nil {
 		jsonMsg(c, I18nWeb(c, "getVersion"), err)

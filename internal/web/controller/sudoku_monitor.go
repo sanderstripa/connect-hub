@@ -38,20 +38,32 @@ func sudokuMonitor(c *gin.Context) {
 		status = "error"
 	}
 	version := ""
+	originalVersion := ""
 	var build struct {
 		Dependencies struct {
+			SudokuSource struct {
+				Version string `json:"version"`
+			} `json:"sudokuSource"`
 			Sudoku map[string]struct {
 				URL string `json:"url"`
 			} `json:"sudoku"`
 		} `json:"dependencies"`
 	}
 	if data, e := os.ReadFile(filepath.Join(filepath.Dir(config.GetBinFolderPath()), "BUILD.json")); e == nil && json.Unmarshal(data, &build) == nil {
+		originalVersion = build.Dependencies.SudokuSource.Version
 		for _, dep := range build.Dependencies.Sudoku {
 			if _, tail, ok := strings.Cut(dep.URL, "/download/"); ok {
 				version, _, _ = strings.Cut(tail, "/")
 				break
 			}
 		}
+	}
+	var override struct {
+		Version string `json:"version"`
+	}
+	if raw, e := os.ReadFile(filepath.Join(config.GetBinFolderPath(), "sudoku.independent.json")); e == nil && json.Unmarshal(raw, &override) == nil && override.Version != "" {
+		version = override.Version
+		originalVersion = ""
 	}
 	uptime := sudoku.GetManager().Uptime()
 	if state.Uptime > uptime {
@@ -60,7 +72,7 @@ func sudokuMonitor(c *gin.Context) {
 	if !running {
 		uptime = 0
 	}
-	jsonObj(c, gin.H{"state": status, "configured": configured, "version": version, "uptime": uptime}, nil)
+	jsonObj(c, gin.H{"state": status, "configured": configured, "version": version, "originalVersion": originalVersion, "uptime": uptime}, nil)
 }
 
 func sudokuReleases(c *gin.Context) {
@@ -99,4 +111,30 @@ func sudokuReleases(c *gin.Context) {
 		}
 	}
 	jsonObj(c, result, nil)
+}
+
+// sudokuOriginalRelease reports the original project's latest release without
+// offering it as an installable Connect Hub core.
+func sudokuOriginalRelease(c *gin.Context) {
+	req, err := http.NewRequestWithContext(c.Request.Context(), http.MethodGet, "https://api.github.com/repos/SUDOKU-ASCII/sudoku/releases/latest", nil)
+	if err != nil {
+		jsonObj(c, nil, err)
+		return
+	}
+	req.Header.Set("Accept", "application/vnd.github+json")
+	resp, err := (&http.Client{Timeout: 15 * time.Second}).Do(req)
+	if err != nil {
+		jsonObj(c, nil, err)
+		return
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		jsonObj(c, nil, fmt.Errorf("original Sudoku release: HTTP %d", resp.StatusCode))
+		return
+	}
+	var release struct {
+		Tag string `json:"tag_name"`
+	}
+	err = json.NewDecoder(io.LimitReader(resp.Body, 2<<20)).Decode(&release)
+	jsonObj(c, gin.H{"latest": release.Tag}, err)
 }

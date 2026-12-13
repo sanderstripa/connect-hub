@@ -22,7 +22,7 @@ function renderBar(
   const status = new Status();
   status.xray.state = state;
   renderWithProviders(
-    <OverviewActionBar
+    <OverviewActionBar onOpenUpdates={vi.fn()} onOpenSudokuUpdate={vi.fn()} updateCount={0}
       status={status}
       isMobile={false}
       accessLogEnable={false}

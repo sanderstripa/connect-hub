@@ -50,7 +50,8 @@ try{
    if(route===''){
     assert.equal(await page.getByRole('link',{name:'Overview',exact:true}).count(),1);
     const controls=page.locator('.ov-bar-actions .ant-btn');
-    assert.equal(await controls.count(),4);
+    assert.equal(await controls.count(),5);
+    assert.match(await controls.first().innerText(),/Updates/);
     for(const control of await controls.all()){
      assert.ok((await control.innerText()).trim());
      const style=await control.evaluate(el=>({background:getComputedStyle(el).backgroundImage,shadow:getComputedStyle(el).boxShadow}));
@@ -104,6 +105,7 @@ try{
     }
     await dialog.locator('a[href="https://github.com/sanderstripa/sudoku-ui/releases"]').waitFor();
     await check('sudoku-releases');await dialog.locator('.ant-modal-close').click();
+
    }
    if(route==='connections'){
     await navigation();

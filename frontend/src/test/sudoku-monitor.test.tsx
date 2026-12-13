@@ -1,8 +1,14 @@
+import { useState } from 'react';
 import { fireEvent, screen } from '@testing-library/react';
 import { afterEach, expect, test, vi } from 'vitest';
-import SudokuMonitor from '@/pages/index/SudokuMonitor';
+import SudokuMonitor, { SudokuUpdateSection } from '@/pages/index/SudokuMonitor';
 import { HttpUtil } from '@/utils';
 import { renderWithProviders } from './test-utils';
+
+function Harness() {
+  const [open, setOpen] = useState(false);
+  return <><SudokuMonitor onOpenUpdates={() => setOpen(true)} />{open && <SudokuUpdateSection open />}</>;
+}
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -28,7 +34,7 @@ test('shows live Sudoku state and loads core releases only when opened', async (
       ],
     };
   });
-  renderWithProviders(<SudokuMonitor />);
+  renderWithProviders(<Harness />);
   await screen.findByText('v0.7.0');
   expect(screen.getByTitle('Running').getAttribute('data-state')).toBe('running');
   expect(get).toHaveBeenCalledTimes(1);
@@ -40,7 +46,7 @@ test('shows live Sudoku state and loads core releases only when opened', async (
 
 test('reports release lookup failure instead of presenting an empty successful list', async () => {
   vi.spyOn(HttpUtil, 'get').mockResolvedValue({ success: false, msg: '', obj: null });
-  renderWithProviders(<SudokuMonitor />);
+  renderWithProviders(<Harness />);
   fireEvent.click(screen.getByRole('button', { name: 'Sudoku updates' }));
   expect(await screen.findByText('Unable to load Sudoku releases. Try again.')).not.toBeNull();
 });

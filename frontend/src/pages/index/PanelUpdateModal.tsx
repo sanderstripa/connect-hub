@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Alert, Button, Modal, Tag } from 'antd';
 import { CloudDownloadOutlined } from '@ant-design/icons';
@@ -24,16 +25,13 @@ interface BusyEvent {
 }
 
 interface PanelUpdateModalProps {
-  open: boolean;
   info: PanelUpdateInfo;
   devChannelEnable?: boolean;
-  onChannelChange?: (dev: boolean) => void | Promise<void>;
   onClose: () => void;
   onBusy: (e: BusyEvent) => void;
 }
 
-export default function PanelUpdateModal({
-  open,
+export default function PanelUpdateSection({
   info,
   devChannelEnable,
   onClose,
@@ -41,7 +39,21 @@ export default function PanelUpdateModal({
 }: PanelUpdateModalProps) {
   const { t } = useTranslation();
   const [modal, contextHolder] = Modal.useModal();
+  const [job, setJob] = useState<PanelUpdateStatus>();
+  useEffect(() => {
+    let live = true;
+    const poll = async () => {
+      try {
+        const result = await HttpUtil.get<PanelUpdateStatus>('/panel/api/server/getUpdateStatus', undefined, {silent:true,timeout:2000});
+        if (live && result?.success && result.obj?.runId) setJob(result.obj);
+      } catch { /* panel may be restarting */ }
+    };
+    void poll();
+    const timer = setInterval(() => void poll(), 3000);
+    return () => { live = false; clearInterval(timer); };
+  }, []);
 
+  const checked = !!info.latestVersion;
   const isDev = info.channel === 'dev';
 
   async function pollUpdateStatus(expectedRunId: string): Promise<UpdateOutcome> {
@@ -118,7 +130,9 @@ export default function PanelUpdateModal({
   return (
     <>
       {contextHolder}
-      <Modal open={open} title={t('pages.index.updatePanel')} footer={null} onCancel={onClose}>
+      <section>
+        {job?.state === 'pending' && <Alert type="info" title={t('loading')} />}
+        {job?.state === 'failed' && <Alert type="error" title={t('pages.index.panelUpdateFailedTitle')} />}
         {info.updateAvailable && (
           <Alert
             type="warning"
@@ -159,8 +173,8 @@ export default function PanelUpdateModal({
             </div>
           ) : (
             <div className="version-list-item">
-              <span>{t('pages.index.panelUpToDate')}</span>
-              <Tag color="green">{t('pages.index.panelUpToDate')}</Tag>
+              <span>{checked ? t('pages.index.panelUpToDate') : t('pages.index.updateNotChecked', { defaultValue: 'Not checked' })}</span>
+              <Tag color={checked ? 'green' : 'default'}>{checked ? t('pages.index.panelUpToDate') : t('pages.index.updateNotChecked', { defaultValue: 'Not checked' })}</Tag>
             </div>
           )}
         </div>
@@ -168,14 +182,14 @@ export default function PanelUpdateModal({
         <div className="actions-row">
           <Button
             type="primary"
-            disabled={!info.updateAvailable}
+            disabled={!info.updateAvailable || job?.state === 'pending'}
             onClick={updatePanel}
             icon={<CloudDownloadOutlined aria-hidden />}
           >
             {t('pages.index.updatePanel')}
           </Button>
         </div>
-      </Modal>
+      </section>
     </>
   );
 }

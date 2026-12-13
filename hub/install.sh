@@ -48,6 +48,11 @@ if ((update)); then
  exec 9>"$prefix/storage.lock"
  flock -n 9 || die 'Storage maintenance or update already running'
 fi
+# The update center uses the distribution's python3-apt bindings to identify
+# trusted security origins. Existing 1.2.5 installations may not have them.
+if ((service)) && command -v apt-get >/dev/null && ! /usr/bin/python3 -I -c 'import apt' >/dev/null 2>&1;then
+ DEBIAN_FRONTEND=noninteractive apt-get -o DPkg::Lock::Timeout=60 --no-remove -y install python3-apt
+fi
 # Check extraction and destination separately, including the uncompressed data backup.
 python3 - "$package" "$prefix" "$data" <<'SPACE'
 import os, pathlib, shutil, sys, tarfile
@@ -152,6 +157,23 @@ if ((update)) && [[ -d $old/bin ]];then
    cp -a --reflink=auto "$asset" "$target/bin/$relative"
   fi
  done < <(find "$old/bin" \( -type f -o -type l \) -print0)
+fi
+# Carry forward verified independent core overrides, not arbitrary bundled binaries.
+if ((update));then
+ python3 - "$old/bin" "$target/bin" <<'CORE_OVERRIDES'
+import hashlib,json,pathlib,shutil,sys
+old,new=map(pathlib.Path,sys.argv[1:])
+for kind in ('mtg','sudoku'):
+ marker=old/(kind+'.independent.json')
+ if not marker.is_file() or marker.is_symlink():continue
+ data=json.loads(marker.read_text())
+ for binary in old.glob(kind+'-linux-*'):
+  if binary.is_symlink() or not binary.is_file() or not (new/binary.name).is_file():continue
+  if hashlib.sha256(binary.read_bytes()).hexdigest()!=data.get('sha256'):raise SystemExit('Independent core checksum mismatch')
+  shutil.copy2(binary,new/binary.name)
+  shutil.copy2(marker,new/marker.name)
+  if kind=='sudoku':(new/'sudoku.sha256').write_text(data['sha256'])
+CORE_OVERRIDES
 fi
 # Independent copy-on-write clones avoid physically duplicating identical bundled files
 # where supported, without coupling independently updatable component versions.
@@ -308,6 +330,18 @@ UMask=0077
 [Install]
 WantedBy=multi-user.target
 EOF
+ cat > /etc/systemd/system/connect-hub-post-reboot.service <<EOF
+# Managed by Connect Hub
+[Unit]
+Description=Connect Hub post reboot checks
+After=connect-hub.service ssh.service fail2ban.service
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -I $prefix/current/hub/post_reboot_check.py
+[Install]
+WantedBy=multi-user.target
+EOF
+ systemctl enable connect-hub-post-reboot.service
  # Keep a familiar management command, scoped to this installation only.
  if [[ -e /usr/local/bin/connect-hub ]] && ! grep -q 'Connect Hub modifications' /usr/local/bin/connect-hub;then die 'Refusing to replace a foreign connect-hub command';fi
  install -m 0755 "$target/x-ui.sh" /usr/local/bin/connect-hub

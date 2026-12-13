@@ -3,7 +3,9 @@ import { Alert, Button, Card, Space, Spin } from 'antd';
 import { useTranslation } from 'react-i18next';
 
 import { formatPanelVersion } from '@/lib/panel-version';
-import PanelUpdateModal, { type PanelUpdateInfo } from '@/pages/index/PanelUpdateModal';
+import type { PanelUpdateInfo } from '@/pages/index/PanelUpdateModal';
+import UpdateCenter from '@/pages/index/UpdateCenter';
+import { Status } from '@/models/status';
 import { HttpUtil } from '@/utils';
 
 export default function AboutTab() {
@@ -45,9 +47,11 @@ export default function AboutTab() {
           {failed && <Alert type="error" title={t('somethingWentWrong')} />}
         </Space>
       </Card>
-      {info && (
-        <PanelUpdateModal
-          open={open}
+      {info && open && (
+        <UpdateCenter
+          target="panel"
+          status={new Status()}
+          onInfo={setInfo}
           info={info}
           devChannelEnable={info.channel === 'dev'}
           onClose={() => setOpen(false)}

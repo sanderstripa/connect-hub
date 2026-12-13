@@ -126,7 +126,7 @@
 
 .ov-bar-actions {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   width: 100%;
   padding: 4px;
   background: var(--hub-secondary);
@@ -819,7 +819,7 @@ body .ov-range-options.ant-select-dropdown .ant-select-item-option-selected:not(
 .ov-bar { gap: 6px 12px; }
 .ov-bar-actions .ov-icon-action.ant-btn { min-height: 48px; gap: 3px; }
 @media (min-width: 769px) {
-  .ov-bar-actions { width: min(100%, 460px); margin-inline-start: auto; }
+  .ov-bar-actions { width: min(100%, 560px); margin-inline-start: auto; }
   .ov-bar-actions .ov-icon-action.ant-btn { flex-direction: row; min-height: 36px; gap: 5px; font-size: 12px; }
   .ov-bar-actions .ov-icon-action .ant-btn-icon { font-size: 16px; }
 }

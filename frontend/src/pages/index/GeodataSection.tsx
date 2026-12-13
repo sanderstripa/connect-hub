@@ -6,6 +6,7 @@ import { PlusOutlined, DeleteOutlined } from '@ant-design/icons';
 import { XrayConfigPayloadSchema } from '@/schemas/xray';
 import { isOutboundProtocol } from '@/schemas/primitives';
 import { HttpUtil } from '@/utils';
+import type { GeoFile } from '@/generated/types';
 
 interface GeodataAssetRow {
   url: string;
@@ -34,6 +35,15 @@ function fileNameFromUrl(url: string): string {
 export default function GeodataSection({ active, onBusy, onClose }: GeodataSectionProps) {
   const { t } = useTranslation();
   const uid = useId();
+  const [localFiles, setLocalFiles] = useState<GeoFile[] | null>(null);
+  useEffect(() => {
+    if (!active) return;
+    let live = true;
+    void HttpUtil.get<GeoFile[]>('/panel/api/xray/geodata/files', undefined, { silent: true }).then(result => {
+      if (live && result.success && Array.isArray(result.obj)) setLocalFiles(result.obj);
+    }).catch(() => {});
+    return () => { live = false; };
+  }, [active]);
   const [modal, modalContextHolder] = Modal.useModal();
   const [messageApi, messageContextHolder] = message.useMessage();
   const [loading, setLoading] = useState(false);
@@ -213,8 +223,10 @@ export default function GeodataSection({ active, onBusy, onClose }: GeodataSecti
           {rows.length === 0 && (
             <Typography.Text type="secondary">{t('pages.index.geodataEmpty')}</Typography.Text>
           )}
-          {rows.map((row, i) => (
-            <Space.Compact key={i} style={{ width: '100%' }}>
+          {rows.map((row, i) => {
+            const file = localFiles?.find(value => value.name === row.file);
+            return <div key={i}>
+            <Space.Compact style={{ width: '100%' }}>
               <Input
                 aria-label={`URL ${i + 1}`}
                 style={{ width: '60%' }}
@@ -236,7 +248,11 @@ export default function GeodataSection({ active, onBusy, onClose }: GeodataSecti
                 onClick={() => setRows((p) => p.filter((_, j) => j !== i))}
               />
             </Space.Compact>
-          ))}
+            <Typography.Text type={file?.error ? 'danger' : 'secondary'}>
+              {file?.error || (file ? t('pages.index.geodataFileModified') + ': ' + new Date(file.modifiedAt).toLocaleString() : localFiles ? t('pages.index.updateNotInstalled') : t('pages.index.updateNotChecked'))}
+            </Typography.Text>
+            </div>;
+          })}
           <div className="actions-row">
             <Button
               icon={<PlusOutlined aria-hidden />}

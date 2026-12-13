@@ -26,6 +26,10 @@ if CHECK_XRAY:
     PREVIOUS_VERSION = '1.1.1'
     PREVIOUS_SHA256 = '09af69511b83523e9430cd80c038e8dce9ac85b62f97535baca0657eec7ee5a3'
     PREVIOUS_URL = PREVIOUS_URL.replace('v1.0.9/', 'v1.1.1/')
+if os.environ.get('CONNECT_HUB_UPGRADE_125') == '1':
+    PREVIOUS_VERSION = '1.2.5'
+    PREVIOUS_SHA256 = '85fc3a4292d8d6d101e9257381d6d2285d01aabf7be96b4794d15bbda9563794'
+    PREVIOUS_URL = 'https://github.com/sanderstripa/connect-hub/releases/download/v1.2.5/connect-hub-linux-amd64.tar.gz'
 XRAY_BIN = '/opt/connect-hub/current/bin/xray-linux-amd64'
 XRAY_FIXTURE_URL = 'https://github.com/XTLS/Xray-core/releases/download/v26.10.31/Xray-linux-64.zip'
 XRAY_FIXTURE_SHA256 = 'e4bd9119f50ae7c41658b1abd0679ae06f98bd864a2907ff33f2f2cf7081b214'

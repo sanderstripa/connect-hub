@@ -38,6 +38,9 @@ interface OverviewActionBarProps {
   onOpenXrayMetrics: () => void;
   onOpenPanelUpdate: () => void;
   onOpenVersionSwitch: () => void;
+  onOpenSudokuUpdate: () => void;
+  onOpenUpdates: () => void;
+  updateCount: number;
   onSudokuUptime?: (seconds: number | null) => void;
 }
 
@@ -75,6 +78,9 @@ export default function OverviewActionBar({
   onOpenXrayMetrics,
   onOpenPanelUpdate,
   onOpenVersionSwitch,
+  onOpenSudokuUpdate,
+  onOpenUpdates,
+  updateCount,
   onSudokuUptime,
 }: OverviewActionBarProps) {
   const { t } = useTranslation();
@@ -208,7 +214,7 @@ export default function OverviewActionBar({
           </Tooltip>
         ) : null}
 
-        <SudokuMonitor compact={isMobile} onUptimeChange={onSudokuUptime} />
+        <SudokuMonitor compact={isMobile} onUptimeChange={onSudokuUptime} onOpenUpdates={onOpenSudokuUpdate} />
 
         <span className="ov-state ov-panel-state">
           <span>{t('pages.index.panel')}</span>
@@ -231,7 +237,7 @@ export default function OverviewActionBar({
       </div>
 
       <div className="ov-bar-actions">
-        {[...actionGroups[0], actionGroups[1][0]].map((action) => (
+        {[{ key: 'updates', icon: <ArrowUpOutlined aria-hidden />, text: t('pages.index.updateCenter', { defaultValue: 'Updates' }) + (updateCount ? ` (${updateCount})` : ''), onClick: onOpenUpdates, hint: undefined, disabled: false }, ...actionGroups[0], actionGroups[1][0]].map((action) => (
           <Button
             key={action.key}
             type="text"
