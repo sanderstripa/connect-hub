@@ -1,0 +1,19 @@
+name: Public release installation verification
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/public-install.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  public-install:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      CONNECT_HUB_TLS_MODE: selfsigned
+    steps:
+      - uses: actions/checkout@v7
+      - name: Verify current public release without publishing or replacing assets
+        run: python3 hub/release-smoke.py
