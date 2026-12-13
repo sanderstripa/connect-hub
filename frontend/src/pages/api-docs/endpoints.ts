@@ -592,6 +592,95 @@ export const sections: readonly Section[] = [
         summary: 'List available Sudoku update/release metadata without modifying the running installation.',
       },
       {
+        method: 'GET',
+        path: '/panel/hub/api/sudoku/original-release',
+        summary: 'Read original upstream Sudoku release metadata. This does not install or replace the compatible core.',
+      },
+      {
+        method: 'GET',
+        path: '/panel/hub/api/updates/acme',
+        summary: 'Read upstream acme.sh release metadata; the bundled installation remains panel-managed.',
+      },
+      {
+        method: 'GET',
+        path: '/panel/hub/api/updates/check',
+        summary: 'Read the persisted state, timestamps and errors of the latest unified update check.',
+      },
+      {
+        method: 'POST',
+        path: '/panel/hub/api/updates/check',
+        summary: 'Start an asynchronous unified update check. Poll the corresponding GET endpoint.',
+      },
+      {
+        method: 'GET',
+        path: '/panel/hub/api/updates/inventory',
+        summary: 'Read installed components, OS, kernel, architecture and reboot state.',
+      },
+      {
+        method: 'GET',
+        path: '/panel/hub/api/updates/history',
+        summary: 'Read recent operation metadata from the update journal.',
+      },
+      {
+        method: 'GET',
+        path: '/panel/hub/api/updates/geofiles',
+        summary: 'Read GeoFile versions, sources and last successful update. Set check=true to query upstream.',
+        params: [
+          { name: 'check', in: 'query', type: 'boolean', optional: true },
+        ],
+      },
+      {
+        method: 'GET',
+        path: '/panel/hub/api/updates/component-status',
+        summary: 'Read persistent status of an Xray or GeoFiles update.',
+      },
+      {
+        method: 'GET',
+        path: '/panel/hub/api/updates/core-status',
+        summary: 'Read persistent status of a native Sudoku or MTG operation.',
+      },
+      {
+        method: 'GET',
+        path: '/panel/hub/api/updates/core/:kind',
+        summary: 'List SHA-256-backed candidate releases for mtg or sudoku. Native installation required.',
+        params: [
+          { name: 'kind', in: 'path', type: 'string' },
+        ],
+      },
+      {
+        method: 'GET',
+        path: '/panel/hub/api/updates/system',
+        summary: 'Read native system operation state and available package updates.',
+      },
+      {
+        method: 'POST',
+        path: '/panel/hub/api/updates/component',
+        summary: 'Start an Xray release change or GeoFiles update. JSON component=xray or geofiles; version is a release tag or GeoFile name (empty for all GeoFiles).',
+        params: [
+          { name: 'component', in: 'body (json)', type: 'string' },
+          { name: 'version', in: 'body (json)', type: 'string', optional: true },
+        ],
+      },
+      {
+        method: 'POST',
+        path: '/panel/hub/api/updates/core',
+        summary: 'Start native core installation with a verified repository release. Requires confirmation. Compatibility is checked before replacement.',
+        params: [
+          { name: 'kind', in: 'body (json)', type: 'string' },
+          { name: 'version', in: 'body (json)', type: 'string' },
+          { name: 'confirm', in: 'body (json)', type: 'boolean' },
+        ],
+      },
+      {
+        method: 'POST',
+        path: '/panel/hub/api/updates/system',
+        summary: 'Start native APT or reboot operation. Action is check, security, all, fail2ban or reboot. All actions except check require confirm=true.',
+        params: [
+          { name: 'action', in: 'body (json)', type: 'string' },
+          { name: 'confirm', in: 'body (json)', type: 'boolean', optional: true },
+        ],
+      },
+      {
         method: 'POST',
         path: '/panel/hub/api/sudoku-profiles',
         summary: 'Manage bundled Sudoku profiles through the authenticated Connect Hub integration.',
@@ -1651,6 +1740,15 @@ export const sections: readonly Section[] = [
           },
         ],
         responseSchema: 'ClientPageResponse',
+      },
+      {
+        method: 'GET',
+        path: '/panel/api/clients/ipHistory/:email',
+        summary: 'Read recorded client IP addresses, timestamps and local country/city lookup. Set latest=1 for the latest observation.',
+        params: [
+          { name: 'email', in: 'path', type: 'string' },
+          { name: 'latest', in: 'query', type: 'string', optional: true },
+        ],
       },
       {
         method: 'GET',
