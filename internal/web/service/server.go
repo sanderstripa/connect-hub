@@ -979,6 +979,23 @@ var (
 )
 
 func (s *ServerService) GetXrayVersions() ([]string, error) {
+	releases, err := s.GetXrayReleaseDetails()
+	if err != nil {
+		return nil, err
+	}
+	versions := make([]string, 0, len(releases))
+	for _, release := range releases {
+		versions = append(versions, release.Version)
+	}
+	return versions, nil
+}
+
+type XrayReleaseDetail struct {
+	Version    string `json:"version"`
+	Prerelease bool   `json:"prerelease"`
+}
+
+func (s *ServerService) GetXrayReleaseDetails() ([]XrayReleaseDetail, error) {
 	const bufferSize = 8192
 
 	req, reqErr := http.NewRequestWithContext(context.Background(), http.MethodGet, xrayReleasesURL, nil)
@@ -1014,7 +1031,7 @@ func (s *ServerService) GetXrayVersions() ([]string, error) {
 		return nil, err
 	}
 
-	var versions []string
+	versions := make([]XrayReleaseDetail, 0, len(releases))
 	for _, release := range releases {
 		tagVersion := strings.TrimPrefix(release.TagName, "v")
 		tagParts := strings.Split(tagVersion, ".")
@@ -1030,7 +1047,7 @@ func (s *ServerService) GetXrayVersions() ([]string, error) {
 		}
 
 		if major > 26 || (major == 26 && minor > 6) || (major == 26 && minor == 6 && patch >= 27) {
-			versions = append(versions, release.TagName)
+			versions = append(versions, XrayReleaseDetail{Version: release.TagName, Prerelease: release.Prerelease})
 		}
 	}
 	return versions, nil

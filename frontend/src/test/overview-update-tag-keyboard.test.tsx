@@ -13,7 +13,7 @@ describe('OverviewActionBar update tag', () => {
   it('opens the panel update using the installed version button', () => {
     const onOpenPanelUpdate = vi.fn();
     renderWithProviders(
-      <OverviewActionBar
+      <OverviewActionBar onOpenUpdates={vi.fn()} onOpenSudokuUpdate={vi.fn()} updateCount={0}
         status={new Status()}
         isMobile={false}
         accessLogEnable={false}

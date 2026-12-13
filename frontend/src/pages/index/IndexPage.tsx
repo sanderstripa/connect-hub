@@ -29,14 +29,13 @@ import { mean, peak, useOverviewHistory, type ResourcePoint } from './useOvervie
 import type { OverviewRange } from './OverviewRangeSelect';
 import type { PanelUpdateInfo } from './PanelUpdateModal';
 const JsonEditor = lazy(() => import('@/components/form/JsonEditor'));
-const PanelUpdateModal = lazy(() => import('./PanelUpdateModal'));
+const UpdateCenter = lazy(() => import('./UpdateCenter'));
 const LogModal = lazy(() => import('./LogModal'));
 const BackupModal = lazy(() => import('./BackupModal'));
 const SystemHistoryModal = lazy(() => import('./SystemHistoryModal'));
 const XrayMetricsModal = lazy(() => import('./XrayMetricsModal'));
 const XrayLogModal = lazy(() => import('./XrayLogModal'));
 const AmneziaWGLogModal = lazy(() => import('./AmneziaWGLogModal'));
-const VersionModal = lazy(() => import('./VersionModal'));
 import './IndexPage.css';
 
 function resourceSummary(points: ResourcePoint[], summarize: (values: number[]) => number, digits: number) {
@@ -76,12 +75,11 @@ export default function IndexPage() {
   const [sudokuUptime, setSudokuUptime] = useState<number | null>(null);
   const [logsOpen, setLogsOpen] = useState(false);
   const [backupOpen, setBackupOpen] = useState(false);
-  const [panelUpdateOpen, setPanelUpdateOpen] = useState(false);
+  const [updateTarget, setUpdateTarget] = useState<string | null>(null);
   const [sysHistoryOpen, setSysHistoryOpen] = useState(false);
   const [xrayMetricsOpen, setXrayMetricsOpen] = useState(false);
   const [xrayLogsOpen, setXrayLogsOpen] = useState(false);
   const [amneziawgLogsOpen, setAmneziawgLogsOpen] = useState(false);
-  const [versionOpen, setVersionOpen] = useState(false);
   const [configTextOpen, setConfigTextOpen] = useState(false);
   const [configText, setConfigText] = useState('');
   const [loading, setLoading] = useState(false);
@@ -123,14 +121,6 @@ export default function IndexPage() {
     await HttpUtil.post('/panel/api/server/restartXrayService');
     await refresh();
   }, [refresh]);
-
-  async function handleChannelChange(dev: boolean) {
-    const res = await HttpUtil.post('/panel/api/server/setUpdateChannel', { dev });
-    if (!res?.success) return;
-    setDevChannelEnable(dev);
-    const msg = await HttpUtil.get<PanelUpdateInfo>('/panel/api/server/getPanelUpdateInfo');
-    if (msg?.success && msg.obj) setPanelUpdateInfo(msg.obj);
-  }
 
   async function openConfig() {
     setLoading(true);
@@ -203,8 +193,11 @@ export default function IndexPage() {
                     onOpenBackup={() => setBackupOpen(true)}
                     onOpenSystemHistory={() => setSysHistoryOpen(true)}
                     onOpenXrayMetrics={() => setXrayMetricsOpen(true)}
-                    onOpenPanelUpdate={() => setPanelUpdateOpen(true)}
-                    onOpenVersionSwitch={() => setVersionOpen(true)}
+                    onOpenPanelUpdate={() => setUpdateTarget('panel')}
+                    onOpenSudokuUpdate={() => setUpdateTarget('sudoku')}
+                    onOpenUpdates={() => setUpdateTarget('all')}
+                    updateCount={panelUpdateInfo.updateAvailable ? 1 : 0}
+                    onOpenVersionSwitch={() => setUpdateTarget('xray')}
                     onSudokuUptime={setSudokuUptime}
                   />
 
@@ -321,16 +314,17 @@ export default function IndexPage() {
           </Layout.Content>
         </Layout>
 
-        <LazyMount when={panelUpdateOpen}>
-          <PanelUpdateModal
-            open={panelUpdateOpen}
+        {updateTarget !== null && <LazyMount when={true}>
+          <UpdateCenter
+            target={updateTarget}
+            status={status}
             info={panelUpdateInfo}
             devChannelEnable={devChannelEnable}
-            onChannelChange={handleChannelChange}
-            onClose={() => setPanelUpdateOpen(false)}
+            onInfo={setPanelUpdateInfo}
+            onClose={() => setUpdateTarget(null)}
             onBusy={setBusy}
           />
-        </LazyMount>
+        </LazyMount>}
         <LazyMount when={logsOpen}>
           <LogModal open={logsOpen} onClose={() => setLogsOpen(false)} />
         </LazyMount>
@@ -358,15 +352,6 @@ export default function IndexPage() {
         <LazyMount when={amneziawgLogsOpen}>
           <AmneziaWGLogModal open={amneziawgLogsOpen} onClose={() => setAmneziawgLogsOpen(false)} />
         </LazyMount>
-        <LazyMount when={versionOpen}>
-          <VersionModal
-            open={versionOpen}
-            status={status}
-            onClose={() => setVersionOpen(false)}
-            onBusy={setBusy}
-          />
-        </LazyMount>
-
         <LazyMount when={configTextOpen}>
           <Modal
             open={configTextOpen}

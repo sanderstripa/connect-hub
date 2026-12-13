@@ -31,7 +31,6 @@ describe('panel update modal', () => {
     const onBusy = vi.fn();
     renderWithProviders(
       <PanelUpdateModal
-        open
         info={{
           channel: 'dev',
           currentVersion: 'dev+old',

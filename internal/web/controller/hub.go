@@ -17,6 +17,7 @@ func registerHubRoutes(g *gin.RouterGroup) {
 	api.POST("/migration", manageMigration)
 	api.POST("/storage", manageStorage)
 	api.GET("/sudoku/monitor", sudokuMonitor)
+	api.GET("/updates/inventory", updateInventory)
 	api.GET("/sudoku/releases", sudokuReleases)
 	api.GET("/sudoku/inbounds", func(c *gin.Context) { v, e := (&service.SudokuCompat{}).List(); jsonObj(c, v, e) })
 	api.POST("/sudoku/inbounds", func(c *gin.Context) {

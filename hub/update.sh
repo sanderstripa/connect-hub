@@ -17,20 +17,26 @@ PY
  exit "$result"
 }
 trap finish EXIT
-version=$(python3 /opt/connect-hub/current/hub/release.py amd64 "${XUI_UPDATE_TAG:-}")
+case $(uname -m) in
+ x86_64) arch=amd64 ;;
+ aarch64|arm64) arch=arm64 ;;
+ *) echo 'Unsupported Connect Hub architecture.' >&2; exit 1 ;;
+esac
+version=$(python3 /opt/connect-hub/current/hub/release.py "$arch" "${XUI_UPDATE_TAG:-}")
 base=https://github.com/sanderstripa/connect-hub/releases/download/$version
 temporary_dir=$(mktemp -d /tmp/connect-hub-update.XXXXXXXX);touch "$temporary_dir/.connect-hub-temporary"
-archive=$temporary_dir/connect-hub-linux-amd64.tar.gz
+archive_name=connect-hub-linux-$arch.tar.gz
+archive=$temporary_dir/$archive_name
 curl --fail --location --proto '=https' --proto-redir '=https' --retry 3 --output "$temporary_dir/SHA256SUMS" "$base/SHA256SUMS"
-checksum=$(python3 - "$temporary_dir/SHA256SUMS" <<'PY'
+checksum=$(python3 - "$temporary_dir/SHA256SUMS" "$archive_name" <<'PY'
 import pathlib,re,sys
 entries=[line.split() for line in pathlib.Path(sys.argv[1]).read_text().splitlines()]
-matches=[p[0] for p in entries if len(p)==2 and p[1]=='connect-hub-linux-amd64.tar.gz']
+matches=[p[0] for p in entries if len(p)==2 and p[1]==sys.argv[2]]
 if len(matches)!=1 or not re.fullmatch('[a-f0-9]{64}',matches[0]):raise SystemExit('Invalid release checksum manifest')
 print(matches[0])
 PY
 )
-curl --fail --location --proto '=https' --proto-redir '=https' --retry 3 --output "$archive" "$base/connect-hub-linux-amd64.tar.gz"
+curl --fail --location --proto '=https' --proto-redir '=https' --retry 3 --output "$archive" "$base/$archive_name"
 printf '%s  %s\n' "$checksum" "$archive" | sha256sum --check --status
 tar -xzf "$archive" -C "$temporary_dir" connect-hub/hub/install.sh
 bash "$temporary_dir/connect-hub/hub/install.sh" --package "$archive" --sha256 "$checksum" --update

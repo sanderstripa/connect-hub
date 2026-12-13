@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Alert, Button, Empty, Modal, Spin, Tag } from 'antd';
+import { Alert, Button, Empty, Spin, Tag } from 'antd';
 import { useTranslation } from 'react-i18next';
 import { HttpUtil } from '@/utils';
 import './VersionModal.css';
@@ -12,13 +12,9 @@ type Release = {
   published: string;
   prerelease: boolean;
 };
-export default function SudokuMonitor({ compact = false, onUptimeChange }: { compact?: boolean; onUptimeChange?: (seconds: number | null) => void }) {
+export default function SudokuMonitor({ compact = false, onUptimeChange, onOpenUpdates }: { compact?: boolean; onUptimeChange?: (seconds: number | null) => void; onOpenUpdates: () => void }) {
   const { t } = useTranslation();
   const [state, setState] = useState<State>();
-  const [open, setOpen] = useState(false);
-  const [releases, setReleases] = useState<Release[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState(false);
   useEffect(() => {
     let active = true;
     const refresh = async () => {
@@ -43,6 +39,49 @@ export default function SudokuMonitor({ compact = false, onUptimeChange }: { com
       clearInterval(timer);
     };
   }, [onUptimeChange]);
+  const stateKey =
+    state?.state === 'running'
+      ? 'xrayStatusRunning'
+      : state?.state === 'error'
+        ? 'xrayStatusError'
+        : state
+          ? 'xrayStatusStop'
+          : 'xrayStatusUnknown';
+  const version = state?.version?.replace(compact ? /^core-v?/ : /^core-/, '');
+  return (
+      <span
+        className="ov-state ov-sudoku-state"
+        data-state={state?.state}
+        title={t(`pages.index.${stateKey}`)}
+      >
+        <span aria-label={`Sudoku: ${t(`pages.index.${stateKey}`)}`}>Sudoku</span>
+        <button
+          type="button"
+          className="ov-state-version"
+          onClick={onOpenUpdates}
+          aria-label={t('pages.index.sudokuUpdates')}
+        >
+          {version || t('pages.index.xrayStatusUnknown')}
+        </button>
+      </span>
+    );
+}
+
+export function SudokuUpdateSection({ open }: { open: boolean }) {
+  const { t } = useTranslation();
+  const [state, setState] = useState<State>();
+  const [releases, setReleases] = useState<Release[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(false);
+  const [all, setAll] = useState(false);
+  useEffect(() => {
+    if (!open) return;
+    let active = true;
+    void HttpUtil.get<State>('/panel/hub/api/sudoku/monitor').then(r => {
+      if (active && r.success) setState(r.obj ?? undefined);
+    });
+    return () => { active = false; };
+  }, [open]);
   useEffect(() => {
     if (!open) return;
     let active = true;
@@ -63,42 +102,7 @@ export default function SudokuMonitor({ compact = false, onUptimeChange }: { com
       active = false;
     };
   }, [open]);
-  const stateKey =
-    state?.state === 'running'
-      ? 'xrayStatusRunning'
-      : state?.state === 'error'
-        ? 'xrayStatusError'
-        : state
-          ? 'xrayStatusStop'
-          : 'xrayStatusUnknown';
-  const version = state?.version?.replace(compact ? /^core-v?/ : /^core-/, '');
-  return (
-    <>
-      <span
-        className="ov-state ov-sudoku-state"
-        data-state={state?.state}
-        title={t(`pages.index.${stateKey}`)}
-      >
-        <span aria-label={`Sudoku: ${t(`pages.index.${stateKey}`)}`}>Sudoku</span>
-        <button
-          type="button"
-          className="ov-state-version"
-          onClick={() => {
-            setLoading(true);
-            setError(false);
-            setOpen(true);
-          }}
-          aria-label={t('pages.index.sudokuUpdates')}
-        >
-          {version || t('pages.index.xrayStatusUnknown')}
-        </button>
-      </span>
-      <Modal
-        open={open}
-        title={t('pages.index.sudokuUpdates')}
-        onCancel={() => setOpen(false)}
-        footer={null}
-      >
+  return <section>
         <p>
           {t('pages.index.sudokuInstalled')}: {state?.version || t('pages.index.xrayStatusUnknown')}
         </p>
@@ -109,7 +113,7 @@ export default function SudokuMonitor({ compact = false, onUptimeChange }: { com
             <Empty />
           ) : (
             <div className="version-list">
-              {releases.map((release) => (
+              {(all ? releases : releases.slice(0, 4)).map((release) => (
                 <div className="version-list-item" key={release.version}>
                   <div>
                     <a href={release.url} target="_blank" rel="noopener noreferrer">
@@ -136,7 +140,7 @@ export default function SudokuMonitor({ compact = false, onUptimeChange }: { com
         >
           {t('pages.index.sudokuAllReleases')}
         </Button>
-      </Modal>
-    </>
-  );
+
+    {releases.length > 4 && <Button type="link" onClick={() => setAll(!all)}>{all ? t('pages.index.lessVersions', { defaultValue: 'Fewer versions' }) : t('pages.index.allVersions', { defaultValue: 'All versions' })}</Button>}
+  </section>;
 }

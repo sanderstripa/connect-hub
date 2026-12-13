@@ -54,7 +54,7 @@ test('More groups existing actions, opens no server action by itself and closes 
   const handlers = Object.fromEntries(['onStopXray', 'onRestartXray', 'onOpenLogs', 'onOpenXrayLogs',
     'onOpenAmneziaWGLogs', 'onOpenConfig', 'onOpenBackup', 'onOpenSystemHistory', 'onOpenXrayMetrics',
     'onOpenPanelUpdate', 'onOpenVersionSwitch'].map(key => [key, vi.fn()]));
-  renderWithProviders(<OverviewActionBar status={new Status()} isMobile={false} accessLogEnable
+  renderWithProviders(<OverviewActionBar onOpenUpdates={vi.fn()} onOpenSudokuUpdate={vi.fn()} updateCount={0} status={new Status()} isMobile={false} accessLogEnable
     panelVersion="0.1.0-alpha.8" latestVersion="" updateAvailable={false}
     onStopXray={handlers.onStopXray} onRestartXray={handlers.onRestartXray} onOpenLogs={handlers.onOpenLogs}
     onOpenXrayLogs={handlers.onOpenXrayLogs} onOpenAmneziaWGLogs={handlers.onOpenAmneziaWGLogs}
@@ -76,7 +76,7 @@ test('More groups existing actions, opens no server action by itself and closes 
 
 test('opening update details offers no channel switch and does not update or change settings', () => {
   const post = vi.mocked(HttpUtil.post); post.mockClear();
-  renderWithProviders(<PanelUpdateModal open info={{ currentVersion: '0.1.0-alpha.8', latestVersion: '', updateAvailable: false }}
+  renderWithProviders(<PanelUpdateModal info={{ currentVersion: '0.1.0-alpha.8', latestVersion: '', updateAvailable: false }}
     onClose={vi.fn()} onBusy={vi.fn()} />);
   expect(screen.queryByRole('switch')).toBeNull();
   expect(screen.queryByText('Development channel')).toBeNull();
@@ -85,7 +85,7 @@ test('opening update details offers no channel switch and does not update or cha
 
 test('preserves a previously selected development channel and warns without changing it', () => {
   const post = vi.mocked(HttpUtil.post); post.mockClear();const change = vi.fn();
-  renderWithProviders(<PanelUpdateModal open devChannelEnable onChannelChange={change}
+  renderWithProviders(<PanelUpdateModal devChannelEnable
     info={{ channel: 'dev', currentVersion: 'dev+old', latestVersion: 'dev+new', updateAvailable: true }}
     onClose={vi.fn()} onBusy={vi.fn()} />);
   expect(screen.queryByRole('switch')).toBeNull();
