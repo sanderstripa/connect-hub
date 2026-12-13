@@ -99,3 +99,22 @@ class CoreUpdateTests(unittest.TestCase):
             self.assertEqual(binary.read_bytes(),b'old executable')
             self.assertEqual(json.loads(old_marker.read_text())['version'],'v1.16.1')
             self.assertEqual(json.loads((prefix/'core-update-state.json').read_text())['state'],'failed')
+
+    def test_mtg_management_port_rotation_does_not_hide_client_listener(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            prefix = pathlib.Path(tmp)
+            folder = prefix / 'current' / 'bin' / 'mtproto'
+            folder.mkdir(parents=True)
+            config = folder / 'mtg-1.toml'
+            def snapshot(api_port):
+                config.write_text(f'bind-to = "127.0.0.1:9443"\napi-bind-to = "127.0.0.1:{api_port}"\n[secrets]\n')
+                return '\n'.join(f'LISTEN 0 128 127.0.0.1:{port} 0.0.0.0:* users:(("mtg-linux-amd64",pid=12,fd=7))' for port in [9443,api_port])
+            with patch.object(core_updates, 'PREFIX', prefix), patch.object(core_updates, 'run') as run:
+                run.return_value = snapshot(50001)
+                expected = core_updates.listeners('mtg')
+                self.assertEqual(expected, {'127.0.0.1:9443'})
+                run.return_value = snapshot(50002)
+                core_updates.verify_listeners('mtg', expected)
+                run.return_value = run.return_value.splitlines()[-1]
+                with patch.object(core_updates.time, 'sleep'), self.assertRaisesRegex(RuntimeError, '9443'):
+                    core_updates.verify_listeners('mtg', expected)

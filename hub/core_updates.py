@@ -98,12 +98,27 @@ def health():
 
 
 def listeners(kind):
-    """Snapshot active TCP listeners owned by the selected core."""
+    """Snapshot active client TCP listeners owned by the selected core."""
+    # MTG allocates a fresh private management port for every manager
+    # restart. It is not a client listener and must not be compared to its
+    # old address. Read only the generated top-level API bind setting;
+    # never exclude all loopback listeners (clients may use them too).
+    ephemeral = set()
+    if kind == 'mtg':
+        configs = PREFIX / 'current' / 'bin' / 'mtproto'
+        for config in configs.glob('mtg-*.toml'):
+            if config.is_symlink() or not config.is_file():
+                raise RuntimeError('Invalid managed MTG configuration')
+            top = config.read_text().split('\n[', 1)[0]
+            match = re.search(r'^api-bind-to = "(127\.0\.0\.1:\d+)"$', top, re.MULTILINE)
+            if match:
+                ephemeral.add(match[1])
     result = set()
     for line in run(['/usr/bin/ss', '-H', '-ltnp']).splitlines():
         fields = line.split()
         if len(fields) >= 6 and ('"' + kind + '-linux-' in line or '"' + kind + '"' in line):
-            result.add(fields[3])
+            if fields[3] not in ephemeral:
+                result.add(fields[3])
     return result
 
 
@@ -112,7 +127,7 @@ def verify_listeners(kind, expected):
         if expected <= listeners(kind):
             return
         time.sleep(1)
-    raise RuntimeError('Core did not recover all previously active listeners')
+    raise RuntimeError('Core did not recover all previously active client listeners: ' + ', '.join(sorted(expected - listeners(kind))))
 
 
 def install(kind, tag):
