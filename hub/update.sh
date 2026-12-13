@@ -17,6 +17,14 @@ PY
  exit "$result"
 }
 trap finish EXIT
+# Record the operation before downloading so reopening the panel shows it.
+python3 - "$status" "${XUI_UPDATE_RUN_ID:-}" <<'PENDING'
+import json,os,pathlib,sys
+path=pathlib.Path(sys.argv[1])
+temporary=path.with_suffix('.tmp')
+temporary.write_text(json.dumps(dict(runId=sys.argv[2],state='pending',exitCode=0,finishedAt=0)))
+os.chmod(temporary,0o600);temporary.replace(path)
+PENDING
 case $(uname -m) in
  x86_64) arch=amd64 ;;
  aarch64|arm64) arch=arm64 ;;

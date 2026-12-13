@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Alert, Button, Modal, Tag } from 'antd';
 import { CloudDownloadOutlined } from '@ant-design/icons';
@@ -38,6 +39,19 @@ export default function PanelUpdateSection({
 }: PanelUpdateModalProps) {
   const { t } = useTranslation();
   const [modal, contextHolder] = Modal.useModal();
+  const [job, setJob] = useState<PanelUpdateStatus>();
+  useEffect(() => {
+    let live = true;
+    const poll = async () => {
+      try {
+        const result = await HttpUtil.get<PanelUpdateStatus>('/panel/api/server/getUpdateStatus', undefined, {silent:true,timeout:2000});
+        if (live && result?.success && result.obj?.runId) setJob(result.obj);
+      } catch { /* panel may be restarting */ }
+    };
+    void poll();
+    const timer = setInterval(() => void poll(), 3000);
+    return () => { live = false; clearInterval(timer); };
+  }, []);
 
   const checked = !!info.latestVersion;
   const isDev = info.channel === 'dev';
@@ -117,6 +131,8 @@ export default function PanelUpdateSection({
     <>
       {contextHolder}
       <section>
+        {job?.state === 'pending' && <Alert type="info" title={t('loading')} />}
+        {job?.state === 'failed' && <Alert type="error" title={t('pages.index.panelUpdateFailedTitle')} />}
         {info.updateAvailable && (
           <Alert
             type="warning"
@@ -166,7 +182,7 @@ export default function PanelUpdateSection({
         <div className="actions-row">
           <Button
             type="primary"
-            disabled={!info.updateAvailable}
+            disabled={!info.updateAvailable || job?.state === 'pending'}
             onClick={updatePanel}
             icon={<CloudDownloadOutlined aria-hidden />}
           >

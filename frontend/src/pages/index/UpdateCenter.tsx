@@ -44,7 +44,7 @@ export default function UpdateCenter({ target, status, info, devChannelEnable, o
     } catch { /* HttpUtil reports the error */ }
   }
   const [generation, setGeneration] = useState(0);
-  const [active, setActive] = useState<string[]>(target === 'all' ? ['panel', 'xray', 'sudoku'] : [target]);
+  const [active, setActive] = useState<string[]>(target === 'all' ? [] : [target]);
 
   const loadInventory = useCallback(async () => {
     try {
@@ -105,7 +105,6 @@ export default function UpdateCenter({ target, status, info, devChannelEnable, o
       const result = await HttpUtil.post<NonNullable<typeof checkStatus>>('/panel/hub/api/updates/check');
       if (result.success && result.obj) {
         setCheckStatus(result.obj);
-        setActive(['panel', 'xray', 'sudoku']);
       }
     } finally { setChecking(false); }
   }
@@ -121,15 +120,15 @@ export default function UpdateCenter({ target, status, info, devChannelEnable, o
     {inventoryError && <Alert type="error" title={t('somethingWentWrong')} />}
     <Typography.Title level={5}>{t('pages.index.updateCategoryPanel', { defaultValue: 'Control panel' })}</Typography.Title>
     <Collapse activeKey={active} onChange={keys => setActive(previous => [...previous.filter(key => key !== 'panel'), ...(Array.isArray(keys) ? keys : [keys])])} items={[
-      { key: 'panel', label: 'Connect Hub', children: <PanelUpdateSection info={panelCheckFailed ? { ...info, latestVersion: '', updateAvailable: false } : info} devChannelEnable={devChannelEnable} onClose={onClose} onBusy={onBusy} /> },
+      { key: 'panel', label: <Space wrap><span>Connect Hub</span><Tag>{info.currentVersion || '—'}</Tag>{info.updateAvailable && <Tag color="warning">{info.latestVersion}</Tag>}</Space>, children: <PanelUpdateSection info={panelCheckFailed ? { ...info, latestVersion: '', updateAvailable: false } : info} devChannelEnable={devChannelEnable} onClose={onClose} onBusy={onBusy} /> },
     ]} />
     <Typography.Title level={5}>{t('pages.index.updateCategoryNetwork', { defaultValue: 'Network components' })}</Typography.Title>
     <Collapse activeKey={active} onChange={keys => setActive(previous => [...previous.filter(key => key === 'panel'), ...(Array.isArray(keys) ? keys : [keys])])} items={[
-      { key: 'xray', label: 'Xray Core / GeoFiles / GeoData', children: <XrayUpdateSection key={generation} open={active.includes('xray')} status={status} onClose={onClose} onBusy={onBusy} /> },
-      { key: 'sudoku', label: 'Sudoku Core', children: <SudokuUpdateSection key={generation} open={active.includes('sudoku')} canUpdate={!!inventory?.native} /> },
+      { key: 'xray', label: <Space wrap><span>Xray Core / GeoFiles / GeoData</span><Tag>{status.xray.version || '—'}</Tag></Space>, children: <XrayUpdateSection key={generation} open={active.includes('xray')} status={status} onClose={onClose} onBusy={onBusy} /> },
+      { key: 'sudoku', label: <Space wrap><span>Sudoku Core</span>{inventory?.components.find(c => c.id === 'sudoku')?.version && <Tag>{inventory.components.find(c => c.id === 'sudoku')?.version}</Tag>}</Space>, children: <SudokuUpdateSection key={generation} open={active.includes('sudoku')} canUpdate={!!inventory?.native} /> },
     ]} />
     {inventoryRow('mtg', 'MTG / MTProto')}
-    {inventory?.native && inventory?.components.find(c => c.id === 'mtg')?.installed && <CoreUpdateSection key={'mtg-' + generation} kind="mtg" installed={inventory.components.find(c => c.id === 'mtg')?.version} open={true} />}
+    {inventory?.native && inventory?.components.find(c => c.id === 'mtg')?.installed && <Collapse items={[{key:'mtg-releases',label:'MTG / MTProto — ' + t('pages.index.allVersions'),children:<CoreUpdateSection key={'mtg-' + generation} kind="mtg" installed={inventory.components.find(c => c.id === 'mtg')?.version} open={true} />}]}/>}
     {inventoryRow('nginx', 'nginx')}
     <Typography.Title level={5}>{t('pages.index.updateCategorySecurity', { defaultValue: 'Security' })}</Typography.Title>
     {inventoryRow('fail2ban', 'Fail2ban')}
