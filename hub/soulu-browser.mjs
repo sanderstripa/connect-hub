@@ -50,7 +50,8 @@ try{
    if(route===''){
     assert.equal(await page.getByRole('link',{name:'Overview',exact:true}).count(),1);
     const controls=page.locator('.ov-bar-actions .ant-btn');
-    assert.equal(await controls.count(),4);
+    assert.equal(await controls.count(),5);
+    assert.match(await controls.first().innerText(),/Updates/);
     for(const control of await controls.all()){
      assert.ok((await control.innerText()).trim());
      const style=await control.evaluate(el=>({background:getComputedStyle(el).backgroundImage,shadow:getComputedStyle(el).boxShadow}));
@@ -104,6 +105,23 @@ try{
     }
     await dialog.locator('a[href="https://github.com/sanderstripa/sudoku-ui/releases"]').waitFor();
     await check('sudoku-releases');await dialog.locator('.ant-modal-close').click();
+    // Update Center reuses the dashboard's existing theme and adapts at mobile widths.
+    for(const mode of [false,true]){
+      await page.evaluate(mode=>localStorage.setItem('dark-mode',String(mode)),mode);
+      await page.reload();
+      for(const width of [390,768,1440]){
+        await page.setViewportSize({width,height:900});
+        await page.locator('.ov-action-updates').click();
+        const center=page.getByRole('dialog');
+        await center.getByText('Operating system',{exact:true}).waitFor();
+        const bounds=await center.boundingBox();
+        assert.ok(bounds && bounds.x >= -1 && bounds.x+bounds.width <= width+1, 'Update Center fits viewport');
+        await page.screenshot({path:path.join(cfg.output,`update-center-${mode?'dark':'light'}-${width}.png`)});
+        await center.locator('.ant-modal-close').click();
+      }
+    }
+    await page.setViewportSize({width:1440,height:1000});
+
    }
    if(route==='connections'){
     await navigation();
