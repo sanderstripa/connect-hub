@@ -36,11 +36,16 @@ export default function AboutTab() {
 
   return (
     <Spin aria-live="off" spinning={busy.busy} description={busy.tip}>
-      <Card title="Connect. Hub">
+      <Card title="Connect.Hub">
         <Space orientation="vertical" align="start">
           <span>
-            {t('pages.index.currentPanelVersion')} · {formatPanelVersion(window.X_UI_CUR_VER || '')}
+            Version {formatPanelVersion(window.X_UI_CUR_VER || '')}
           </span>
+          <span>Part of the Connect ecosystem</span>
+          <div>
+            <strong>Connect</strong>
+            <div>Designed by Sander Stripa</div>
+          </div>
           <Button type="primary" loading={checking} onClick={checkForUpdates}>
             {t('pages.index.updatePanel')}
           </Button>

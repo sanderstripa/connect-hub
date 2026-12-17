@@ -474,6 +474,64 @@ export default function AppSidebar({ header = false }: { header?: boolean }) {
     );
   }
 
+  function settingsDrawer() {
+    return (
+      <Drawer
+        placement="left"
+        open={mobileOpen}
+        onClose={() => setMobileOpen(false)}
+        title={settingsItem.title}
+        size="min(320px, 86vw)"
+        rootClassName="mobile-navigation-drawer"
+      >
+        <nav id="mobile-navigation" aria-label={t('menu.navigation')}>
+          <Menu
+            mode="inline"
+            selectedKeys={[selected, pathname]}
+            defaultOpenKeys={[
+              ...(network.active ? [network.key] : []),
+              ...(xray.active ? [xray.key] : []),
+              ...settingsGroups.filter((group) => group.children.some((entry) => entry.key === selected)).map((group) => group.key),
+            ]}
+            items={[
+              ...primarySettings,
+              {
+                key: network.key,
+                label: network.title,
+                icon: network.icon,
+                children: network.children,
+              },
+              { key: xray.key, label: t('menu.networkCores'), icon: xray.icon, children: xray.children },
+              ...settingsGroups,
+              ...standaloneSettings,
+            ]}
+            onClick={({ key }) => openLink(key)}
+          />
+          <div className="mobile-nav-utilities">
+            <button
+              type="button"
+              onClick={() => {
+                setMobileOpen(false);
+                openSearch();
+              }}
+            >
+              <SearchOutlined aria-hidden />
+              {t('commandPalette.title')}
+            </button>
+            <a href={REPO_URL} target="_blank" rel="noopener noreferrer">
+              <GithubOutlined aria-hidden />
+              GitHub
+            </a>
+            <button type="button" onClick={logout}>
+              <LogoutOutlined aria-hidden />
+              {t('logout')}
+            </button>
+          </div>
+        </nav>
+      </Drawer>
+    );
+  }
+
   if (settingsMenu === 'tiles' && settingsActive) {
     const groups = [
       { ...network, label: network.title },
@@ -519,10 +577,23 @@ export default function AppSidebar({ header = false }: { header?: boolean }) {
       );
     }
     const parent = groups.find(({ children }) => children.some(({ key }) => key === selected || key === pathname));
+    if (!isMobile) {
+      return (
+        <nav className="settings-navigation" data-view="tiles" aria-label={settingsItem.title}>
+          <div className="settings-navigation-inner">
+            {back('/settings', settingsItem.title)}
+            {settingsSections()}
+          </div>
+        </nav>
+      );
+    }
     return (
-      <div className="settings-subpage-navigation settings-tile-subpage">
-        {back(parent ? `/settings#menu-${parent.key}` : '/settings', parent?.label ?? settingsItem.title)}
-      </div>
+      <>
+        <div className="settings-subpage-navigation settings-tile-subpage">
+          {back(parent ? `/settings#menu-${parent.key}` : '/settings', parent?.label ?? settingsItem.title)}
+        </div>
+        {settingsDrawer()}
+      </>
     );
   }
 
@@ -534,59 +605,7 @@ export default function AppSidebar({ header = false }: { header?: boolean }) {
             <MobileSettingsNavigationTrigger />
           </div>
         )}
-        <Drawer
-          placement="left"
-          open={mobileOpen}
-          onClose={() => setMobileOpen(false)}
-          title={settingsItem.title}
-          size="min(320px, 86vw)"
-          rootClassName="mobile-navigation-drawer"
-        >
-          <nav id="mobile-navigation" aria-label={t('menu.navigation')}>
-            <Menu
-              mode="inline"
-              selectedKeys={[selected, pathname]}
-              defaultOpenKeys={[
-                ...(network.active ? [network.key] : []),
-                ...(xray.active ? [xray.key] : []),
-                ...settingsGroups.filter((group) => group.children.some((entry) => entry.key === selected)).map((group) => group.key),
-              ]}
-              items={[
-                ...primarySettings,
-                {
-                  key: network.key,
-                  label: network.title,
-                  icon: network.icon,
-                  children: network.children,
-                },
-                { key: xray.key, label: t('menu.networkCores'), icon: xray.icon, children: xray.children },
-                ...settingsGroups,
-                ...standaloneSettings,
-              ]}
-              onClick={({ key }) => openLink(key)}
-            />
-            <div className="mobile-nav-utilities">
-              <button
-                type="button"
-                onClick={() => {
-                  setMobileOpen(false);
-                  openSearch();
-                }}
-              >
-                <SearchOutlined aria-hidden />
-                {t('commandPalette.title')}
-              </button>
-              <a href={REPO_URL} target="_blank" rel="noopener noreferrer">
-                <GithubOutlined aria-hidden />
-                GitHub
-              </a>
-              <button type="button" onClick={logout}>
-                <LogoutOutlined aria-hidden />
-                {t('logout')}
-              </button>
-            </div>
-          </nav>
-        </Drawer>
+        {settingsDrawer()}
       </>
     );
   if (!settingsActive) return null;

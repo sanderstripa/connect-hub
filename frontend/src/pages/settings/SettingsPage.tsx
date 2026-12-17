@@ -239,7 +239,7 @@ export default function SettingsPage() {
 
         <Layout className="content-shell">
           <Layout.Content id="content-layout" className="content-area">
-            {isMobile && settingsMenu === 'list' && <MobileSettingsNavigationTrigger />}
+            {isMobile && !tileIndex && <MobileSettingsNavigationTrigger />}
             {tileIndex ? (
               <AppSidebar />
             ) : activeSlug === 'about' ? (

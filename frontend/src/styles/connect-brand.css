@@ -259,3 +259,15 @@ body .client-status.is-depleted {
 }
 .client-status-dot.is-expiring { background: var(--status-warning); }
 .client-status-dot.is-depleted { background: var(--status-error); }
+
+.ant-modal .ant-modal-close {
+  border-radius: 50%;
+  background: #d32f2f;
+  color: #fff;
+}
+
+.ant-modal .ant-modal-close:hover,
+.ant-modal .ant-modal-close:focus-visible {
+  background: #b71c1c;
+  color: #fff;
+}
