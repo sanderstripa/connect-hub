@@ -87,8 +87,8 @@ it('restores independent settings and keeps Connect Labs accessible in both desk
     fireEvent.click(screen.getByRole('radio', { name: 'Tiles' }));
     fireEvent.click(screen.getByRole('radio', { name: /Sand Dollar/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Appearance' }));
-    expect(settings.isConnected).toBe(false);
-    expect(screen.queryByRole('link', { name: 'Connect Labs' })).toBeNull();
+    expect(screen.getByRole('navigation', { name: 'Settings' }).getAttribute('data-view')).toBe('tiles');
+    expect(screen.getByRole('link', { name: 'Connect Labs' }).getAttribute('href')).toBe('/hub');
     fireEvent.click(screen.getByRole('link', { name: 'Settings index' }));
     expect(screen.getByRole('navigation', { name: 'Settings' }).className).toBe('settings-tile-page');
     expect(screen.getByRole('link', { name: 'Connect Labs' }).getAttribute('href')).toBe('/hub');
