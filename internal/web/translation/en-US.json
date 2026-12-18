@@ -409,6 +409,7 @@
       "updateSystemCount": "System updates",
       "updateSecurityCount": "Security updates",
       "updatePackageDetails": "Detailed package list",
+      "updateNativeRequired": "Native Connect Hub installation required",
       "updateCategoryPanel": "Control panel",
       "updateCategoryNetwork": "Network components",
       "updateCategorySecurity": "Security",
