@@ -415,7 +415,8 @@ try{
     await page.mouse.move(x,y);await page.mouse.down();await page.mouse.move(x-active.width,y,{steps:8});await page.mouse.up();
     await page.waitForURL(url=>url.pathname.replace(/\/$/,'')===new URL(cfg.url+'panel/').pathname.replace(/\/$/,''));
     if(width===390) {
-     await page.locator('.ov-versions').waitFor();
+     await page.locator('.ov-dashboard-grid').waitFor();
+     assert.equal(await page.locator('.ov-versions').count(),0);
      const touch=await page.context().newCDPSession(page);
      async function swipe(dx,dy) {
       const b=await headerNav.locator('[aria-current="page"]').boundingBox();
