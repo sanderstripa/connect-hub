@@ -92,18 +92,23 @@ try{
     const monitor=await page.evaluate(async url=>(await(await fetch(url+'panel/hub/api/sudoku/monitor')).json()),cfg.url);
     assert.equal(monitor.success,true);assert.equal(monitor.obj.state,'running');assert.equal(monitor.obj.version,'core-v0.7.1');assert.ok(Number.isInteger(monitor.obj.uptime)&&monitor.obj.uptime>=0);
     await page.getByTestId('sudoku-uptime').locator('.ov-strip-value').waitFor();
-    const releasesResponse=page.waitForResponse(r=>r.url().endsWith('/panel/hub/api/sudoku/releases'));
-    await page.getByRole('button',{name:'Sudoku updates',exact:true}).click();
+    assert.equal(await page.locator('.ov-state-version').count(),0);
+    const inventoryResponse=page.waitForResponse(r=>r.url().endsWith('/panel/hub/api/updates/inventory'));
+    await page.locator('.ov-action-updates').click();
     const dialog=page.getByRole('dialog');await dialog.waitFor();
-    const releases=await(await releasesResponse).json();
-    if(releases.success){
-     const installed=releases.obj.find(entry=>entry.version===monitor.obj.version);
-     if(installed) await dialog.getByRole('link',{name:installed.name||installed.version,exact:true}).waitFor();
-    }else{
-     await dialog.locator('.ant-alert-error').waitFor();
-     console.log('Sudoku release feed unavailable; verified the actual error state');
-    }
-    await dialog.locator('a[href="https://github.com/sanderstripa/sudoku-ui/releases"]').waitFor();
+    const inventory=await(await inventoryResponse).json();
+    assert.equal(inventory.success,true);
+    const adapted=inventory.obj.components.find(entry=>entry.id==='sudoku');
+    const original=inventory.obj.components.find(entry=>entry.id==='sudoku-original');
+    assert.equal(adapted.installed,true);assert.equal(adapted.version,monitor.obj.version);
+    assert.equal(original.installed,false);
+    await dialog.getByText('Sudoku Connect',{exact:true}).waitFor();
+    assert.equal(await dialog.getByText('Sudoku',{exact:true}).count(),1);
+    const adaptedRow=dialog.locator('.uc-name').filter({has:page.getByText('Sudoku Connect',{exact:true})});
+    await adaptedRow.getByText(monitor.obj.version,{exact:true}).waitFor();
+    await adaptedRow.click();
+    assert.equal(await dialog.locator('a[href*="github.com"]').count(),0);
+    assert.equal(await dialog.getByText('All versions',{exact:true}).count(),0);
     await check('sudoku-releases');await dialog.locator('.ant-modal-close').click();
 
    }
