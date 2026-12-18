@@ -8,18 +8,18 @@ import { renderWithProviders } from './test-utils';
 
 const noop = () => {};
 
-// The version remains a native keyboard-accessible button when an update is available.
+// The dashboard exposes one keyboard-accessible update entry point.
 describe('OverviewActionBar update tag', () => {
-  it('opens the panel update using the installed version button', () => {
+  it('only opens updates through the shared button', () => {
     const onOpenPanelUpdate = vi.fn();
+    const onOpenUpdates = vi.fn();
     renderWithProviders(
-      <OverviewActionBar onOpenUpdates={vi.fn()} onOpenSudokuUpdate={vi.fn()} updateCount={0}
+      <OverviewActionBar
+        onOpenUpdates={onOpenUpdates}
+        updateCount={0}
         status={new Status()}
         isMobile={false}
         accessLogEnable={false}
-        panelVersion="v3.10.1"
-        latestVersion="v3.10.2"
-        updateAvailable
         onStopXray={noop}
         onRestartXray={noop}
         onOpenLogs={noop}
@@ -29,16 +29,13 @@ describe('OverviewActionBar update tag', () => {
         onOpenBackup={noop}
         onOpenSystemHistory={noop}
         onOpenXrayMetrics={noop}
-        onOpenPanelUpdate={onOpenPanelUpdate}
-        onOpenVersionSwitch={noop}
       />,
     );
 
-    const tag = screen.getByRole('button', { name: /3\.10\.1/ });
-    expect(tag.tabIndex).toBe(0);
-    expect(tag.tagName).toBe('BUTTON');
-    fireEvent.click(tag);
-
-    expect(onOpenPanelUpdate).toHaveBeenCalledOnce();
+    expect(screen.queryByRole('button', { name: /3\.10\.1/ })).toBeNull();
+    const button = screen.getByRole('button', { name: 'Updates' });
+    fireEvent.click(button);
+    expect(onOpenUpdates).toHaveBeenCalledOnce();
+    expect(onOpenPanelUpdate).not.toHaveBeenCalled();
   });
 });

@@ -9,11 +9,12 @@ try {
  await page.locator('input[autocomplete="current-password"]').fill(cfg.password);
  await page.locator('button[type="submit"]').click();
  await page.waitForURL('**/panel/');
- const tag=page.locator('.ov-update-tag');
+ const tag=page.locator('.ov-action-updates');
  await tag.waitFor({state:'visible',timeout:30000});
  await tag.click();
  const modal=page.getByRole('dialog');
- await modal.locator('.actions-row button').click();
+ await modal.getByText('Connect Hub',{exact:true}).click();
+ await modal.locator('.actions-row button').click({timeout:30000});
  const response=page.waitForResponse(r=>r.request().method()==='POST'&&new URL(r.url()).pathname.endsWith('/server/updatePanel'));
  await page.locator('.ant-modal-confirm-btns .ant-btn-primary').click();
  const result=await (await response).json();

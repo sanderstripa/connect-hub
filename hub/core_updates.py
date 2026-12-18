@@ -18,7 +18,7 @@ import fcntl
 
 PREFIX = pathlib.Path('/opt/connect-hub')
 DATA = pathlib.Path('/etc/connect-hub')
-REPOS = {'sudoku': 'sanderstripa/sudoku-ui', 'mtg': 'MHSanaei/mtg-multi'}
+REPOS = {'sudoku': 'sanderstripa/sudoku-ui', 'sudoku-original': 'SUDOKU-ASCII/sudoku', 'mtg': 'MHSanaei/mtg-multi'}
 ARCH = {'x86_64': 'amd64', 'aarch64': 'arm64'}.get(os.uname().machine)
 TAG = re.compile(r'(?:core-)?v\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?')
 DIGEST = re.compile(r'sha256:([0-9a-f]{64})')
@@ -38,7 +38,7 @@ def catalog(kind):
         tag = release.get('tag_name', '')
         if release.get('draft') or not TAG.fullmatch(tag) or (kind == 'sudoku') != tag.startswith('core-'):
             continue
-        name = f'sudoku-core-linux-{ARCH}.tar.gz' if kind == 'sudoku' else f'mtg-multi-{tag[1:]}-linux-{ARCH}.tar.gz'
+        name = (f'sudoku-core-linux-{ARCH}.tar.gz' if kind == 'sudoku' else f'sudoku-linux-{ARCH}.tar.gz' if kind == 'sudoku-original' else f'mtg-multi-{tag[1:]}-linux-{ARCH}.tar.gz')
         expected = f'https://github.com/{repo}/releases/download/{tag}/{name}'
         for asset in release.get('assets', []):
             match = DIGEST.fullmatch(asset.get('digest') or '')
@@ -55,7 +55,7 @@ def validate_elf(path, arch):
 
 
 def extract(archive, candidate, kind):
-    expected = 'sudoku' if kind == 'sudoku' else 'mtg-multi'
+    expected = 'sudoku' if kind.startswith('sudoku') else 'mtg-multi'
     with tarfile.open(archive, 'r:gz') as tar:
         members = [m for m in tar.getmembers() if m.isfile() and pathlib.PurePosixPath(m.name).name == expected]
         if len(members) != 1 or members[0].size > MAX_ARCHIVE:
@@ -136,7 +136,8 @@ def install(kind, tag):
     active = (PREFIX / 'current').resolve(strict=True)
     if active.parent != PREFIX / 'releases':
         raise RuntimeError('Invalid managed release path')
-    binary = active / 'bin' / f'{kind}-linux-{ARCH}'
+    binary_kind = 'sudoku' if kind.startswith('sudoku') else kind
+    binary = active / 'bin' / f'{binary_kind}-linux-{ARCH}'
     if not binary.is_file() or binary.is_symlink():
         raise RuntimeError('Core is absent or unmanaged')
     state = {'state': 'running', 'component': kind, 'version': tag, 'startedAt': int(time.time())}
@@ -144,6 +145,21 @@ def install(kind, tag):
         publish(state)
         try:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            if binary_kind == 'sudoku':
+                # Never replace the other variant, even through a direct API request.
+                marker = binary.with_name('sudoku.independent.json')
+                if marker.is_file():
+                    identity = json.loads(marker.read_text())
+                    installed = identity.get('version', '')
+                    if identity.get('sha256') != hashlib.sha256(binary.read_bytes()).hexdigest():
+                        raise RuntimeError('Sudoku identity checksum mismatch')
+                else:
+                    source = json.loads((active / 'BUILD.json').read_text())['dependencies']['sudoku'][ARCH]['url']
+                    installed = source.split('/download/')[1].split('/')[0]
+                    if not source.startswith('https://github.com/' + REPOS[kind] + '/'):
+                        raise RuntimeError('Unknown Sudoku release provenance')
+                if not TAG.fullmatch(installed) or (kind == 'sudoku') != installed.startswith('core-'):
+                    raise RuntimeError('Installed Sudoku variant does not match requested variant')
             release = next((r for r in catalog(kind) if r['version'] == tag), None)
             if not release:
                 raise RuntimeError('Release has no verified compatible artifact')
@@ -177,7 +193,7 @@ def install(kind, tag):
                         probe_config.chmod(0o600)
                         os.chown(probe_config, account.pw_uid, account.pw_gid)
                         run(['/usr/sbin/runuser', '-u', 'connect-hub', '--', str(candidate), 'access', str(probe_config)])
-                else:
+                elif kind == 'sudoku':
                     # The upstream compatibility client is not sufficient. A
                     # candidate must pass the actual Connect Hub native-listen and
                     # access-control probe in a private network namespace.
@@ -185,16 +201,16 @@ def install(kind, tag):
                 digest = hashlib.sha256(candidate.read_bytes()).hexdigest()
                 if digest == hashlib.sha256(binary.read_bytes()).hexdigest():
                     raise RuntimeError('This core is already installed')
-                marker = binary.with_name(kind + '.independent.json')
+                marker = binary.with_name(binary_kind + '.independent.json')
                 checksum = binary.with_name('sudoku.sha256')
-                backups = {file: file.read_bytes() if file.is_file() else None for file in [marker] + ([checksum] if kind == 'sudoku' else [])}
+                backups = {file: file.read_bytes() if file.is_file() else None for file in [marker] + ([checksum] if binary_kind == 'sudoku' else [])}
                 # Retain a recovery copy outside the temporary download directory,
                 # including when a subsequent rollback or service restart fails.
                 recovery = PREFIX / 'backups' / ('core-' + kind + '-' + str(time.time_ns()))
                 recovery.mkdir(parents=True, mode=0o700)
                 (recovery / ".connect-hub-core-backup").touch()
                 backup = directory / 'previous'
-                expected_listeners = listeners(kind)
+                expected_listeners = listeners(binary_kind)
                 shutil.copy2(binary, backup)
                 shutil.copy2(binary, recovery / binary.name)
                 for source, content in backups.items():
@@ -205,12 +221,12 @@ def install(kind, tag):
                     run(['/usr/bin/systemctl', 'stop', 'connect-hub'])
                     os.chown(candidate, owner.st_uid, owner.st_gid)
                     candidate.replace(binary)
-                    if kind == 'sudoku':
+                    if binary_kind == 'sudoku':
                         checksum.write_text(digest)
                     marker.write_text(json.dumps({'version': tag, 'sha256': digest}))
                     run(['/usr/bin/systemctl', 'start', 'connect-hub'])
                     health()
-                    verify_listeners(kind, expected_listeners)
+                    verify_listeners(binary_kind, expected_listeners)
                 except Exception:
                     subprocess.run(['/usr/bin/systemctl', 'stop', 'connect-hub'], check=False)
                     backup.replace(binary)
@@ -222,7 +238,7 @@ def install(kind, tag):
                             file.write_bytes(content)
                     run(['/usr/bin/systemctl', 'start', 'connect-hub'])
                     health()
-                    verify_listeners(kind, expected_listeners)
+                    verify_listeners(binary_kind, expected_listeners)
                     raise
             owned = sorted((p for p in (PREFIX / 'backups').glob('core-' + kind + '-*')
                             if p.is_dir() and not p.is_symlink() and (p / '.connect-hub-core-backup').is_file()),

@@ -8,6 +8,25 @@ from unittest.mock import patch
 import core_updates
 
 class CoreUpdateTests(unittest.TestCase):
+    def test_original_update_cannot_replace_connect_variant(self):
+        import json
+        with tempfile.TemporaryDirectory() as tmp:
+            prefix = pathlib.Path(tmp) / 'prefix'
+            data = pathlib.Path(tmp) / 'data'
+            data.mkdir()
+            (data / '.connect-hub-owned').touch()
+            target = prefix / 'releases' / 'rev'
+            binary = target / 'bin' / 'sudoku-linux-amd64'
+            binary.parent.mkdir(parents=True)
+            binary.write_bytes(b'current binary')
+            (prefix / 'current').symlink_to(target)
+            (target / 'BUILD.json').write_text(json.dumps({'dependencies': {'sudoku': {'amd64': {'url': 'https://github.com/sanderstripa/sudoku-ui/releases/download/core-v0.7.1/sudoku-core-linux-amd64.tar.gz'}}}}))
+            with patch.object(core_updates, 'PREFIX', prefix), patch.object(core_updates, 'DATA', data), patch.object(core_updates, 'ARCH', 'amd64'), patch.object(core_updates.os, 'geteuid', return_value=0), patch.object(core_updates, 'catalog') as catalog:
+                self.assertEqual(core_updates.install('sudoku-original', 'v0.5.2-2'), 1)
+                catalog.assert_not_called()
+            self.assertEqual(binary.read_bytes(), b'current binary')
+            self.assertRegex(json.loads((prefix/'core-update-state.json').read_text())['error'], 'variant|provenance')
+
     def test_elf_machine(self):
         with tempfile.TemporaryDirectory() as tmp:
             binary = pathlib.Path(tmp) / 'binary'

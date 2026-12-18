@@ -95,7 +95,8 @@ export default function SettingsPage() {
   const [alertVisible, setAlertVisible] = useState(true);
   const location = useLocation();
   const slug = location.hash.replace(/^#/, '');
-  const tileIndex = settingsMenu === 'tiles' && (!slug || slug.startsWith('menu-'));
+  const tileIndex = settingsMenu === 'tiles' && !slug;
+  const tileGroup = settingsMenu === 'tiles' && slug.startsWith('menu-');
   const activeSlug = tabSlugs.includes(slug) ? slug : 'general';
 
   async function onSave() {
@@ -222,7 +223,9 @@ export default function SettingsPage() {
         return (
           <GeneralTab
             key={activeSlug}
-            section={activeSlug === 'ldap' || activeSlug === 'external-traffic' ? activeSlug : 'general'}
+            section={
+              activeSlug === 'ldap' || activeSlug === 'external-traffic' ? activeSlug : 'general'
+            }
             allSetting={allSetting}
             updateSetting={updateSetting}
           />
@@ -240,8 +243,8 @@ export default function SettingsPage() {
         <Layout className="content-shell">
           <Layout.Content id="content-layout" className="content-area">
             {isMobile && !tileIndex && <MobileSettingsNavigationTrigger />}
-            {tileIndex ? (
-              <AppSidebar />
+            {tileIndex || tileGroup ? (
+              <AppSidebar groupContent={tileGroup} />
             ) : activeSlug === 'about' ? (
               <AboutTab />
             ) : activeSlug === 'storage' ? (
@@ -290,11 +293,7 @@ export default function SettingsPage() {
                           <Button type="primary" disabled={saveDisabled} onClick={onSave}>
                             {t('pages.settings.save')}
                           </Button>
-                          <Button
-                            danger
-                            disabled={!saveDisabled}
-                            onClick={restartPanel}
-                          >
+                          <Button danger disabled={!saveDisabled} onClick={restartPanel}>
                             {t('pages.settings.restartPanel')}
                           </Button>
                         </Space>

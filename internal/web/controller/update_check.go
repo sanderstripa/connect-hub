@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
+	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -63,7 +65,6 @@ func updateCheckStatus(c *gin.Context) {
 	}
 	if err == nil && state.State == "running" && !updateCheckRunning {
 		state.State = "failed"
-		state.FinishedAt = time.Now().Unix()
 		state.Errors = map[string]string{"check": "Interrupted by panel restart"}
 		_ = writeUpdateCheck(state)
 	}
@@ -77,6 +78,12 @@ func startUpdateCheck(c *gin.Context) {
 		return
 	}
 	state := updateCheckState{State: "running", StartedAt: time.Now().Unix(), Errors: map[string]string{}}
+	if raw, err := os.ReadFile(updateCheckFile()); err == nil {
+		var previous updateCheckState
+		if json.Unmarshal(raw, &previous) == nil {
+			state.FinishedAt = previous.FinishedAt
+		}
+	}
 	if err := writeUpdateCheck(state); err != nil {
 		updateCheckMu.Unlock()
 		jsonObj(c, nil, err)
@@ -98,9 +105,32 @@ func startUpdateCheck(c *gin.Context) {
 				state.Errors[row.File] = row.Error
 			}
 		}
+		for id, url := range map[string]string{
+			"original": "https://api.github.com/repos/SUDOKU-ASCII/sudoku/releases/latest",
+			"acme":     "https://api.github.com/repos/acmesh-official/acme.sh/releases/latest",
+		} {
+			resp, err := (&http.Client{Timeout: 15 * time.Second}).Get(url)
+			if err == nil {
+				var release struct {
+					Tag string `json:"tag_name"`
+				}
+				if resp.StatusCode != http.StatusOK {
+					err = fmt.Errorf("HTTP %d", resp.StatusCode)
+				} else {
+					err = json.NewDecoder(io.LimitReader(resp.Body, 2<<20)).Decode(&release)
+					if err == nil && release.Tag == "" {
+						err = fmt.Errorf("missing release tag")
+					}
+				}
+				resp.Body.Close()
+			}
+			if err != nil {
+				state.Errors[id] = err.Error()
+			}
+		}
 		if os.Getenv("CONNECT_HUB_NATIVE_INSTALL") == "1" {
 			if helper, err := coreUpdateHelper(); err == nil {
-				for _, kind := range []string{"sudoku", "mtg"} {
+				for _, kind := range []string{"sudoku", "sudoku-original", "mtg"} {
 					ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
 					if err := exec.CommandContext(ctx, "/usr/bin/python3", "-I", helper, "catalog", kind).Run(); err != nil {
 						state.Errors[kind] = err.Error()

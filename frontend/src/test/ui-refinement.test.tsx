@@ -13,8 +13,15 @@ vi.mock('@/api/queries/useAllSettings', () => ({ useAllSettings: () => ({ allSet
 
 test('Connections replaces separate Inbounds and Clients navigation', async () => {
   localStorage.setItem('sidebar-pinned', 'true');
-  function Location() { return <output data-testid="current-route">{useLocation().pathname}</output>; }
-  const view = renderWithProviders(<MemoryRouter initialEntries={['/']}><AppHeader /><Location /></MemoryRouter>);
+  function Location() {
+    return <output data-testid="current-route">{useLocation().pathname}</output>;
+  }
+  const view = renderWithProviders(
+    <MemoryRouter initialEntries={['/']}>
+      <AppHeader />
+      <Location />
+    </MemoryRouter>,
+  );
   await act(async () => {});
   const item = screen.getByRole('link', { name: 'Connections' });
   expect(screen.queryByRole('link', { name: 'Inbounds' })).toBeNull();
@@ -51,22 +58,49 @@ test('selects Settings and opens Network when a network page is loaded directly'
 });
 
 test('More groups existing actions, opens no server action by itself and closes with Escape', async () => {
-  const handlers = Object.fromEntries(['onStopXray', 'onRestartXray', 'onOpenLogs', 'onOpenXrayLogs',
-    'onOpenAmneziaWGLogs', 'onOpenConfig', 'onOpenBackup', 'onOpenSystemHistory', 'onOpenXrayMetrics',
-    'onOpenPanelUpdate', 'onOpenVersionSwitch'].map(key => [key, vi.fn()]));
-  renderWithProviders(<OverviewActionBar onOpenUpdates={vi.fn()} onOpenSudokuUpdate={vi.fn()} updateCount={0} status={new Status()} isMobile={false} accessLogEnable
-    panelVersion="0.1.0-alpha.8" latestVersion="" updateAvailable={false}
-    onStopXray={handlers.onStopXray} onRestartXray={handlers.onRestartXray} onOpenLogs={handlers.onOpenLogs}
-    onOpenXrayLogs={handlers.onOpenXrayLogs} onOpenAmneziaWGLogs={handlers.onOpenAmneziaWGLogs}
-    onOpenConfig={handlers.onOpenConfig} onOpenBackup={handlers.onOpenBackup}
-    onOpenSystemHistory={handlers.onOpenSystemHistory} onOpenXrayMetrics={handlers.onOpenXrayMetrics}
-    onOpenPanelUpdate={handlers.onOpenPanelUpdate} onOpenVersionSwitch={handlers.onOpenVersionSwitch} />);
+  const handlers = Object.fromEntries(
+    [
+      'onStopXray',
+      'onRestartXray',
+      'onOpenLogs',
+      'onOpenXrayLogs',
+      'onOpenAmneziaWGLogs',
+      'onOpenConfig',
+      'onOpenBackup',
+      'onOpenSystemHistory',
+      'onOpenXrayMetrics',
+      'onOpenPanelUpdate',
+      'onOpenVersionSwitch',
+    ].map((key) => [key, vi.fn()]),
+  );
+  renderWithProviders(
+    <OverviewActionBar
+      onOpenUpdates={vi.fn()}
+      updateCount={0}
+      status={new Status()}
+      isMobile={false}
+      accessLogEnable
+      onStopXray={handlers.onStopXray}
+      onRestartXray={handlers.onRestartXray}
+      onOpenLogs={handlers.onOpenLogs}
+      onOpenXrayLogs={handlers.onOpenXrayLogs}
+      onOpenAmneziaWGLogs={handlers.onOpenAmneziaWGLogs}
+      onOpenConfig={handlers.onOpenConfig}
+      onOpenBackup={handlers.onOpenBackup}
+      onOpenSystemHistory={handlers.onOpenSystemHistory}
+      onOpenXrayMetrics={handlers.onOpenXrayMetrics}
+    />,
+  );
   fireEvent.click(screen.getByRole('button', { name: 'More' }));
   expect(await screen.findByText('Maintenance')).not.toBeNull();
   expect(screen.getByText('Diagnostics')).not.toBeNull();
-  expect(Object.values(handlers).every(fn => fn.mock.calls.length === 0)).toBe(true);
+  expect(Object.values(handlers).every((fn) => fn.mock.calls.length === 0)).toBe(true);
   fireEvent.keyDown(document, { key: 'Escape' });
-  await waitFor(() => expect(screen.getByRole('button', { name: 'More' }).getAttribute('aria-expanded')).toBe('false'));
+  await waitFor(() =>
+    expect(screen.getByRole('button', { name: 'More' }).getAttribute('aria-expanded')).toBe(
+      'false',
+    ),
+  );
   fireEvent.click(screen.getByRole('button', { name: 'More' }));
   fireEvent.click(await screen.findByRole('menuitem', { name: /Config/ }));
   expect(handlers.onOpenConfig).toHaveBeenCalledOnce();
@@ -75,20 +109,39 @@ test('More groups existing actions, opens no server action by itself and closes 
 });
 
 test('opening update details offers no channel switch and does not update or change settings', () => {
-  const post = vi.mocked(HttpUtil.post); post.mockClear();
-  renderWithProviders(<PanelUpdateModal info={{ currentVersion: '0.1.0-alpha.8', latestVersion: '', updateAvailable: false }}
-    onClose={vi.fn()} onBusy={vi.fn()} />);
+  const post = vi.mocked(HttpUtil.post);
+  post.mockClear();
+  renderWithProviders(
+    <PanelUpdateModal
+      info={{ currentVersion: '0.1.0-alpha.8', latestVersion: '', updateAvailable: false }}
+      onClose={vi.fn()}
+      onBusy={vi.fn()}
+    />,
+  );
   expect(screen.queryByRole('switch')).toBeNull();
   expect(screen.queryByText('Development channel')).toBeNull();
   expect(post).not.toHaveBeenCalled();
 });
 
 test('preserves a previously selected development channel and warns without changing it', () => {
-  const post = vi.mocked(HttpUtil.post); post.mockClear();const change = vi.fn();
-  renderWithProviders(<PanelUpdateModal devChannelEnable
-    info={{ channel: 'dev', currentVersion: 'dev+old', latestVersion: 'dev+new', updateAvailable: true }}
-    onClose={vi.fn()} onBusy={vi.fn()} />);
+  const post = vi.mocked(HttpUtil.post);
+  post.mockClear();
+  const change = vi.fn();
+  renderWithProviders(
+    <PanelUpdateModal
+      devChannelEnable
+      info={{
+        channel: 'dev',
+        currentVersion: 'dev+old',
+        latestVersion: 'dev+new',
+        updateAvailable: true,
+      }}
+      onClose={vi.fn()}
+      onBusy={vi.fn()}
+    />,
+  );
   expect(screen.queryByRole('switch')).toBeNull();
   expect(screen.getByText(/Dev builds track every commit/)).not.toBeNull();
-  expect(change).not.toHaveBeenCalled();expect(post).not.toHaveBeenCalled();
+  expect(change).not.toHaveBeenCalled();
+  expect(post).not.toHaveBeenCalled();
 });

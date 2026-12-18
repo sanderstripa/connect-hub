@@ -48,7 +48,7 @@ import { MobileSettingsNavigationTrigger, useMobileNavigation } from './MobileNa
 type NavigationEntry = { key: string; label: React.ReactNode; icon: React.ReactNode };
 const REPO_URL = 'https://github.com/sanderstripa/connect-hub';
 
-export default function AppSidebar({ header = false }: { header?: boolean }) {
+export default function AppSidebar({ header = false, groupContent = false }: { header?: boolean; groupContent?: boolean }) {
   const { t } = useTranslation();
   const { isMobile } = useMediaQuery();
   const { isDark, setMode, settingsMenu } = useTheme();
@@ -536,31 +536,45 @@ export default function AppSidebar({ header = false }: { header?: boolean }) {
     const groups = [
       { ...network, label: network.title },
       { ...xray, label: t('menu.networkCores') },
-      ...settingsGroups.map((entry) => entry.key === 'subscriptions'
-        ? { ...entry, label: t('menu.settingsSubscriptionTile', { defaultValue: 'Subscription' }) }
-        : entry),
+      ...settingsGroups.map((entry) =>
+        entry.key === 'subscriptions'
+          ? {
+              ...entry,
+              label: t('menu.settingsSubscriptionTile', { defaultValue: 'Subscription' }),
+            }
+          : entry,
+      ),
     ];
-    const group = pathname === '/settings'
-      ? groups.find(({ key }) => hash === `#menu-${key}`)
-      : undefined;
+    const group =
+      pathname === '/settings' ? groups.find(({ key }) => hash === `#menu-${key}`) : undefined;
     const back = (to: string, label: React.ReactNode) => (
       <Link className="settings-tile-back" to={to}>
         <ArrowLeftOutlined aria-hidden />
         <span>{label}</span>
       </Link>
     );
-    if (pathname === '/settings' && (!hash || hash.startsWith('#menu-'))) {
-      const tiles = group?.children ?? [
-        { ...entries['/settings#general'], label: t('menu.settingsPanelTile', { defaultValue: 'Panel' }) },
-        entries['/settings#appearance'],
-        { ...entries['/settings#security'], icon: <UserOutlined aria-hidden />, label: t('menu.settingsAccountTile', { defaultValue: 'Account' }) },
-        entries['/settings#ssh-security'],
-        entries['/settings#migration'],
-        ...groups.map(({ key, label, icon }) => ({
-          key: `/settings#menu-${key}`, label, icon,
-        })),
-        ...standaloneSettings,
-      ];
+    const mainTiles = [
+      {
+        ...entries['/settings#general'],
+        label: t('menu.settingsPanelTile', { defaultValue: 'Panel' }),
+      },
+      entries['/settings#appearance'],
+      {
+        ...entries['/settings#security'],
+        icon: <UserOutlined aria-hidden />,
+        label: t('menu.settingsAccountTile', { defaultValue: 'Account' }),
+      },
+      entries['/settings#ssh-security'],
+      entries['/settings#migration'],
+      ...groups.map(({ key, label, icon }) => ({
+        key: `/settings#menu-${key}`,
+        label,
+        icon,
+      })),
+      ...standaloneSettings,
+    ];
+    if (pathname === '/settings' && (!hash || (group && groupContent))) {
+      const tiles = group?.children ?? mainTiles;
       return (
         <nav className="settings-tile-page" aria-label={settingsItem.title}>
           {group && back('/settings', settingsItem.title)}
@@ -576,13 +590,40 @@ export default function AppSidebar({ header = false }: { header?: boolean }) {
         </nav>
       );
     }
-    const parent = groups.find(({ children }) => children.some(({ key }) => key === selected || key === pathname));
+    const parent =
+      group ??
+      groups.find(({ children }) =>
+        children.some(({ key }) => key === selected || key === pathname),
+      );
+    const activeTile = parent ? `/settings#menu-${parent.key}` : selected;
+    const compactTiles = (
+      <div className="settings-compact-tiles">
+        {mainTiles.map(({ key, icon, label }) => (
+          <Link
+            key={key}
+            to={key}
+            className="settings-tile"
+            aria-current={activeTile === key ? 'page' : undefined}
+            onClick={() => setMobileOpen(false)}
+          >
+            {icon}
+            <span>{label}</span>
+          </Link>
+        ))}
+      </div>
+    );
+    const innerLinks = parent && !group && (
+      <div className="settings-inner-tabs">
+        {parent.children.map(({ key }) => settingsLink(key))}
+      </div>
+    );
     if (!isMobile) {
       return (
         <nav className="settings-navigation" data-view="tiles" aria-label={settingsItem.title}>
           <div className="settings-navigation-inner">
             {back('/settings', settingsItem.title)}
-            {settingsSections()}
+            {compactTiles}
+            {innerLinks}
           </div>
         </nav>
       );
@@ -590,9 +631,21 @@ export default function AppSidebar({ header = false }: { header?: boolean }) {
     return (
       <>
         <div className="settings-subpage-navigation settings-tile-subpage">
-          {back(parent ? `/settings#menu-${parent.key}` : '/settings', parent?.label ?? settingsItem.title)}
+          {back(
+            parent ? `/settings#menu-${parent.key}` : '/settings',
+            parent?.label ?? settingsItem.title,
+          )}
+          {innerLinks}
         </div>
-        {settingsDrawer()}
+        <Drawer
+          placement="left"
+          open={mobileOpen}
+          onClose={() => setMobileOpen(false)}
+          title={settingsItem.title}
+          size="min(320px, 86vw)"
+        >
+          {compactTiles}
+        </Drawer>
       </>
     );
   }

@@ -1,4 +1,4 @@
-import { lazy, useCallback, useEffect, useMemo, useState } from 'react';
+import { lazy, useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, ConfigProvider, Layout, Modal, Result, Spin, message } from 'antd';
 import {
@@ -18,6 +18,7 @@ import AppSidebar from '@/layouts/AppSidebar';
 import { LazyMount } from '@/components/utility';
 import { setMessageInstance } from '@/utils/messageBus';
 import OverviewActionBar from './OverviewActionBar';
+import { useSudokuUptime } from './SudokuMonitor';
 import VitalTile from './VitalTile';
 import LoadAverage from './LoadAverage';
 import ActiveKeysCard from './ActiveKeysCard';
@@ -75,6 +76,7 @@ export default function IndexPage() {
 
   const [showIp, setShowIp] = useState(false);
   const [sudokuUptime, setSudokuUptime] = useState<number | null>(null);
+  useSudokuUptime(setSudokuUptime);
   const [logsOpen, setLogsOpen] = useState(false);
   const [backupOpen, setBackupOpen] = useState(false);
   const [updateTarget, setUpdateTarget] = useState<string | null>(null);
@@ -103,11 +105,6 @@ export default function IndexPage() {
       if (msg?.success && msg.obj) setPanelUpdateInfo(msg.obj);
     });
   }, []);
-
-  const displayVersion = useMemo(
-    () => window.X_UI_CUR_VER || panelUpdateInfo.currentVersion || '?',
-    [panelUpdateInfo.currentVersion],
-  );
 
   const setBusy = useCallback(({ busy, tip }: { busy: boolean; tip?: string }) => {
     setLoading(busy);
@@ -183,9 +180,6 @@ export default function IndexPage() {
                     status={status}
                     isMobile={isMobile}
                     accessLogEnable={accessLogEnable}
-                    panelVersion={displayVersion}
-                    latestVersion={panelUpdateInfo.latestVersion}
-                    updateAvailable={panelUpdateInfo.updateAvailable}
                     onStopXray={stopXray}
                     onRestartXray={restartXray}
                     onOpenLogs={() => setLogsOpen(true)}
@@ -195,12 +189,8 @@ export default function IndexPage() {
                     onOpenBackup={() => setBackupOpen(true)}
                     onOpenSystemHistory={() => setSysHistoryOpen(true)}
                     onOpenXrayMetrics={() => setXrayMetricsOpen(true)}
-                    onOpenPanelUpdate={() => setUpdateTarget('panel')}
-                    onOpenSudokuUpdate={() => setUpdateTarget('sudoku')}
                     onOpenUpdates={() => setUpdateTarget('all')}
                     updateCount={componentUpdates.count + Number(panelUpdateInfo.updateAvailable)}
-                    onOpenVersionSwitch={() => setUpdateTarget('xray')}
-                    onSudokuUptime={setSudokuUptime}
                   />
 
                   <DashboardGrid widgets={{

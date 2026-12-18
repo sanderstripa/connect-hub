@@ -50,6 +50,11 @@ func updateInventory(c *gin.Context) {
 		info, err := os.Stat(path)
 		installed := err == nil && info.Mode().IsRegular()
 		version := ""
+		if installed && name == "nginx" {
+			if out, e := exec.CommandContext(ctx, path, "-v").CombinedOutput(); e == nil {
+				version = strings.TrimSpace(strings.TrimPrefix(string(out), "nginx version: nginx/"))
+			}
+		}
 		if installed && name == "mtg" {
 			if out, e := exec.CommandContext(ctx, path, "--version").Output(); e == nil {
 				fields := strings.Fields(string(out))
@@ -67,10 +72,9 @@ func updateInventory(c *gin.Context) {
 				} `json:"dependencies"`
 			}
 			if raw, e := os.ReadFile(filepath.Join(filepath.Dir(bin), "BUILD.json")); e == nil && json.Unmarshal(raw, &build) == nil {
-				for _, dep := range build.Dependencies.Sudoku {
-					if _, tail, ok := strings.Cut(dep.URL, "/download/"); ok {
+				if dep, ok := build.Dependencies.Sudoku[runtime.GOARCH]; ok {
+					if _, tail, ok := strings.Cut(dep.URL, "/download/"); ok && (strings.HasPrefix(dep.URL, "https://github.com/sanderstripa/sudoku-ui/") || strings.HasPrefix(dep.URL, "https://github.com/SUDOKU-ASCII/sudoku/")) {
 						version, _, _ = strings.Cut(tail, "/")
-						break
 					}
 				}
 			}
@@ -81,12 +85,24 @@ func updateInventory(c *gin.Context) {
 				version = marker.Version
 			}
 		}
+		if name == "sudoku" {
+			original := installed && strings.HasPrefix(version, "v")
+			originalVersion := ""
+			if original {
+				originalVersion = version
+				version = ""
+			}
+			components = append(components, gin.H{"id": "sudoku-original", "installed": original, "version": originalVersion})
+			if original {
+				installed = false
+			}
+		}
 		components = append(components, gin.H{"id": name, "installed": installed, "version": version})
 	}
 	if native {
 		info, err := os.Stat("/opt/connect-hub/acme/acme.sh")
 		version := ""
-		if raw, e := os.ReadFile(filepath.Join(filepath.Dir(bin), "hub/third-party/acme.sh")); e == nil {
+		if raw, e := os.ReadFile("/opt/connect-hub/acme/acme.sh"); e == nil {
 			for _, line := range strings.Split(string(raw), "\n") {
 				if strings.HasPrefix(line, "VER=") {
 					version = strings.TrimPrefix(line, "VER=")

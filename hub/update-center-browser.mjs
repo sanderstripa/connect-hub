@@ -20,6 +20,13 @@ try {
    await page.locator('.ov-action-updates').click({timeout:30000});
    const modal=page.getByRole('dialog');
    await modal.getByText('Operating system',{exact:true}).waitFor();
+   assert.equal(await page.locator('.ov-state-version').count(),0);
+   assert.deepEqual(await modal.locator('.uc-name > strong').allTextContents(),['Connect Hub','Xray Core','Sudoku','Sudoku Connect','MTG / MTProto','GeoFiles','nginx','Fail2ban','acme.sh']);
+   assert.equal(await modal.getByText('Check all',{exact:true}).count(),1);
+   assert.equal(await modal.getByText('All versions',{exact:true}).count(),0);
+   await modal.getByText('Sudoku Connect',{exact:true}).click();
+   assert.equal(await modal.locator('a[href*="github.com"]').count(),0);
+   await modal.getByText('Sudoku Connect',{exact:true}).click();
    assert.equal(await page.getByRole('dialog').count(),1);
    const r=await modal.boundingBox();
    assert.ok(r && r.x>=-1 && r.x+r.width<=width+1, 'Modal exceeds viewport');

@@ -34,7 +34,7 @@ func coreUpdateCatalog(c *gin.Context) {
 		return
 	}
 	kind := c.Param("kind")
-	if kind != "mtg" && kind != "sudoku" {
+	if kind != "mtg" && kind != "sudoku" && kind != "sudoku-original" {
 		c.AbortWithStatus(http.StatusBadRequest)
 		return
 	}
@@ -87,7 +87,7 @@ func startCoreUpdate(c *gin.Context) {
 		Version string `json:"version"`
 		Confirm bool   `json:"confirm"`
 	}
-	if c.ShouldBindJSON(&req) != nil || !req.Confirm || (req.Kind != "mtg" && req.Kind != "sudoku") || !coreUpdateTag.MatchString(req.Version) {
+	if c.ShouldBindJSON(&req) != nil || !req.Confirm || (req.Kind != "mtg" && req.Kind != "sudoku" && req.Kind != "sudoku-original") || !coreUpdateTag.MatchString(req.Version) {
 		c.AbortWithStatus(http.StatusBadRequest)
 		return
 	}

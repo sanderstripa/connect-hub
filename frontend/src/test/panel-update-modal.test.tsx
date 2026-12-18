@@ -45,7 +45,7 @@ describe('panel update modal', () => {
       />,
     );
 
-    fireEvent.click(screen.getByRole('button', { name: /Update Panel/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^Update$/ }));
     expect(confirm).toHaveBeenCalledOnce();
     const config = confirm.mock.calls[0]?.[0];
     if (!config?.onOk) throw new Error('Confirmation onOk handler was not registered');

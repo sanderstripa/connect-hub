@@ -3,22 +3,81 @@ import { afterEach, expect, test, vi } from 'vitest';
 import { HttpUtil, Msg } from '@/utils';
 import { renderWithProviders } from './test-utils';
 import SystemUpdatesSection from '@/pages/index/SystemUpdatesSection';
-import CoreUpdateSection from '@/pages/index/CoreUpdateSection';
+import UpdateCenter from '@/pages/index/UpdateCenter';
+import { Status } from '@/models/status';
 
 afterEach(() => vi.restoreAllMocks());
 
-test('starts the fixed system check using the JSON protocol', async () => {
+test('system section has no duplicate check and disables empty updates', async () => {
   vi.spyOn(HttpUtil, 'get').mockResolvedValue(new Msg(true, '', { state: 'idle' }));
-  const post = vi.spyOn(HttpUtil, 'post').mockResolvedValue(new Msg(true, '', { state: 'started' }));
+  const post = vi
+    .spyOn(HttpUtil, 'post')
+    .mockResolvedValue(new Msg(true, '', { state: 'started' }));
   renderWithProviders(<SystemUpdatesSection rebootRequired={false} onRefresh={vi.fn()} />);
-  fireEvent.click(screen.getByRole('button', { name: 'Check all' }));
-  await waitFor(() => expect(post).toHaveBeenCalledWith('/panel/hub/api/updates/system', { action: 'check', confirm: false }, { headers: { 'Content-Type': 'application/json' } }));
+  await waitFor(() => expect(screen.queryByRole('button', { name: 'Check all' })).toBeNull());
+  expect(
+    (screen.getByRole('button', { name: 'Install security updates' }) as HTMLButtonElement)
+      .disabled,
+  ).toBe(true);
+  expect(post).not.toHaveBeenCalled();
 });
 
-test('does not offer reinstalling the current MTG release', async () => {
-  vi.spyOn(HttpUtil, 'get').mockImplementation(async url => url.includes('core-status') ?
-    new Msg(true,'',{state:'idle'}) : new Msg(true,'',[{version:'v1.17.0',prerelease:false}]));
-  renderWithProviders(<CoreUpdateSection kind="mtg" installed="1.17.0" open />);
-  const button = await screen.findByRole('button',{name:'Update'});
-  expect((button as HTMLButtonElement).disabled).toBe(true);
+test('unifies rows and shows only a real newer update action', async () => {
+  vi.spyOn(HttpUtil, 'get').mockImplementation(async (url) => {
+    if (url.endsWith('/inventory'))
+      return new Msg(true, '', {
+        native: true,
+        os: { ID: 'debian', PRETTY_NAME: 'Debian 13' },
+        architecture: 'amd64',
+        kernel: '6.12',
+        components: [
+          { id: 'mtg', installed: true, version: '1.17.0' },
+          { id: 'sudoku', installed: true, version: 'core-v0.7.1' },
+          { id: 'sudoku-original', installed: false },
+        ],
+      });
+    if (url.endsWith('/core/mtg'))
+      return new Msg(true, '', [
+        { version: 'v1.17.0', prerelease: false },
+        { version: 'v1.16.0', prerelease: false },
+      ]);
+    if (url.endsWith('/core/sudoku'))
+      return new Msg(true, '', [
+        { version: 'core-v0.7.2', prerelease: false },
+        { version: 'core-v0.7.0', prerelease: false },
+      ]);
+    if (url.endsWith('/original-release')) return new Msg(true, '', { latest: 'v0.5.2-2' });
+    if (url.endsWith('/system')) return new Msg(true, '', { state: 'idle', packages: [] });
+    if (url.includes('geofiles')) return new Msg(true, '', []);
+    if (url.includes('getPanelUpdateInfo'))
+      return new Msg(true, '', {
+        currentVersion: '1.2.7',
+        latestVersion: '1.2.7',
+        updateAvailable: false,
+      });
+    if (url.includes('getXrayVersion')) return new Msg(true, '', []);
+    return new Msg(true, '', { state: 'idle' });
+  });
+  const post = vi.spyOn(HttpUtil, 'post');
+  renderWithProviders(
+    <UpdateCenter
+      target="all"
+      status={new Status()}
+      info={{ currentVersion: '1.2.7', latestVersion: '1.2.7', updateAvailable: false }}
+      devChannelEnable={false}
+      onInfo={vi.fn()}
+      onClose={vi.fn()}
+      onBusy={vi.fn()}
+    />,
+  );
+  await screen.findByText('core-v0.7.2');
+  expect(screen.getAllByRole('button', { name: /Check all/ })).toHaveLength(1);
+  expect(screen.queryByText('All versions')).toBeNull();
+  expect(screen.queryByText('Xray Core / GeoFiles / GeoData')).toBeNull();
+  fireEvent.click(screen.getByText('MTG / MTProto'));
+  expect(screen.queryByRole('button', { name: 'Update' })).toBeNull();
+  fireEvent.click(screen.getByText('Sudoku Connect'));
+  expect(await screen.findByRole('button', { name: 'Update' })).not.toBeNull();
+  expect(screen.queryByText('core-v0.7.0')).toBeNull();
+  expect(post).not.toHaveBeenCalled();
 });

@@ -77,7 +77,7 @@ try {
    const download=page.waitForEvent('download');await logs.getByRole('button',{name:strings.download,exact:true}).click();assert.equal((await download).suggestedFilename(),'x-ui.log');
    if(language==='en-US'&&!dark){await logs.getByRole('checkbox',{name:i.autoUpdate,exact:true}).check();const before=logReads;await page.waitForTimeout(5300);assert.ok(logReads>before);await logs.getByRole('checkbox',{name:i.autoUpdate,exact:true}).uncheck();}
    await logs.locator('.ant-modal-close').click();
-   await page.locator('.ov-panel-version,.ov-update-tag').click();const update=page.getByRole('dialog');await update.waitFor();assert.equal(await update.getByRole('switch').count(),0);await shot(language+'-update-'+dark);await update.locator('.ant-modal-close').click();
+   await page.locator('.ov-action-updates').click();const update=page.getByRole('dialog');await update.waitFor();assert.equal(await update.getByRole('switch').count(),0);await shot(language+'-update-'+dark);await update.locator('.ant-modal-close').click();
    for(const [route,label] of [['connections',m.connections],['assistant',m.settings],['logs',m.settings]]){
     await page.goto(cfg.url+'panel/'+route);
     const item=page.locator('.app-header').getByRole('link',{name:label,exact:true});

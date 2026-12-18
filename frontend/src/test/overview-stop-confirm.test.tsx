@@ -22,13 +22,12 @@ function renderBar(
   const status = new Status();
   status.xray.state = state;
   renderWithProviders(
-    <OverviewActionBar onOpenUpdates={vi.fn()} onOpenSudokuUpdate={vi.fn()} updateCount={0}
+    <OverviewActionBar
+      onOpenUpdates={vi.fn()}
+      updateCount={0}
       status={status}
       isMobile={false}
       accessLogEnable={false}
-      panelVersion="0.9.0-dev"
-      latestVersion="0.9.0-dev"
-      updateAvailable={false}
       onStopXray={onStopXray}
       onRestartXray={onRestartXray}
       onOpenLogs={noop}
@@ -38,8 +37,6 @@ function renderBar(
       onOpenBackup={noop}
       onOpenSystemHistory={noop}
       onOpenXrayMetrics={noop}
-      onOpenPanelUpdate={noop}
-      onOpenVersionSwitch={noop}
     />,
   );
 }
