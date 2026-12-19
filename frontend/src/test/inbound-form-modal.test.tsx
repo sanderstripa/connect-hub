@@ -805,7 +805,9 @@ describe('VLESS fallback safety', () => {
       ),
     );
     expect(screen.getByDisplayValue('8080')).toBeTruthy();
-    expect(post).not.toHaveBeenCalled();
+    // The form may load default settings via a read-only POST on mount.
+    // Reject every other POST, including any attempted inbound/fallback mutation.
+    expect(post.mock.calls.filter(([url]) => url !== '/panel/api/setting/defaultSettings')).toHaveLength(0);
   });
 
   it('removes legacy managed rules before saving active decryption', async () => {

@@ -34,12 +34,14 @@ export const SudokuAdvancedSchema = z.object({
   httpMaskHost: z.string().default(''),
   httpMaskPath: z.string().regex(/^[a-zA-Z0-9._~-]*$/).default(''),
   reverseListen: z.string().default(''),
+  reverseRoutes: z.array(z.object({path:z.string(),target:z.string(),strip_prefix:z.boolean().default(true),host_header:z.string().optional()})).max(32).default([]),
   externalController: z.string().default(''),
   controllerSecret: z.string().default(''),
   publicPort: z.number().int().min(0).max(65535).default(0),
   managedHTTPS: z.boolean().default(false),
   publicHost: z.string().default(''),
   clientPort: port.default(1080),
+  clientRuleURLs: z.array(z.string().max(2048)).max(64).default([]),
   yamlPort: port.default(7890),
   downloadMbps: z.number().min(0).default(0),
   uploadMbps: z.number().min(0).default(0),
@@ -49,6 +51,12 @@ export const SudokuAdvancedSchema = z.object({
   path: ['paddingMax'], message: 'Maximum padding must be greater than or equal to minimum padding',
 });
 export const defaultSudokuAdvanced = () => SudokuAdvancedSchema.parse({});
+// Keep parsing defaults for old saved records. The v0.5.2-2 templates apply only to new connections.
+export const newSudokuAdvanced = () => SudokuAdvancedSchema.parse({
+  paddingMin: 5, paddingMax: 15, pureDownlink: true,
+  multiplex: 'off', clientMultiplex: 'off',
+  httpMaskEnabled: true, httpMaskMode: 'auto', clientHTTPMaskMode: 'ws',
+});
 export const SudokuInboundSettingsSchema = z.object({
   masterKey: z.string().default(''),
   publicKey: z.string().default(''),

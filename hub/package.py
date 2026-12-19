@@ -44,14 +44,13 @@ for p in (stage/'bin').iterdir():
 # Compile the disclosed core patches from checksum-verified original source.
 import runpy
 binary_path=stage/'bin'/f'sudoku-linux-{arch}'
-runpy.run_path(str(root/'hub/build-sudoku.py'))['build'](binary_path)
+data=runpy.run_path(str(root/'hub/build-sudoku.py'))['build'](binary_path)
 binary_path.chmod(0o755)
 (stage/'bin'/'sudoku.sha256').write_text(hashlib.sha256(binary_path.read_bytes()).hexdigest())
 nginx=stage/'bin'/f'nginx-linux-{arch}'
 runpy.run_path(str(root/'hub/build-nginx.py'))['build'](nginx,stage,lock['nginxSource'])
 (stage/'bin'/'nginx.sha256').write_text(hashlib.sha256(nginx.read_bytes()).hexdigest())
 source=lock['sudokuSource']
-data=download(source['url'])
 if hashlib.sha256(data).hexdigest()!=source['sha256']:raise SystemExit('Sudoku source checksum mismatch')
 (stage/'SUDOKU-original-source.tar.gz').write_bytes(data)
 with tarfile.open(fileobj=io.BytesIO(data)) as t:

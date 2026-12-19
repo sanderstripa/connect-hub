@@ -90,7 +90,7 @@ try{
     assert.deepEqual(await order(),defaults);
 
     const monitor=await page.evaluate(async url=>(await(await fetch(url+'panel/hub/api/sudoku/monitor')).json()),cfg.url);
-    assert.equal(monitor.success,true);assert.equal(monitor.obj.state,'running');assert.equal(monitor.obj.version,'core-v0.7.1');assert.ok(Number.isInteger(monitor.obj.uptime)&&monitor.obj.uptime>=0);
+    assert.equal(monitor.success,true);assert.equal(monitor.obj.state,'running');assert.equal(monitor.obj.version,'v0.5.2-2');assert.equal(monitor.obj.compatibilityVersion,'core-v0.7.1');assert.ok(Number.isInteger(monitor.obj.uptime)&&monitor.obj.uptime>=0);
     await page.getByTestId('sudoku-uptime').locator('.ov-strip-value').waitFor();
     assert.equal(await page.locator('.ov-state-version').count(),0);
     const inventoryResponse=page.waitForResponse(r=>r.url().endsWith('/panel/hub/api/updates/inventory'));

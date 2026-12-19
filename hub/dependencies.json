@@ -30,9 +30,9 @@
     }
   },
   "sudokuSource": {
-    "version": "v0.5.2-1",
-    "url": "https://codeload.github.com/SUDOKU-ASCII/sudoku/tar.gz/b1d1f0e767653d2c70e2ff814a01264c7dedf1f4",
-    "sha256": "46c406cdce6576aee140f53dfec1a3313f323bd35a9789145915b7de0706c8ec",
+    "version": "v0.5.2-2",
+    "url": "https://codeload.github.com/SUDOKU-ASCII/sudoku/tar.gz/1c3dd09548992194842f394e0155d26ae1847576",
+    "sha256": "a5d5fe0e4c73a419fc227c4185620a1b173905af290e5b29264eedf51ea092ff",
     "patchRevision": "a47140ffe8099392c4b14e23e7956f96fbf19dba"
   },
   "nginxSource": {
@@ -48,6 +48,16 @@
     "dbip-asn-lite.mmdb": {
       "url": "https://download.db-ip.com/free/dbip-asn-lite-2026-12.mmdb.gz",
       "sha256": "40a9148609ed5ac359333ef25ded3c15d96ec81f5a54379e2b656c35f56fb83f"
+    }
+  },
+  "sudokuOfficialReference": {
+    "amd64": {
+      "url": "https://github.com/SUDOKU-ASCII/sudoku/releases/download/v0.5.2-2/sudoku-linux-amd64.tar.gz",
+      "sha256": "60d7332cce3e7487d05b053a59e34d757e0aec9641739a16b97a550d13dfb876"
+    },
+    "arm64": {
+      "url": "https://github.com/SUDOKU-ASCII/sudoku/releases/download/v0.5.2-2/sudoku-linux-arm64.tar.gz",
+      "sha256": "9359af0ecbb0a13d87243ece4b71671d405b0ff4772a44d764dd9663f2e9b9b4"
     }
   }
 }

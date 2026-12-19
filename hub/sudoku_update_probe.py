@@ -9,6 +9,8 @@ import subprocess
 import sys
 import tempfile
 import time
+import urllib.error
+import urllib.request
 
 
 def probe(candidate):
@@ -23,8 +25,12 @@ def probe(candidate):
         with socket.socket() as s:
             s.bind(('127.0.0.1', 0))
             port = s.getsockname()[1]
+        with socket.socket() as s:
+            s.bind(('127.0.0.1', 0))
+            api_port = s.getsockname()[1]
+        api_secret = 'connect-hub-probe-controller-secret'
         config = directory / 'server.json'
-        config.write_text(json.dumps({'mode': 'server', 'transport': 'tcp', 'listen_address': '127.0.0.1', 'local_port': port, 'key': public, 'aead': 'chacha20-poly1305', 'ascii': 'prefer_ascii', 'users': [{'key': '0000000000000000', 'blocked': True}]}))
+        config.write_text(json.dumps({'mode': 'server', 'transport': 'tcp', 'listen_address': '127.0.0.1', 'local_port': port, 'key': public, 'aead': 'chacha20-poly1305', 'ascii': 'prefer_ascii', 'external_controller': f'127.0.0.1:{api_port}', 'secret': api_secret, 'users': [{'key': '0000000000000000', 'blocked': True}]}))
         os.chown(config, account.pw_uid, account.pw_gid)
         env = {'PATH': '/usr/bin:/bin', 'SUDOKU_STATS_PATH': str(directory / 'stats.json'), 'SUDOKU_POLICY_PATH': str(directory / 'policy.json'), 'SUDOKU_CONTROL_SOCKET': str(directory / 'control.sock')}
         proc = subprocess.Popen([candidate, '-c', str(config)], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, **kwargs)
@@ -52,6 +58,17 @@ def probe(candidate):
             header, body = response.split(b'\r\n\r\n', 1)
             if b' 200 ' not in header or json.loads(body).get('api_version') != 1:
                 raise RuntimeError('Sudoku candidate lacks compatible access-control API')
+            base = f'http://127.0.0.1:{api_port}'
+            try:
+                urllib.request.urlopen(base+'/version', timeout=2).close()
+                raise RuntimeError('Sudoku controller accepted unauthenticated access')
+            except urllib.error.HTTPError as error:
+                if error.code != 401: raise
+            for endpoint in ('version', 'traffic', 'memory', 'users'):
+                request = urllib.request.Request(base+'/'+endpoint, headers={'Authorization': 'Bearer '+api_secret})
+                with urllib.request.urlopen(request, timeout=3) as response:
+                    snapshot = json.loads(response.readline(1<<20))
+                    if not isinstance(snapshot, dict):raise RuntimeError('Invalid controller response')
         finally:
             proc.terminate()
             try:

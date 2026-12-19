@@ -1,0 +1,100 @@
+diff --git a/internal/access/manager.go b/internal/access/manager.go
+--- a/internal/access/manager.go
++++ b/internal/access/manager.go
+@@ -52,6 +52,7 @@
+ 	statsPath  string
+ 	policyPath string
+ 	sequence   uint64
++	closing    bool
+ }
+ 
+ func NewManager(statsPath string, policyPaths ...string) *Manager {
+@@ -75,7 +76,7 @@
+ func (m *Manager) Allowed(userHash string) bool {
+ 	m.mu.Lock()
+ 	defer m.mu.Unlock()
+-	return m.policy.Users[strings.ToLower(userHash)] != "disabled" && m.policy.Users[strings.ToLower(userHash)] != "revoked"
++	return !m.closing && m.policy.Users[strings.ToLower(userHash)] != "disabled" && m.policy.Users[strings.ToLower(userHash)] != "revoked"
+ }
+ 
+ func (m *Manager) SetPolicy(p Policy) error {
+@@ -142,7 +143,7 @@
+ 	id := fmt.Sprintf("%x", atomic.AddUint64(&m.sequence, 1))
+ 	t := &trackedConn{Conn: conn, manager: m, userHash: userHash, id: id, sourceIP: sourceIP, startedAt: time.Now()}
+ 	m.mu.Lock()
+-	if m.policy.Users[userHash] == "disabled" || m.policy.Users[userHash] == "revoked" {
++	if m.closing || m.policy.Users[userHash] == "disabled" || m.policy.Users[userHash] == "revoked" {
+ 		m.mu.Unlock()
+ 		return nil, errors.New("access key disabled or revoked")
+ 	}
+@@ -213,6 +214,25 @@
+ 		out = append(out, v)
+ 	}
+ 	return out
++}
++
++// CloseSessions stops admitting sessions and flushes cumulative traffic before shutdown.
++func (m *Manager) CloseSessions() error {
++	m.mu.Lock()
++	m.closing = true
++	var sessions []*trackedConn
++	for _, active := range m.sessions {
++		for _, session := range active {
++			sessions = append(sessions, session)
++		}
++	}
++	m.mu.Unlock()
++	for _, session := range sessions {
++		_ = session.Close()
++	}
++	m.mu.Lock()
++	defer m.mu.Unlock()
++	return m.persistLocked()
+ }
+ 
+ func (m *Manager) persistLocked() error {
+diff --git a/internal/app/server.go b/internal/app/server.go
+--- a/internal/app/server.go
++++ b/internal/app/server.go
+@@ -132,6 +132,9 @@
+ 	serveUntilShutdown("Server", l, func(c net.Conn) {
+ 		handleServerConn(c, cfg, tables, tunnelSrv, revMgr, userReg, accessManager)
+ 	})
++	if err := accessManager.CloseSessions(); err != nil {
++		logx.Warnf("Access", "cannot flush usage: %v", err)
++	}
+ }
+ 
+ // rejectReason explains why a handshaked user may not open a session, or returns "" when it may.
+diff --git a/internal/access/manager_test.go b/internal/access/manager_test.go
+--- a/internal/access/manager_test.go
++++ b/internal/access/manager_test.go
+@@ -49,3 +49,28 @@
+ 		t.Fatal("revoked key allowed")
+ 	}
+ }
++
++func TestShutdownPersistsActiveSession(t *testing.T) {
++	path := filepath.Join(t.TempDir(), "stats.json")
++	m := NewManager(path)
++	a, b := net.Pipe()
++	defer b.Close()
++	c, err := m.Track("abc", "127.0.0.1", a)
++	if err != nil {
++		t.Fatal(err)
++	}
++	go io.Copy(io.Discard, b)
++	if _, err = c.Write([]byte("hello")); err != nil {
++		t.Fatal(err)
++	}
++	if err = m.CloseSessions(); err != nil {
++		t.Fatal(err)
++	}
++	if m.Allowed("abc") {
++		t.Fatal("new sessions permitted during shutdown")
++	}
++	restored := NewManager(path).Snapshot()
++	if len(restored) != 1 || restored[0].TX != 5 || len(restored[0].Sessions) != 0 {
++		t.Fatalf("invalid restored state: %#v", restored)
++	}
++}

@@ -12,7 +12,7 @@ test('five presets export canonical client links without server private keys',()
  const rows=exportRows(inbounds,'example.com');assert.equal(rows.length,5);assert.ok(rows.every(r=>r.url&&!r.url.includes('test-private')));
  const vless=new URL(rows[0].url);assert.equal(vless.hostname,'[2001:db8::1]');assert.equal(vless.searchParams.get('pbk'),keys.publicKey);assert.equal(vless.searchParams.get('flow'),'xtls-rprx-vision');
  const xhttp=new URL(rows[1].url);assert.equal(xhttp.searchParams.get('type'),'xhttp');assert.equal(xhttp.searchParams.get('path'),JSON.parse(inbounds[1].streamSettings).xhttpSettings.path);assert.equal(xhttp.searchParams.has('flow'),false);
- const sudoku=JSON.parse(Buffer.from(rows[2].url.slice(9),'base64url'));assert.equal(sudoku.k,'test-device-key');assert.equal(sudoku.h,input.host);assert.equal(sudoku.a,'ascii');
+ const sudoku=JSON.parse(Buffer.from(rows[2].url.slice(9),'base64url'));assert.equal(sudoku.k,'test-device-key');assert.equal(sudoku.h,input.host);assert.equal(sudoku.a,'entropy');assert.equal(sudoku.hm,'ws');assert.equal(sudoku.x,false);assert.equal(sudoku.hd,false);
  const mt=new URL(rows[3].url);assert.equal(mt.protocol,'tg:');assert.equal(mt.hash,'');assert.equal(mt.searchParams.get('secret'),JSON.parse(inbounds[3].settings).clients[0].secret);assert.equal(JSON.parse(inbounds[3].settings).fakeTlsDomain,input.sni);
  assert.match(Buffer.from(rows[4].url.slice(5).split('@')[0],'base64url').toString(),/^chacha20-ietf-poly1305:/);
 });

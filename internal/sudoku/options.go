@@ -3,6 +3,8 @@ package sudoku
 import (
 	"fmt"
 	"net"
+	"net/url"
+	"path"
 	"regexp"
 	"strconv"
 	"strings"
@@ -17,6 +19,13 @@ type UserLimits struct {
 }
 
 // AdvancedOptions is stored with the inbound, independently of shared clients.
+type ReverseRoute struct {
+	Path string `json:"path"`
+	Target string `json:"target"`
+	StripPrefix *bool `json:"strip_prefix,omitempty"`
+	HostHeader string `json:"host_header,omitempty"`
+}
+
 type AdvancedOptions struct {
 	Name               string   `json:"name"`
 	PaddingMin         int      `json:"paddingMin"`
@@ -35,12 +44,14 @@ type AdvancedOptions struct {
 	HTTPMaskHost       string   `json:"httpMaskHost"`
 	HTTPMaskPath       string   `json:"httpMaskPath"`
 	ReverseListen      string   `json:"reverseListen"`
+	ReverseRoutes []ReverseRoute `json:"reverseRoutes,omitempty"`
 	ExternalController string   `json:"externalController"`
 	ControllerSecret   string   `json:"controllerSecret"`
 	PublicPort         int      `json:"publicPort,omitempty"`
 	ManagedHTTPS       bool     `json:"managedHTTPS,omitempty"`
 	PublicHost         string   `json:"publicHost,omitempty"`
 	ClientPort         int      `json:"clientPort"`
+	ClientRuleURLs []string `json:"clientRuleURLs,omitempty"`
 	YAMLPort           int      `json:"yamlPort"`
 	DownloadMbps       float64  `json:"downloadMbps"`
 	UploadMbps         float64  `json:"uploadMbps"`
@@ -136,7 +147,40 @@ func (o AdvancedOptions) ManagedPorts() []int {
 	return []int{o.PublicPort, fallback}
 }
 
+func (o AdvancedOptions) ExportRuleURLs() []string {
+	if len(o.ClientRuleURLs)==0 { return []string{"global"} }
+	return append([]string(nil),o.ClientRuleURLs...)
+}
+
 func (o *AdvancedOptions) Validate(mainPort int) error {
+	if len(o.ClientRuleURLs)>64 { return fmt.Errorf("too many Sudoku routing sources") }
+	for i, raw:=range o.ClientRuleURLs {
+		value:=strings.TrimSpace(raw)
+		if value=="global" || value=="direct" {
+			if len(o.ClientRuleURLs)!=1 { return fmt.Errorf("Sudoku global/direct routing must be used alone") }
+		} else {
+			address:=strings.TrimLeft(value,"!！-_")
+			u,err:=url.Parse(address)
+			if err!=nil || u.Host=="" || (u.Scheme!="https" && u.Scheme!="http") || u.User!=nil || len(value)>2048 { return fmt.Errorf("invalid Sudoku routing source") }
+		}
+		o.ClientRuleURLs[i]=value
+	}
+
+	if len(o.ReverseRoutes)>32 || len(o.ReverseRoutes)>0 && o.ReverseListen=="" { return fmt.Errorf("Sudoku reverse routes require a reverse listener (maximum 32 routes)") }
+	paths:=map[string]bool{}
+	for i,route:=range o.ReverseRoutes {
+		route.Path=strings.TrimSpace(route.Path)
+		route.Target=strings.TrimSpace(route.Target)
+		route.HostHeader=strings.TrimSpace(route.HostHeader)
+		if route.Path!="" {
+			if !strings.HasPrefix(route.Path,"/") || strings.ContainsAny(route.Path,"?#\r\n\t") { return fmt.Errorf("invalid Sudoku reverse path") }
+			route.Path=path.Clean(route.Path)
+		}
+		if paths[route.Path] || strings.ContainsAny(route.HostHeader," /?#@\t\r\n") { return fmt.Errorf("invalid or duplicate Sudoku reverse route") }
+		if _,_,err:=endpointPort(route.Target,false);err!=nil { return fmt.Errorf("invalid Sudoku reverse target") }
+		paths[route.Path]=true
+		o.ReverseRoutes[i]=route
+	}
 	if !allowedChoice(o.ClientMultiplex, "", "off", "auto", "on") || !allowedChoice(o.ClientHTTPMaskMode, "", "legacy", "stream", "poll", "auto", "ws") || o.PublicPort < 0 || o.PublicPort > 65535 {
 		return fmt.Errorf("invalid Sudoku client mode or public port")
 	}
