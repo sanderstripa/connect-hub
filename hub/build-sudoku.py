@@ -22,7 +22,7 @@ def build(destination):
                 elif member.isfile():
                     path.parent.mkdir(parents=True,exist_ok=True)
                     path.write_bytes(archive.extractfile(member).read())
-            for patch in ['sudoku-access-control.patch','sudoku-native-listen.patch','sudoku-build-version.patch']:
+            for patch in ['sudoku-access-control.patch','sudoku-native-listen.patch','sudoku-build-version.patch','sudoku-graceful-shutdown.patch']:
                 subprocess.run(['git','apply','--check',str(root/'hub/third-party'/patch)],cwd=folder,check=True)
                 subprocess.run(['git','apply',str(root/'hub/third-party'/patch)],cwd=folder,check=True)
         if '//go:debug multipathtcp=0' not in (folder/'cmd/sudoku-tunnel/main.go').read_text():raise RuntimeError('Sudoku MPTCP mitigation missing')

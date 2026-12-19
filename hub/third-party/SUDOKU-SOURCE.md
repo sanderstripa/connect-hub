@@ -13,7 +13,7 @@ protocol. Registered device hashes form an exact whitelist in the server config.
 Connect Hub is independent; no endorsement by the original Sudoku authors is implied.
 
 Each native package includes SUDOKU-original-source.tar.gz at original revision
-1c3dd09548992194842f394e0155d26ae1847576, its LICENSE, and all three patches. To rebuild
+1c3dd09548992194842f394e0155d26ae1847576, its LICENSE, and all four patches. To rebuild
 the compatible core on Linux, use Go 1.27.4 and its source go.mod/go.sum:
 
 ```bash
@@ -22,6 +22,7 @@ cd sudoku-1c3dd09548992194842f394e0155d26ae1847576
 git apply ../hub/third-party/sudoku-access-control.patch
 git apply ../hub/third-party/sudoku-native-listen.patch
 git apply ../hub/third-party/sudoku-build-version.patch
+git apply ../hub/third-party/sudoku-graceful-shutdown.patch
 go test ./internal/access ./internal/app ./internal/tunnel
 CGO_ENABLED=0 go build -trimpath -ldflags '-s -w -X github.com/SUDOKU-ASCII/sudoku/internal/controller.BuildVersion=v0.5.2-2' -o sudoku ./cmd/sudoku-tunnel
 ```

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Alert, Collapse, Divider, Input, InputNumber, Segmented, Select, Switch } from 'antd';
+import { Alert, Button, Collapse, Divider, Input, InputNumber, Segmented, Select, Switch } from 'antd';
 import { useTranslation } from 'react-i18next';
 import { FormField } from '@/components/form/rhf';
 import { selectTagRender } from '@/components/form/SelectTag';
@@ -41,6 +41,24 @@ function UserLimitEditor({ clients, value = {}, onChange }: { clients: Registere
       ))}
     </>,
   }))} />;
+}
+
+type ReverseRoute = { path: string; target: string; strip_prefix: boolean; host_header?: string };
+function ReverseRoutes({value=[],onChange}: {value?: ReverseRoute[];onChange?:(value:ReverseRoute[])=>void}) {
+  const {i18n}=useTranslation();
+  const ru=i18n.language.startsWith('ru');
+  const label=(en:string,ruText:string)=>ru?ruText:en;
+  const set=(i:number,patch:Partial<ReverseRoute>)=>onChange?.(value.map((route,index)=>i===index?{...route,...patch}:route));
+  return <div>
+    {value.map((route,i)=><div key={i} style={{padding:8,marginBottom:8,border:'1px solid var(--ant-color-border-secondary)'}}>
+      <Input aria-label={label('Public path','Публичный путь')} placeholder="/service" value={route.path} onChange={event=>set(i,{path:event.target.value})} />
+      <Input aria-label={label('Client target','Клиентский адрес')} placeholder="127.0.0.1:8080" value={route.target} onChange={event=>set(i,{target:event.target.value})} />
+      <Input aria-label="Host header" placeholder={label('Host header (optional)','Host header (необязательно)')} value={route.host_header||''} onChange={event=>set(i,{host_header:event.target.value})} />
+      <Switch checked={route.strip_prefix} aria-label={label('Strip path prefix','Удалять префикс пути')} onChange={checked=>set(i,{strip_prefix:checked})} /> {label('Strip path prefix','Удалять префикс пути')}
+      <Button type="text" danger onClick={()=>onChange?.(value.filter((_,index)=>index!==i))}>{label('Remove','Удалить')}</Button>
+    </div>)}
+    <Button disabled={value.length>=32} onClick={()=>onChange?.([...value,{path:'',target:'',strip_prefix:true}])}>{label('Add reverse route','Добавить reverse-маршрут')}</Button>
+  </div>;
 }
 
 export default function SudokuFields({ registeredClients = [], onApplyRecommended }: { registeredClients?: RegisteredClient[]; onApplyRecommended?: (preset: ReturnType<typeof recommendedSudokuSettings>) => void }) {
@@ -92,11 +110,13 @@ export default function SudokuFields({ registeredClients = [], onApplyRecommende
       <FormField name={field('httpMaskPath')} label={label('Path prefix', 'Префикс пути')}><Input placeholder="sudoku" /></FormField>
       <Divider>{label('Additional listeners', 'Дополнительные порты')}</Divider>
       <FormField name={field('reverseListen')} label={label('Reverse proxy listen address', 'Адрес и порт reverse-прокси')} tooltip={label('Empty disables the server entry; routes are configured on the client.', 'Пустое поле отключает вход reverse-прокси; маршруты задаются клиентом.')}><Input placeholder="127.0.0.1:8081" /></FormField>
+      <FormField name={field('reverseRoutes')} label={label('Native client reverse routes','Reverse-маршруты нативного клиента')} tooltip={label('Native JSON only. A reverse listener is required. Empty path maps raw TCP. Do not activate the same public path on multiple devices.','Только нативный JSON. Требуется reverse listener. Пустой путь — прямой TCP. Не активируйте один публичный путь на нескольких устройствах.')}><ReverseRoutes /></FormField>
       <FormField name={field('externalController')} label={label('External API listen address', 'Адрес и порт внешнего API')}><Input placeholder="127.0.0.1:9090" /></FormField>
       <FormField name={field('controllerSecret')} label={label('External API secret', 'Токен внешнего API')} tooltip={label('At least 16 characters for non-loopback addresses.', 'Не менее 16 символов для адресов, отличных от loopback.')}><Input.Password autoComplete="new-password" /></FormField>
       <Divider>{label('Client profile ports', 'Порты клиентских профилей')}</Divider>
       <FormField name={field('publicPort')} label={label('External connection port','Внешний порт подключения')} tooltip={label('Public HTTPS entry port when managed HTTPS is enabled. 0 = direct inbound port in manual mode.', 'Публичный порт HTTPS при управляемом HTTPS. 0 — прямой порт инбаунда в ручном режиме.')}><InputNumber min={0} max={65535} precision={0} style={{width:'100%'}} /></FormField>
       <FormField name={field('clientPort')} label={label('Native mixed proxy port', 'Локальный порт HTTP/SOCKS')}><InputNumber min={1} max={65535} precision={0} style={{width:'100%'}} /></FormField>
+      <FormField name={field('clientRuleURLs')} label={label('Native client routing sources', 'Источники маршрутизации клиента')} tooltip={label('Empty = global. Use global/direct alone or enter HTTP(S) rule URLs. Prefix ! for reject, - or _ for proxy. Exported in native JSON only.', 'Пусто = global. Используйте global/direct отдельно или URL правил HTTP(S). Префикс ! — reject, - или _ — proxy. Только для нативного JSON.')}><Select mode="tags" options={[{value:"global"},{value:"direct"}]} tagRender={selectTagRender} /></FormField>
       <FormField name={field('yamlPort')} label={label('YAML mixed port', 'Локальный порт YAML')}><InputNumber min={1} max={65535} precision={0} style={{width:'100%'}} /></FormField>
       <Divider>{label('Core limits per registered user', 'Лимиты ядра для каждого ключа')}</Divider>
       <FormField name={field('downloadMbps')} label={label('Download (Mbps)', 'Скачивание (Мбит/с)')} tooltip={label('0 = unlimited; applies to each registered user.', '0 — без ограничения; применяется к каждому ключу.')}><InputNumber min={0} style={{width:'100%'}} /></FormField>

@@ -120,3 +120,13 @@ func TestSeparateClientModesAndPublicPort(t *testing.T) {
 	client := ExportClient("example.org",19443,s,"device")["config"].(map[string]any)
 	if client["server_address"] != "example.org:9443" || client["multiplex"] != "on" || client["httpmask"].(map[string]any)["mode"] != "stream" { t.Fatal("client settings mismatch") }
 }
+
+func TestSudokuNativeClientRoutes(t *testing.T) {
+ options:=AdvancedOptions{Multiplex:"off",HTTPMaskMode:"auto",SuspiciousAction:"silent",ClientPort:1080,YAMLPort:7890,ReverseListen:"127.0.0.1:1234",ReverseRoutes:[]ReverseRoute{{Path:"/example",Target:"127.0.0.1:8080"}},ClientRuleURLs:[]string{"!https://example.org/rules.yml"}}
+ if err:=options.Validate(443);err!=nil{t.Fatal(err)}
+ s:=Settings{Advanced:&options}
+ cfg:=ExportClient("example.org",443,s,"test-key")["config"].(map[string]any)
+ if cfg["rule_urls"].([]string)[0]!="!https://example.org/rules.yml"||cfg["reverse"].(map[string]any)["routes"].([]ReverseRoute)[0].Path!="/example"{t.Fatalf("invalid client export: %v",cfg)}
+ options.ClientRuleURLs=[]string{"global","direct"}
+ if options.Validate(443)==nil {t.Fatal("contradictory routing accepted")}
+}

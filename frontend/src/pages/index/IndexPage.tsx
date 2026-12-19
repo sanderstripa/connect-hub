@@ -24,6 +24,7 @@ import LoadAverage from './LoadAverage';
 import ActiveKeysCard from './ActiveKeysCard';
 import ThroughputCard from './ThroughputCard';
 import SystemStrip from './SystemStrip';
+import SudokuDetails from './SudokuDetails';
 import DashboardGrid from './DashboardGrid';
 import SecurityCard from '@/pages/security/SecurityCard';
 import { mean, peak, useOverviewHistory, type ResourcePoint } from './useOverviewHistory';
@@ -77,6 +78,7 @@ export default function IndexPage() {
   const [showIp, setShowIp] = useState(false);
   const [sudokuUptime, setSudokuUptime] = useState<number | null>(null);
   useSudokuUptime(setSudokuUptime);
+  const [sudokuDetailsOpen,setSudokuDetailsOpen]=useState(false);
   const [logsOpen, setLogsOpen] = useState(false);
   const [backupOpen, setBackupOpen] = useState(false);
   const [updateTarget, setUpdateTarget] = useState<string | null>(null);
@@ -297,6 +299,7 @@ export default function IndexPage() {
                   <SystemStrip
                     status={status}
                     sudokuUptime={sudokuUptime}
+                    onSudokuDetails={()=>setSudokuDetailsOpen(true)}
                     showIp={showIp}
                     onToggleIp={() => setShowIp((v) => !v)}
                   />
@@ -306,6 +309,7 @@ export default function IndexPage() {
           </Layout.Content>
         </Layout>
 
+        {sudokuDetailsOpen && <SudokuDetails onClose={()=>setSudokuDetailsOpen(false)} />}
         {updateTarget !== null && <LazyMount when={true}>
           <UpdateCenter
             target={updateTarget}

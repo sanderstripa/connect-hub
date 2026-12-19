@@ -22,7 +22,8 @@ func ExportClient(host string, port int, settings Settings, secret string) map[s
 	if o.HTTPMaskTLS { compact["ht"] = true }
 	if o.HTTPMaskHost != "" { compact["hh"] = o.HTTPMaskHost }
 	raw, _ := json.Marshal(compact)
-	config := map[string]any{"mode": "client", "transport": "tcp", "local_port": o.ClientPort, "server_address": net.JoinHostPort(host, strconv.Itoa(port)), "key": secret, "aead": settings.AEAD, "ascii": settings.Table, "multiplex": o.ExportMultiplex(), "enable_pure_downlink": o.PureDownlink, "padding_min": o.PaddingMin, "padding_max": o.PaddingMax, "httpmask": o.HTTPMask(true), "rule_urls": []string{"global"}}
+	config := map[string]any{"mode": "client", "transport": "tcp", "local_port": o.ClientPort, "server_address": net.JoinHostPort(host, strconv.Itoa(port)), "key": secret, "aead": settings.AEAD, "ascii": settings.Table, "multiplex": o.ExportMultiplex(), "enable_pure_downlink": o.PureDownlink, "padding_min": o.PaddingMin, "padding_max": o.PaddingMax, "httpmask": o.HTTPMask(true), "rule_urls": o.ExportRuleURLs()}
+	if len(o.ReverseRoutes)>0 { config["reverse"] = map[string]any{"routes":o.ReverseRoutes} }
 	if o.Name != "" { config["name"] = o.Name }
 	if o.CustomTable != "" { config["custom_table"] = o.CustomTable }
 	if len(o.CustomTables) > 0 { config["custom_tables"] = o.CustomTables }

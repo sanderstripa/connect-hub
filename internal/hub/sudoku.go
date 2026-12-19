@@ -19,6 +19,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 )
 
@@ -305,7 +306,7 @@ func (m *Manager) Stop() error {
 		m.mu.Unlock()
 		return nil
 	}
-	err := cmd.Process.Kill()
+	err := cmd.Process.Signal(syscall.SIGTERM)
 	m.mu.Unlock()
 	if err != nil && !errors.Is(err, os.ErrProcessDone) {
 		return err
@@ -313,7 +314,12 @@ func (m *Manager) Stop() error {
 	select {
 	case <-done:
 	case <-time.After(5 * time.Second):
-		return errors.New("Sudoku stop timed out")
+		_ = cmd.Process.Kill()
+		select {
+		case <-done:
+		case <-time.After(5*time.Second):
+			return errors.New("Sudoku stop timed out")
+		}
 	}
 	m.mu.Lock()
 	m.lastError = ""

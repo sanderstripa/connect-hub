@@ -3,6 +3,7 @@ package sudoku
 
 import (
 	"context"
+	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -16,6 +17,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 
 	"github.com/mhsanaei/3x-ui/v3/internal/database/model"
@@ -48,6 +50,8 @@ type child struct {
 	sampleTimes map[string]time.Time
 	startedAt   time.Time
 	entry       *managedEntry
+	controllerAddress string
+	controllerSecret string
 }
 type Manager struct {
 	mu       sync.Mutex
@@ -194,6 +198,20 @@ func (m *Manager) ensure(inst Instance) error {
 		return err
 	}
 	path := filepath.Join(dir, "server.json")
+	// An unset external controller stays private while the authenticated panel can read official statistics.
+	controllerAddress, controllerSecret := options.ExternalController, options.ControllerSecret
+	if controllerAddress == "" {
+		listener, listenErr := net.Listen("tcp4", "127.0.0.1:0")
+		if listenErr != nil { return listenErr }
+		controllerAddress = listener.Addr().String()
+		_ = listener.Close()
+		var token [32]byte
+		if _, err := rand.Read(token[:]); err != nil { return err }
+		controllerSecret = hex.EncodeToString(token[:])
+		cfg["external_controller"], cfg["secret"] = controllerAddress, controllerSecret
+		raw, err = json.Marshal(cfg)
+		if err != nil { return err }
+	}
 	if err = os.WriteFile(path, raw, 0600); err != nil {
 		return err
 	}
@@ -235,7 +253,7 @@ func (m *Manager) ensure(inst Instance) error {
 		if entry != nil { entry.close() }
 		return err
 	}
-	c := &child{cmd: cmd, done: make(chan struct{}), fingerprint: fingerprint, instance: inst, dir: dir, counters: map[string][2]int64{}, sampleTimes: map[string]time.Time{}, startedAt: time.Now(), entry: entry}
+	c := &child{cmd: cmd, done: make(chan struct{}), fingerprint: fingerprint, instance: inst, dir: dir, counters: map[string][2]int64{}, sampleTimes: map[string]time.Time{}, startedAt: time.Now(), entry: entry, controllerAddress:controllerAddress, controllerSecret:controllerSecret}
 	for hash, value := range baseline {
 		c.counters[hash] = [2]int64{value.RX, value.TX}
 	}
@@ -265,8 +283,27 @@ func (m *Manager) stop(id int) {
 	deltas, _, _ := collect(c)
 	m.pending = append(m.pending, deltas...)
 	if c.entry != nil { c.entry.close() }
-	_ = c.cmd.Process.Kill()
-	<-c.done
+	// SIGTERM lets the core close sessions and persist monthly quotas before exiting.
+	_ = c.cmd.Process.Signal(syscall.SIGTERM)
+	select {
+	case <-c.done:
+	case <-time.After(5*time.Second):
+		_ = c.cmd.Process.Kill()
+		<-c.done
+	}
+	// The final core snapshot includes traffic between the last poll and shutdown.
+	var final map[string]struct{ RX, TX int64 }
+	if raw, err := os.ReadFile(filepath.Join(c.dir, "sudoku-stats.json")); err == nil && json.Unmarshal(raw, &final) == nil {
+		for _, client := range c.instance.Settings.Clients {
+			hash, err := UserHash(client.SudokuKey)
+			if err != nil { continue }
+			value, ok := final[hash]
+			if !ok { continue }
+			previous := c.counters[hash]
+			up, down := max(0,value.RX-previous[0]), max(0,value.TX-previous[1])
+			if up > 0 || down > 0 { m.pending = append(m.pending, Traffic{Tag:c.instance.Tag,Email:client.Email,Up:up,Down:down}) }
+		}
+	}
 	delete(m.children, id)
 }
 func (m *Manager) StopAll() {
