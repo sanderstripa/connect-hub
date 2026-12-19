@@ -50,6 +50,7 @@ func updateInventory(c *gin.Context) {
 		info, err := os.Stat(path)
 		installed := err == nil && info.Mode().IsRegular()
 		version := ""
+		sourceVersion := ""
 		if installed && name == "nginx" {
 			if out, e := exec.CommandContext(ctx, path, "-v").CombinedOutput(); e == nil {
 				version = strings.TrimSpace(strings.TrimPrefix(string(out), "nginx version: nginx/"))
@@ -66,12 +67,16 @@ func updateInventory(c *gin.Context) {
 		if installed && name == "sudoku" {
 			var build struct {
 				Dependencies struct {
+					SudokuSource struct {
+						Version string `json:"version"`
+					} `json:"sudokuSource"`
 					Sudoku map[string]struct {
 						URL string `json:"url"`
 					} `json:"sudoku"`
 				} `json:"dependencies"`
 			}
 			if raw, e := os.ReadFile(filepath.Join(filepath.Dir(bin), "BUILD.json")); e == nil && json.Unmarshal(raw, &build) == nil {
+				sourceVersion = build.Dependencies.SudokuSource.Version
 				if dep, ok := build.Dependencies.Sudoku[runtime.GOARCH]; ok {
 					if _, tail, ok := strings.Cut(dep.URL, "/download/"); ok && (strings.HasPrefix(dep.URL, "https://github.com/sanderstripa/sudoku-ui/") || strings.HasPrefix(dep.URL, "https://github.com/SUDOKU-ASCII/sudoku/")) {
 						version, _, _ = strings.Cut(tail, "/")
@@ -83,6 +88,7 @@ func updateInventory(c *gin.Context) {
 			}
 			if raw, e := os.ReadFile(filepath.Join(bin, "sudoku.independent.json")); e == nil && json.Unmarshal(raw, &marker) == nil && marker.Version != "" {
 				version = marker.Version
+				sourceVersion = ""
 			}
 		}
 		if name == "sudoku" {
@@ -97,7 +103,7 @@ func updateInventory(c *gin.Context) {
 				installed = false
 			}
 		}
-		components = append(components, gin.H{"id": name, "installed": installed, "version": version})
+		components = append(components, gin.H{"id": name, "installed": installed, "version": version, "sourceVersion": sourceVersion})
 	}
 	if native {
 		info, err := os.Stat("/opt/connect-hub/acme/acme.sh")

@@ -29,7 +29,7 @@ function preset(kind,selected,port,keys){
   client.flow=kind==='vless'?'xtls-rprx-vision':'';
   settings.decryption='none';settings.fallbacks=[];
   ib.streamSettings=JSON.stringify({network:kind==='vless'?'tcp':'xhttp',security:'reality',realitySettings:{show:false,target:selected.sni+':443',xver:0,serverNames:[selected.sni],privateKey:keys.privateKey,shortIds:[randomBytes(8).toString('hex')],settings:{publicKey:keys.publicKey,fingerprint:'chrome',serverName:selected.sni,spiderX:'/',mldsa65Verify:''}},...(kind==='xhttp'?{xhttpSettings:{path:'/'+randomBytes(12).toString('hex'),mode:'auto'}}:{tcpSettings:{acceptProxyProtocol:false,header:{type:'none'}}})});
- }else if(kind==='sudoku')Object.assign(settings,{aead:'chacha20-poly1305',table:'prefer_ascii'});
+ }else if(kind==='sudoku')Object.assign(settings,{aead:'chacha20-poly1305',table:'prefer_entropy',advanced:{paddingMin:5,paddingMax:15,pureDownlink:true,multiplex:'off',clientMultiplex:'off',httpMaskEnabled:true,httpMaskMode:'auto',clientHTTPMaskMode:'ws'}});
  else if(kind==='mtproto'){
   client.secret='ee'+randomBytes(16).toString('hex')+Buffer.from(selected.sni).toString('hex');
   Object.assign(settings,{fakeTlsDomain:selected.sni,routeThroughXray:false});
@@ -53,7 +53,7 @@ function exportRows(inbounds,defaultHost){
    let url='',reason='UNSUPPORTED_EXPORT';
    // Remote-node and fallback links need the panel's endpoint resolution.
    if(!ib.nodeId&&!ib.fallbackParent&&address){
-    if(ib.protocol==='sudoku'&&client.sudokuKey){url='sudoku://'+Buffer.from(JSON.stringify({h:address,p:ib.port,k:client.sudokuKey,a:(settings.table||'prefer_ascii').replace(/^prefer_/,''),e:settings.aead||'chacha20-poly1305',i:ib.id,c:client.id,m:1080,x:true,hd:true,hm:'auto',hx:'off',hy:'',n:name})).toString('base64url');}
+    if(ib.protocol==='sudoku'&&client.sudokuKey){const o=settings.advanced||{};url='sudoku://'+Buffer.from(JSON.stringify({h:o.managedHTTPS&&o.publicHost?o.publicHost:address,p:o.publicPort||ib.port,k:client.sudokuKey,a:(settings.table||'prefer_ascii').replace(/^prefer_/,''),e:settings.aead||'chacha20-poly1305',i:ib.id,c:client.id,m:o.clientPort||1080,x:!o.pureDownlink,hd:!o.httpMaskEnabled,hm:o.clientHTTPMaskMode||o.httpMaskMode||'auto',hx:o.clientMultiplex||o.multiplex||'off',hy:o.httpMaskPath||'',ht:!!o.httpMaskTLS,hh:o.httpMaskHost||'',t:o.customTable||undefined,ts:o.customTables?.length?o.customTables:undefined,n:o.name||name})).toString('base64url');}
     if(ib.protocol==='mtproto'&&client.secret)url='tg://proxy?'+new URLSearchParams({server:address,port:String(ib.port),secret:client.secret});
     if(ib.protocol==='shadowsocks'&&settings.method==='chacha20-ietf-poly1305'&&client.password&&(!stream.network||['tcp','raw'].includes(stream.network))&&(!stream.security||stream.security==='none'))url='ss://'+Buffer.from(settings.method+':'+client.password).toString('base64url')+'@'+host+':'+ib.port+'#'+encodeURIComponent(name);
     if(ib.protocol==='vless'&&['tcp','raw','xhttp','ws','grpc','httpupgrade'].includes(stream.network)&&['reality','tls','none',undefined].includes(stream.security)){

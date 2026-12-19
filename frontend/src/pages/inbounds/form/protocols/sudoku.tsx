@@ -50,6 +50,7 @@ export default function SudokuFields({ registeredClients = [], onApplyRecommende
   const label = (english: string, russian: string) => ru ? russian : english;
   const field = (name: string) => ['settings', 'advanced', name];
   const choices = (values: string[]) => values.map(value => ({ value, label: value }));
+  const httpModes = [...choices(['auto','stream','poll','ws']), {value:'legacy', label:label('Legacy (deprecated)', 'Legacy (устарел)')}];
   return (
     <>
       {onApplyRecommended && <>
@@ -62,7 +63,7 @@ export default function SudokuFields({ registeredClients = [], onApplyRecommende
         {mode === 'recommended' && <Alert type="info" showIcon title={label('Recommended HTTPS connection. Connect Hub starts its own Nginx entry and local web fallback. A trusted panel certificate and free ports are required. All fields are editable.', 'Рекомендуемое HTTPS-подключение. Connect Hub запускает собственный Nginx и локальный веб-fallback. Требуются доверенный сертификат панели и свободные порты. Все поля можно изменить.')} />}
       </>}
       <FormField name={['settings', 'aead']} label={t('pages.inbounds.form.sudokuEncryption')}>
-        <Select options={choices(['chacha20-poly1305', 'aes-128-gcm', 'none'])} />
+        <Select options={[...choices(['chacha20-poly1305', 'aes-128-gcm']), {value:'none', label:label('None (no AEAD encryption)', 'None (без AEAD-шифрования)')}]} />
       </FormField>
       <FormField name={['settings', 'table']} label={t('pages.inbounds.form.sudokuTable')}>
         <Select options={choices(['prefer_ascii', 'prefer_entropy', 'up_ascii_down_entropy', 'up_entropy_down_ascii'])} />
@@ -82,8 +83,8 @@ export default function SudokuFields({ registeredClients = [], onApplyRecommende
       <FormField name={field('fallbackAddress')} label={label('Fallback address', 'Адрес fallback')}><Input placeholder="127.0.0.1:1" /></FormField>
       <Divider>HTTPMask</Divider>
       <FormField name={field('httpMaskEnabled')} label={label('Enable HTTPMask', 'Включить HTTPMask')} valueProp="checked"><Switch /></FormField>
-      <FormField name={field('httpMaskMode')} label={label('Server HTTPMask mode', 'Режим HTTPMask сервера')}><Select options={choices(['legacy','stream','poll','auto','ws'])} /></FormField>
-      <FormField name={field('clientHTTPMaskMode')} label={label('Client HTTPMask mode', 'Режим HTTPMask клиента')}><Select options={[{value:'',label:label('Same as server','Как на сервере')},...choices(['legacy','stream','poll','auto','ws'])]} /></FormField>
+      <FormField name={field('httpMaskMode')} label={label('Server HTTPMask mode', 'Режим HTTPMask сервера')}><Select options={httpModes} /></FormField>
+      <FormField name={field('clientHTTPMaskMode')} label={label('Client HTTPMask mode', 'Режим HTTPMask клиента')}><Select options={[{value:'',label:label('Same as server','Как на сервере')},...httpModes]} /></FormField>
       <FormField name={field('managedHTTPS')} label={label('Managed HTTPS / Nginx and web fallback', 'Управляемый HTTPS / Nginx и веб-fallback')} valueProp="checked"><Switch /></FormField>
       <FormField name={field('publicHost')} label={label('HTTPS hostname','Имя узла HTTPS')} tooltip={label('Empty: choose a name or IP from the trusted panel certificate. This is the advertised endpoint.','Пустое поле: выбрать имя или IP из доверенного сертификата панели. Этот адрес будет передан клиенту.')}><Input placeholder={label('Automatic from certificate','Автоматически из сертификата')} /></FormField>
       <FormField name={field('httpMaskTLS')} label={label('TLS (client profile)', 'TLS (профиль клиента)')} valueProp="checked"><Switch /></FormField>

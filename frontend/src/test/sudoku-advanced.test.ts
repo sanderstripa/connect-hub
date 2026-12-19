@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { recommendedSudokuSettings } from '@/lib/xray/sudoku-preset';
-import { defaultSudokuAdvanced, SudokuAdvancedSchema, SudokuInboundSettingsSchema } from '@/schemas/protocols/inbound/sudoku';
+import { defaultSudokuAdvanced, newSudokuAdvanced, SudokuAdvancedSchema, SudokuInboundSettingsSchema } from '@/schemas/protocols/inbound/sudoku';
 
 test('legacy Sudoku settings keep the previous tunnel behavior', () => {
   expect(SudokuInboundSettingsSchema.parse({}).advanced).toBeUndefined();
@@ -21,13 +21,14 @@ test('individual key overrides preserve explicit unlimited values', () => {
   expect(SudokuAdvancedSchema.safeParse({userLimits:{device:{downloadMbps:-1}}}).success).toBe(false);
 });
 
-test('recommended settings generate four unique valid tables and a fresh path with separate modes', () => {
+test('recommended settings match v0.5.2-2 and generate a fresh path with separate modes', () => {
   const first = recommendedSudokuSettings();
   const next = recommendedSudokuSettings();
   const parsed = SudokuInboundSettingsSchema.parse(first);
-  expect(parsed.table).toBe('up_ascii_down_entropy');
-  expect(parsed.advanced).toMatchObject({paddingMin:2,paddingMax:7,multiplex:'auto',clientMultiplex:'on',httpMaskEnabled:true,httpMaskMode:'auto',clientHTTPMaskMode:'stream',httpMaskTLS:true,managedHTTPS:true,suspiciousAction:'fallback'});
-  expect(new Set(first.advanced.customTables).size).toBe(4);
+  expect(parsed.table).toBe('prefer_entropy');
+  expect(newSudokuAdvanced()).toMatchObject({paddingMin:5,paddingMax:15,pureDownlink:true,multiplex:'off',httpMaskEnabled:true,httpMaskMode:'auto',clientHTTPMaskMode:'ws'});
+  expect(parsed.advanced).toMatchObject({paddingMin:5,paddingMax:15,pureDownlink:true,multiplex:'off',clientMultiplex:'off',httpMaskEnabled:true,httpMaskMode:'auto',clientHTTPMaskMode:'ws',httpMaskTLS:true,managedHTTPS:true,suspiciousAction:'fallback'});
+  expect(first.advanced.customTables).toEqual([]);
   expect(new Set([first.corePort, first.advanced.publicPort, Number(first.advanced.fallbackAddress.split(':')[1])]).size).toBe(3);
   expect(first.advanced.publicPort).toBeGreaterThanOrEqual(20000);
   expect(first.advanced.fallbackAddress).toMatch(/^127\.0\.0\.1:\d+$/);

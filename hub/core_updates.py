@@ -193,7 +193,7 @@ def install(kind, tag):
                         probe_config.chmod(0o600)
                         os.chown(probe_config, account.pw_uid, account.pw_gid)
                         run(['/usr/sbin/runuser', '-u', 'connect-hub', '--', str(candidate), 'access', str(probe_config)])
-                elif kind == 'sudoku':
+                elif kind.startswith('sudoku'):
                     # The upstream compatibility client is not sufficient. A
                     # candidate must pass the actual Connect Hub native-listen and
                     # access-control probe in a private network namespace.

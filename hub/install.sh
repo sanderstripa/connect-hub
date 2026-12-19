@@ -167,6 +167,11 @@ for kind in ('mtg','sudoku'):
  marker=old/(kind+'.independent.json')
  if not marker.is_file() or marker.is_symlink():continue
  data=json.loads(marker.read_text())
+ if kind=='sudoku' and data.get('version')=='core-v0.7.1':
+  dependencies=json.loads((new.parent/'BUILD.json').read_text())['dependencies']
+  if dependencies.get('sudokuSource',{}).get('version')=='v0.5.2-2':
+   (new/marker.name).unlink(missing_ok=True)
+   continue
  for binary in old.glob(kind+'-linux-*'):
   if binary.is_symlink() or not binary.is_file() or not (new/binary.name).is_file():continue
   if hashlib.sha256(binary.read_bytes()).hexdigest()!=data.get('sha256'):raise SystemExit('Independent core checksum mismatch')

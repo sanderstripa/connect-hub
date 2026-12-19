@@ -1,0 +1,20 @@
+diff --git a/internal/controller/controller.go b/internal/controller/controller.go
+index f60e2e1..f90b55e 100644
+--- a/internal/controller/controller.go
++++ b/internal/controller/controller.go
+@@ -137,9 +137,15 @@ func (c *controller) routes() http.Handler {
+ 	return mux
+ }
+ 
++// BuildVersion is injected by Connect Hub from its independently verified source tag.
++var BuildVersion string
++
+ // version is the module version the binary was built from, e.g. "sudoku v0.5.2". Panels only need
+ // it to be non-empty; anything without "honk" in it is treated as mihomo.
+ func version() string {
++	if BuildVersion != "" {
++		return "sudoku " + BuildVersion
++	}
+ 	if info, ok := debug.ReadBuildInfo(); ok && info.Main.Version != "" && info.Main.Version != "(devel)" {
+ 		return "sudoku " + info.Main.Version
+ 	}

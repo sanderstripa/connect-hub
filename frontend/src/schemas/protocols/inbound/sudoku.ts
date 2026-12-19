@@ -49,6 +49,12 @@ export const SudokuAdvancedSchema = z.object({
   path: ['paddingMax'], message: 'Maximum padding must be greater than or equal to minimum padding',
 });
 export const defaultSudokuAdvanced = () => SudokuAdvancedSchema.parse({});
+// Keep parsing defaults for old saved records. The v0.5.2-2 templates apply only to new connections.
+export const newSudokuAdvanced = () => SudokuAdvancedSchema.parse({
+  paddingMin: 5, paddingMax: 15, pureDownlink: true,
+  multiplex: 'off', clientMultiplex: 'off',
+  httpMaskEnabled: true, httpMaskMode: 'auto', clientHTTPMaskMode: 'ws',
+});
 export const SudokuInboundSettingsSchema = z.object({
   masterKey: z.string().default(''),
   publicKey: z.string().default(''),

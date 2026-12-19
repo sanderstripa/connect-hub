@@ -22,7 +22,7 @@ interface Inventory {
   architecture: string;
   kernel: string;
   rebootRequired: boolean;
-  components: { id: string; installed: boolean; version?: string }[];
+  components: { id: string; installed: boolean; version?: string; sourceVersion?: string }[];
 }
 interface Check {
   state: string;
@@ -221,6 +221,7 @@ export default function UpdateCenter({
     key: string;
     name: string;
     installed?: string;
+    sourceVersion?: string;
     latest?: string;
     present?: boolean;
     update?: boolean;
@@ -281,7 +282,7 @@ export default function UpdateCenter({
         <div className="uc-row">
           <div className="uc-name">
             <strong>{r.name}</strong>
-            <span>{r.installed || '—'}</span>
+            <span>{r.sourceVersion || r.installed || '—'}</span>
           </div>
           <div className="uc-state" data-state={state}>
             {states[state].icon}
@@ -295,7 +296,7 @@ export default function UpdateCenter({
       children: r.children ?? (
         <div className="uc-details">
           <Typography.Text type="secondary">
-            {tr('sudokuInstalled', 'Installed')}: {r.installed || '—'}
+            {tr('sudokuInstalled', 'Installed')}: {r.sourceVersion || r.installed || '—'}
             {r.latest && (
               <>
                 {' '}
@@ -411,6 +412,7 @@ export default function UpdateCenter({
             key: 'sudoku',
             name: 'Sudoku Connect',
             installed: item('sudoku')?.version,
+            sourceVersion: item('sudoku')?.sourceVersion,
             present: item('sudoku')?.installed,
             latest: versions.sudoku,
             managed:

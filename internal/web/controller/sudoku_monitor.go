@@ -65,6 +65,10 @@ func sudokuMonitor(c *gin.Context) {
 		version = override.Version
 		originalVersion = ""
 	}
+	compatibilityVersion := version
+	if originalVersion != "" {
+		version = originalVersion
+	}
 	uptime := sudoku.GetManager().Uptime()
 	if state.Uptime > uptime {
 		uptime = state.Uptime
@@ -72,7 +76,7 @@ func sudokuMonitor(c *gin.Context) {
 	if !running {
 		uptime = 0
 	}
-	jsonObj(c, gin.H{"state": status, "configured": configured, "version": version, "originalVersion": originalVersion, "uptime": uptime}, nil)
+	jsonObj(c, gin.H{"state": status, "configured": configured, "version": version, "originalVersion": originalVersion, "compatibilityVersion": compatibilityVersion, "uptime": uptime}, nil)
 }
 
 func sudokuReleases(c *gin.Context) {
