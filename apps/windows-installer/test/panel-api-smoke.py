@@ -77,7 +77,7 @@ with tempfile.TemporaryDirectory(prefix='connect-desktop-proof-',dir=pkg.parent)
    assert profile['path'].startswith('sudoku-import/') and sudoku_client['sudokuKey'] not in profile['path']
    import urllib.request
    with urllib.request.urlopen(access['LOCAL_URL']+profile['path'],timeout=10) as response:
-    config=response.read().decode();assert sudoku_client['sudokuKey'] in config and 'sudoku' in config and 'enable-pure-downlink: false' in config
+    config=response.read().decode();assert sudoku_client['sudokuKey'] in config and 'sudoku' in config and 'enable-pure-downlink: true' in config
    print('PASS: public signed Sudoku Clash profile matches original device key without panel login',flush=True)
    encoded=json.dumps(rows)
    export="const c=require('./connections.cjs');let b='';process.stdin.on('data',x=>b+=x);process.stdin.on('end',()=>{const r=c.exportRows(JSON.parse(b),'203.0.113.10');if(r.length!==5||r.some(x=>!x.url))process.exit(1);console.log('PASS: all five real panel client links exported');});"
