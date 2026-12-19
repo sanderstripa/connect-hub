@@ -100,7 +100,7 @@ try{
     assert.equal(inventory.success,true);
     const adapted=inventory.obj.components.find(entry=>entry.id==='sudoku');
     const original=inventory.obj.components.find(entry=>entry.id==='sudoku-original');
-    assert.equal(adapted.installed,true);assert.equal(adapted.version,monitor.obj.version);
+    assert.equal(adapted.installed,true);assert.equal(adapted.sourceVersion,monitor.obj.version);assert.equal(adapted.version,monitor.obj.compatibilityVersion);
     assert.equal(original.installed,false);
     await dialog.getByText('Sudoku Connect',{exact:true}).waitFor();
     assert.equal(await dialog.getByText('Sudoku',{exact:true}).count(),1);
