@@ -1,0 +1,38 @@
+name: Live published update discovery diagnostic
+on:
+  push:
+    branches: [diagnostics/live-update-129]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+      - name: Fetch and verify exact published 1.2.9
+        run: |
+          mkdir -p /tmp/ch-old-exact
+          cd /tmp/ch-old-exact
+          curl -fsSL https://github.com/sanderstripa/connect-hub/releases/download/v1.2.9/SHA256SUMS -o SHA256SUMS
+          curl -fsSL https://github.com/sanderstripa/connect-hub/releases/download/v1.2.9/connect-hub-linux-amd64.tar.gz -o connect-hub-linux-amd64.tar.gz
+          grep ' connect-hub-linux-amd64.tar.gz$' SHA256SUMS | sha256sum -c
+          tar -xzf connect-hub-linux-amd64.tar.gz
+          ./connect-hub/connect-hub -v
+      - name: Install browser
+        run: |
+          npm install --prefix diagnostics --no-save playwright@1.61.0
+          cd diagnostics
+          npx playwright install --with-deps chromium
+      - name: Live authenticated update response and visible update button
+        run: python3 diagnostics/update-check.py
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: live-update-evidence
+          path: |
+            /tmp/ch-old-exact/update-visible.png
+            /tmp/ch-old-exact/panel.log
