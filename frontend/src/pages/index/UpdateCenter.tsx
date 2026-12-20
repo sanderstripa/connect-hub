@@ -82,6 +82,7 @@ export default function UpdateCenter({
   const tr = (key: string, fallback: string) => t('pages.index.' + key, { defaultValue: fallback });
   const [modal, context] = Modal.useModal();
   const [checking, setChecking] = useState(false);
+  const [panelCheckFailed, setPanelCheckFailed] = useState(false);
   const [check, setCheck] = useState<Check>();
   const [inventory, setInventory] = useState<Inventory>();
   const [versions, setVersions] = useState<Record<string, string | undefined>>({});
@@ -100,10 +101,13 @@ export default function UpdateCenter({
     return data;
   }, []);
   const load = useCallback(async () => {
+    const panelLoad = get<PanelUpdateInfo>('/panel/api/server/getPanelUpdateInfo').then((panel) => {
+      setPanelCheckFailed(!panel);
+      onInfo(panel ?? { currentVersion: window.X_UI_CUR_VER || '', latestVersion: '', updateAvailable: false });
+    });
     const inv = await loadInventory();
-    const [panel, xray, original, originalVerified, sudoku, mtg, acme, files, sys] =
+    const [xray, original, originalVerified, sudoku, mtg, acme, files, sys] =
       await Promise.all([
-        get<PanelUpdateInfo>('/panel/api/server/getPanelUpdateInfo'),
         get<CoreRelease[]>('/panel/api/server/getXrayVersion?details=true'),
         get<{ latest: string }>('/panel/hub/api/sudoku/original-release'),
         inv?.native && inv.components.some((c) => c.id === 'sudoku-original' && c.installed)
@@ -115,13 +119,7 @@ export default function UpdateCenter({
         get<Geo[]>('/panel/hub/api/updates/geofiles?check=true'),
         inv?.native ? get<{ packages?: PackageRow[] }>('/panel/hub/api/updates/system') : undefined,
       ]);
-    if (panel) onInfo(panel);
-    else
-      onInfo({
-        currentVersion: window.X_UI_CUR_VER || '',
-        latestVersion: '',
-        updateAvailable: false,
-      });
+    await panelLoad;
     setVersions({
       xray: latestStable(xray ?? []),
       original: inv?.components.some((c) => c.id === 'sudoku-original' && c.installed)
@@ -238,13 +236,13 @@ export default function UpdateCenter({
     const state =
       starting === r.key || job?.state === 'running' || job?.state === 'pending'
         ? 'running'
-        : actionError === r.key || job?.state === 'failed'
+        : actionError === r.key || (r.key === 'panel' && panelCheckFailed) || job?.state === 'failed'
           ? 'error'
           : r.present === false
             ? 'absent'
             : available
               ? 'available'
-              : job?.state === 'success'
+              : job?.state === 'success' && (r.key !== 'panel' || !!r.latest)
                 ? 'success'
                 : r.checked || difference !== undefined
                   ? 'current'
@@ -367,7 +365,7 @@ export default function UpdateCenter({
           </Typography.Text>
         </Space>
         {check?.errors && Object.keys(check.errors).length > 0 && (
-          <Alert type="warning" title={Object.keys(check.errors).join(', ')} />
+          <Alert type="warning" title={Object.keys(check.errors).join(', ')} description={check.errors.panel} />
         )}
         {category(tr('updateCategoryPanel', 'Control panel'), [
           {

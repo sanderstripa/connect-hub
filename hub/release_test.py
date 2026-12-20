@@ -30,7 +30,12 @@ class ReleaseSelection(unittest.TestCase):
 
     def test_network_failure_does_not_install_an_old_fallback(self):
         def fetch(url):raise urllib.error.HTTPError(url,503,'Unavailable',{},None)
-        with self.assertRaises(urllib.error.HTTPError):resolve(fetch=fetch)
+        with self.assertRaises(urllib.error.HTTPError):resolve(fetch=fetch,fallback=lambda arch,tag: fetch('public'))
+
+    def test_rate_limit_falls_back_to_public_stable(self):
+        def fetch(url):raise urllib.error.HTTPError(url,403,'Rate limit',{},None)
+        self.assertEqual(resolve(fetch=fetch,fallback=lambda arch,tag:'v1.3.0'),'v1.3.0')
+        self.assertEqual(resolve(tag='v1.3.0',fetch=fetch,fallback=lambda arch,tag:tag),'v1.3.0')
 
     def test_invalid_explicit_tag_is_rejected_before_network(self):
         with self.assertRaises(ValueError):resolve(tag='../../other/repo',fetch=lambda url:self.fail(url))

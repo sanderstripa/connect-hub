@@ -81,3 +81,26 @@ test('unifies rows and shows only a real newer update action', async () => {
   expect(screen.queryByText('core-v0.7.0')).toBeNull();
   expect(post).not.toHaveBeenCalled();
 });
+
+test('failed panel release check overrides historic successful update job', async () => {
+  vi.spyOn(HttpUtil, 'get').mockImplementation(async (url) => {
+    if (url.includes('getPanelUpdateInfo')) return new Msg(false, '', undefined);
+    if (url.includes('getUpdateStatus')) return new Msg(true, '', { runId: 'old', state: 'success' });
+    return new Msg(false, '', undefined);
+  });
+  renderWithProviders(
+    <UpdateCenter
+      target="all"
+      status={new Status()}
+      info={{ currentVersion: '1.2.9', latestVersion: '', updateAvailable: false }}
+      devChannelEnable={false}
+      onInfo={vi.fn()}
+      onClose={vi.fn()}
+      onBusy={vi.fn()}
+    />,
+  );
+  await waitFor(() => {
+    const row = Array.from(document.querySelectorAll('.uc-row')).find((element) => element.textContent?.includes('Connect Hub'));
+    expect(row?.querySelector('.uc-state')?.getAttribute('data-state')).toBe('error');
+  });
+});

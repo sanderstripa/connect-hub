@@ -481,15 +481,87 @@ func fetchLatestPanelVersion() (string, error) {
 // fetchPanelRelease fetches a release from GitHub. An empty tag resolves the
 // latest stable release; a non-empty tag (e.g. dev-latest) resolves that tag.
 func fetchPanelRelease(tag string) (*service.Release, error) {
+	client := (&service.SettingService{}).NewProxiedHTTPClient(10 * time.Second)
+	return fetchPanelReleaseWithClient(client, tag)
+}
+
+const panelReleaseWeb = "https://github.com/sanderstripa/connect-hub/releases"
+
+func fetchPanelReleaseWithClient(client *http.Client, tag string) (*service.Release, error) {
+	release, err := fetchPanelReleaseAPI(client, tag)
+	if err == nil || tag != "" {
+		return release, err
+	}
+	// The public REST API is rate-limited per egress IP. The canonical
+	// GitHub release redirect remains available without the REST quota.
+	fallback, fallbackErr := fetchPanelReleaseRedirect(client)
+	if fallbackErr != nil {
+		return nil, fmt.Errorf("panel release API: %v; public release: %w", err, fallbackErr)
+	}
+	return fallback, nil
+}
+
+func fetchPanelReleaseRedirect(client *http.Client) (*service.Release, error) {
+	redirectClient := *client
+	redirectClient.CheckRedirect = func(_ *http.Request, _ []*http.Request) error {
+		return http.ErrUseLastResponse
+	}
+	resp, err := redirectClient.Head(panelReleaseWeb + "/latest")
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusFound && resp.StatusCode != http.StatusMovedPermanently && resp.StatusCode != http.StatusTemporaryRedirect && resp.StatusCode != http.StatusPermanentRedirect {
+		return nil, fmt.Errorf("public release redirect returned HTTP %d", resp.StatusCode)
+	}
+	location, err := resp.Location()
+	if err != nil || location.Scheme != "https" || location.Host != "github.com" || location.User != nil || location.RawQuery != "" || location.Fragment != "" {
+		return nil, fmt.Errorf("invalid public release redirect")
+	}
+	tag, ok := strings.CutPrefix(location.Path, "/sanderstripa/connect-hub/releases/tag/")
+	if !ok || !regexp.MustCompile(`^v[0-9]+\.[0-9]+\.[0-9]+$`).MatchString(tag) {
+		return nil, fmt.Errorf("invalid stable release tag in redirect")
+	}
+	// A published tag is not necessarily installable. Require the exact
+	// architecture checksum before offering it. The installer verifies
+	// the downloaded archive against this manifest independently.
+	manifest, err := client.Get(panelReleaseWeb + "/download/" + tag + "/SHA256SUMS")
+	if err != nil {
+		return nil, err
+	}
+	defer manifest.Body.Close()
+	if manifest.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("release checksum manifest returned HTTP %d", manifest.StatusCode)
+	}
+	data, err := io.ReadAll(io.LimitReader(manifest.Body, 64<<10))
+	if err != nil {
+		return nil, err
+	}
+	archive := "connect-hub-linux-" + runtime.GOARCH + ".tar.gz"
+	matches := 0
+	for _, line := range strings.Split(string(data), "\n") {
+		fields := strings.Fields(line)
+		if len(fields) == 2 && fields[1] == archive && regexp.MustCompile(`^[a-f0-9]{64}$`).MatchString(fields[0]) {
+			matches++
+		}
+	}
+	if matches != 1 {
+		return nil, fmt.Errorf("release lacks a unique checksum for %s", archive)
+	}
+	return &service.Release{TagName: tag}, nil
+}
+
+func fetchPanelReleaseAPI(client *http.Client, tag string) (*service.Release, error) {
 	url := "https://api.github.com/repos/sanderstripa/connect-hub/releases/latest"
 	if tag != "" {
 		url = "https://api.github.com/repos/sanderstripa/connect-hub/releases/tags/" + tag
 	}
-	client := (&service.SettingService{}).NewProxiedHTTPClient(10 * time.Second)
 	req, reqErr := http.NewRequestWithContext(context.Background(), http.MethodGet, url, nil)
 	if reqErr != nil {
 		return nil, reqErr
 	}
+	req.Header.Set("Accept", "application/vnd.github+json")
+	req.Header.Set("User-Agent", "Connect-Hub-updater")
 	resp, err := client.Do(req)
 	if err != nil {
 		return nil, err
@@ -505,6 +577,9 @@ func fetchPanelRelease(tag string) (*service.Release, error) {
 	var release service.Release
 	if err := json.NewDecoder(io.LimitReader(resp.Body, maxPanelReleaseBytes)).Decode(&release); err != nil {
 		return nil, err
+	}
+	if release.TagName == "" {
+		return nil, fmt.Errorf("GitHub returned an empty release tag")
 	}
 	return &release, nil
 }
