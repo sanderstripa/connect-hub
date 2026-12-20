@@ -10,7 +10,7 @@ try {
  await page.locator('button[type=submit]').click();
  await page.waitForURL('**/panel/');
  await page.locator('.ov-action-updates').click();
- const panel=page.locator('.uc-row').filter({hasText:'Connect Hub'});
+ const panel=page.locator('.uc-row').filter({has:page.getByText('Connect Hub',{exact:true})});
  await panel.getByText('v1.3.1',{exact:true}).waitFor({timeout:90000});
  console.log('REAL 1.2.9 PANEL ROW:',await panel.innerText());
  await panel.click();
