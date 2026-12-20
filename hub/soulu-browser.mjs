@@ -342,7 +342,7 @@ try{
    const shell=[...document.querySelectorAll('.panel-app > .ant-layout > .content-shell')].find(el=>el.getBoundingClientRect().height>0);
    return header&&shell&&(matchMedia('(max-width: 768px)').matches
     ? shell.parentElement.getBoundingClientRect().top >= header.getBoundingClientRect().bottom
-    : parseFloat(getComputedStyle(shell).paddingBlockStart)>=header.getBoundingClientRect().height);
+    : shell.getBoundingClientRect().top+parseFloat(getComputedStyle(shell).paddingBlockStart)>=header.getBoundingClientRect().bottom-1);
   });
   const metrics=await page.evaluate(()=>{
    const header=document.querySelector('.app-header').getBoundingClientRect();
@@ -361,8 +361,10 @@ try{
   const settings=page.locator('.header-utilities').getByRole('link',{name:'Settings',exact:true});
   await settings.click();
   const settingsNav=page.locator('.settings-navigation');
-  const network=settingsNav.locator('.settings-network');
-  await network.locator('summary').click();
+  const cards=page.locator('.settings-tile-grid');
+  assert.equal(await cards.getByRole('link').count(),12);
+  await cards.locator('a[href$="/groups"]').click();
+  const network=page.locator('.settings-group-links');
   const networkLinks=['groups','nodes','hosts','clean-ip','dns-tunnel','tunnels','outbound','routing'];
   assert.equal(await network.getByRole('link').count(),networkLinks.length);
   await page.screenshot({path:path.join(cfg.output,'navigation-network-concept-3.png')});
@@ -381,7 +383,14 @@ try{
    ['API Docs','api-docs'],['About Connect Hub','settings#about'],['Basics','xray#basic'],['Balancers','xray#balancer'],
    ['DNS','xray#dns'],['Advanced','xray#advanced'],
   ]){
-   await settingsNav.getByRole('link',{name,exact:true}).click();
+   const group=route.startsWith('xray')?'xray#basic':
+      route==='logs'?'settings#storage':
+      ['settings#telegram','settings#email','settings#discord','settings#wechat','assistant','api-docs'].includes(route)?'settings#telegram':
+      route;
+   if(group!==route) {
+     await settingsNav.locator('a[href$="/'+group+'"]').click();
+     await page.locator('.settings-group-links').locator('a[href$="/'+route+'"]').click();
+   } else await settingsNav.locator('a[href$="/'+route+'"]').click();
    await page.waitForURL('**/panel/'+route);
    await brandCheck();
    assert.equal(await settings.getAttribute('aria-current'),'page');
@@ -440,35 +449,24 @@ try{
     }
     await page.getByRole('link',{name:'Settings',exact:true}).click();
     await page.waitForURL('**/settings');
+    const cards=page.locator('.settings-tile-grid');
+    assert.equal(await cards.getByRole('link').count(),12);
+    await cards.locator('a[href$="/groups"]').click();
     await hamburger.click();const drawer=page.getByRole('dialog');await drawer.waitFor();
-    await page.locator('.mobile-navigation-drawer .ant-drawer-content-wrapper').evaluate(async el=>{await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));await Promise.all(el.getAnimations({subtree:true}).map(a=>a.finished.catch(()=>{})));});
-    await page.waitForFunction(()=>{const r=document.querySelector('[role="dialog"]')?.getBoundingClientRect();return r && r.x>=0;});
+    await page.locator('.mobile-navigation-drawer .ant-drawer-content-wrapper').evaluate(async el=>{await new Promise(resolve=>requestAnimationFrame(resolve));await Promise.all(el.getAnimations({subtree:true}).map(a=>a.finished.catch(()=>{})));});
     const b=await drawer.boundingBox();assert.ok(b.x>=0&&b.x+b.width<=width+1);
-    await page.screenshot({path:path.join(cfg.output,'mobile-menu-'+width+'-'+'concept-3'+'.png')});
-    const networkMenu=drawer.locator('.ant-menu-submenu-title').filter({has:page.getByText('Network',{exact:true})});
-    assert.equal(await networkMenu.count(),1);
-    if(await networkMenu.getAttribute('aria-expanded')!=='true')await networkMenu.click();
-    const hosts=drawer.getByRole('menuitem',{name:'Hosts',exact:true});
-    await Promise.all([page.waitForURL('**/hosts'),hosts.click()]);
+    await page.screenshot({path:path.join(cfg.output,'mobile-menu-'+width+'-concept-3.png')});
+    await drawer.getByRole('link',{name:'Network',exact:true}).click();
     await drawer.waitFor({state:'hidden'});
-    await hamburger.click();
-    await drawer.waitFor();
-    const integrationsMenu=drawer.locator('.ant-menu-submenu-title').filter({has:page.getByText('Integrations',{exact:true})});
-    assert.equal(await integrationsMenu.count(),1);
-    if(await integrationsMenu.getAttribute('aria-expanded')!=='true')await integrationsMenu.click();
-    const apiDocs=drawer.getByRole('menuitem',{name:'API Docs',exact:true});
-    await apiDocs.waitFor();
-    await drawer.evaluate(async el=>{
-     await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
-     await Promise.all(el.getAnimations({subtree:true}).map(animation=>animation.finished.catch(()=>{})));
-    });
-    await Promise.all([page.waitForURL('**/api-docs'),apiDocs.click()]);
-
-    await page.getByRole('dialog').waitFor({state:'hidden'});
-    await page.getByRole('link',{name:'Settings',exact:true}).click();
-    await page.waitForURL('**/settings');
-    await hamburger.click();await page.getByRole('dialog').waitFor();await page.keyboard.press('Escape');
-    await page.getByRole('dialog').waitFor({state:'hidden'});
+    await page.locator('.settings-group-links').getByRole('link',{name:'Hosts',exact:true}).click();
+    await page.waitForURL('**/hosts');
+    await hamburger.click();await drawer.waitFor();
+    await drawer.getByRole('link',{name:'Integrations',exact:true}).click();
+    await drawer.waitFor({state:'hidden'});
+    await page.locator('.settings-group-links').getByRole('link',{name:'API Docs',exact:true}).click();
+    await page.waitForURL('**/api-docs');
+    await hamburger.click();await drawer.waitFor();await page.keyboard.press('Escape');
+    await drawer.waitFor({state:'hidden'});
     await page.goto(cfg.url+'panel/connections');await page.locator('.inbound-card').first().waitFor();
     const list=page.locator('.inbound-card-list');
     assert.ok(await list.evaluate(el=>getComputedStyle(el).gridAutoFlow==='column'));
@@ -537,7 +535,7 @@ try{
  await page.setViewportSize({width:1440,height:900});
  // Exercise the same origin across sign-out, the login entry and sign-in.
  await page.goto(cfg.url+'panel/settings');
- await page.getByRole('link',{name:'Appearance',exact:true}).click();
+ await page.locator('.settings-tile-grid a[href$="#appearance"]').click();
  await page.getByRole('radio',{name:'Dark',exact:true}).check();
  await page.locator('html[data-mode="dark"]').waitFor({state:'attached'});
  assert.equal(await page.locator('meta[name="theme-color"]').getAttribute('content'), '#0B0C0E');
@@ -559,11 +557,8 @@ try{
  // Verify that mobile users can actually change the theme through the settings drawer.
  await page.setViewportSize({width:390,height:900});
  await page.goto(cfg.url+'panel/settings');
- await page.getByRole('button',{name:'Navigation',exact:true}).click();
- const appearanceDrawer=page.getByRole('dialog');
- await appearanceDrawer.getByRole('menuitem',{name:'Appearance',exact:true}).click();
+ await page.locator('.settings-tile-grid a[href$="#appearance"]').click();
  await page.waitForURL('**/settings#appearance');
- await appearanceDrawer.waitFor({state:'hidden'});
  await page.getByRole('radio',{name:'Light',exact:true}).check();
  await page.locator('html[data-mode="light"]').waitFor({state:'attached'});
  await page.getByRole('radio',{name:'Dark',exact:true}).check();
@@ -579,15 +574,14 @@ try{
  assert.equal(await page.locator('html').getAttribute('data-mode'),'dark');
  await page.setViewportSize({width:1440,height:900});
  await page.goto(cfg.url+'panel/settings');
- await page.getByRole('link',{name:'Appearance',exact:true}).click();
+ await page.locator('.settings-tile-grid a[href$="#appearance"]').click();
  const appearance = cfg.url+'panel/settings#appearance';
  const pantone = page.getByRole('radio',{name:/Sand Dollar/});
  await page.getByRole('radio',{name:'Light',exact:true}).check();
- await page.getByRole('radio',{name:'Tiles',exact:true}).check();
  await pantone.check();
  await page.reload();
  await page.locator('html[data-mode="light"][data-palette="pantone-2006-13-1106"]').waitFor({state:'attached'});
- assert.ok(await page.getByRole('radio',{name:'Tiles',exact:true}).isChecked());
+ assert.equal(await page.getByRole('radio',{name:'Tiles',exact:true}).count(),0);
  assert.ok(await pantone.isChecked());
  assert.equal(await page.locator('.appearance-swatch').count(),30);
  await page.locator('.app-header').getByRole('link',{name:'Settings',exact:true}).click();
@@ -598,26 +592,26 @@ try{
  await page.locator('h1').filter({hasText:'Миграция'}).waitFor();
  await page.locator('.settings-tile-back').click();
  await tiles.waitFor();
- await tiles.getByRole('link',{name:'Security',exact:true}).click();
+ await tiles.locator('a[href$="#ssh-security"]').click();
  await page.getByRole('heading',{name:'Security',exact:true}).waitFor();
  await page.locator('.settings-tile-back').click();
  await tiles.waitFor();
  assert.equal(await page.locator('.settings-navigation').count(),0);
  await page.screenshot({path:path.join(cfg.output,'concept-3-settings-tiles-desktop.png'),fullPage:true});
- await tiles.getByRole('link',{name:'Connect Labs',exact:true}).click();
+ await tiles.locator('a[href$="/hub"]').click();
  await page.getByRole('heading',{name:'Connect Labs',exact:true}).waitFor();
  await page.setViewportSize({width:390,height:900});
  await page.locator('.settings-tile-back').click();
  await tiles.waitFor();
- assert.equal(await tiles.evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length),2);
+ assert.equal(await tiles.evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length),1);
  assert.equal(await page.getByRole('button',{name:'Navigation',exact:true}).count(),0);
  await page.screenshot({path:path.join(cfg.output,'mobile-settings-tiles.png'),fullPage:true});
- await tiles.getByRole('link',{name:'Appearance',exact:true}).click();
+ await tiles.locator('a[href$="#appearance"]').click();
  await page.waitForURL(appearance);
- await page.getByRole('radio',{name:'List',exact:true}).check();
+ assert.equal(await page.getByRole('radio',{name:'List',exact:true}).count(),0);
  assert.ok(await pantone.isChecked());
  await page.getByRole('button',{name:'Navigation',exact:true}).click();
- await page.getByRole('dialog').getByRole('menuitem',{name:'Connect Labs',exact:true}).click();
+ await page.getByRole('dialog').getByRole('link',{name:'Connect Labs',exact:true}).click();
  await page.getByRole('heading',{name:'Connect Labs',exact:true}).waitFor();
  console.log('PASS: desktop and mobile appearance, persisted Pantone palette, and Connect Labs in both settings views');
  console.log('PASS: desktop horizontal header, mobile navigation gestures and settings drawer, responsive monitoring tiles and graph modes and horizontal inbound selection with scoped clients');

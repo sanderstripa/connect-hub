@@ -2,7 +2,6 @@ import { useState } from 'react';
 import AppHeader from '@/layouts/AppHeader';
 import {
   MobileNavigationContext,
-  MobileSettingsNavigationTrigger,
 } from '@/layouts/MobileNavigation';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, useLocation } from 'react-router';
@@ -49,26 +48,21 @@ test('keeps primary desktop navigation and utilities in the shared header', asyn
 test('keeps all eight Network routes under Settings', async () => {
   const view = await renderSidebar();
   fireEvent.click(screen.getByRole('link', { name: 'Settings' }));
-  const network = view.container.querySelector('.settings-network') as HTMLDetailsElement;
-  expect(network.open).toBe(false);
-  fireEvent.click(network.querySelector('summary')!);
-  expect(network.open).toBe(true);
+  const cards = view.container.querySelector('.settings-tile-grid')!;
+  expect(cards.querySelectorAll('a')).toHaveLength(12);
+  fireEvent.click(screen.getByRole('link', { name: 'Network' }));
+  const network = view.container.querySelector('.settings-group-links')!;
   const links = Array.from(network.querySelectorAll('a'));
-  expect(links.map((link) => link.getAttribute('href'))).toEqual([
-    '/groups',
-    '/nodes',
-    '/hosts',
-    '/clean-ip',
-    '/dns-tunnel',
-    '/tunnels',
-    '/outbound',
-    '/routing',
+  expect(links.map(link => link.getAttribute('href'))).toEqual([
+    '/groups', '/nodes', '/hosts', '/clean-ip', '/dns-tunnel', '/tunnels', '/outbound', '/routing',
   ]);
   for (const link of links) {
     fireEvent.click(link);
     expect(screen.getByTestId('location').textContent).toBe(link.getAttribute('href'));
     expect(link.getAttribute('aria-current')).toBe('page');
   }
+  expect(view.container.querySelector('.settings-navigation')?.querySelectorAll('a')).toHaveLength(13);
+
 });
 
 test('opens Settings directly and keeps Xray and Logs in its internal navigation', async () => {
@@ -76,13 +70,15 @@ test('opens Settings directly and keeps Xray and Logs in its internal navigation
   const settings = screen.getByRole('link', { name: 'Settings' });
   fireEvent.click(settings);
   expect(screen.getByTestId('location').textContent).toBe('/settings');
-  const settingsNav = view.container.querySelector('.settings-navigation')!;
-  expect(settingsNav.querySelector('[aria-current="page"]')?.textContent).toBe('General');
+  expect(view.container.querySelector('.settings-navigation')).toBeNull();
+  fireEvent.click(screen.getByRole('link', { name: /Network cores/ }));
   fireEvent.click(screen.getByRole('link', { name: 'DNS' }));
   expect(screen.getByTestId('location').textContent).toBe('/xray#dns');
   expect(settings.getAttribute('aria-current')).toBe('page');
+  fireEvent.click(screen.getByRole('link', { name: 'Maintenance' }));
   fireEvent.click(screen.getByRole('link', { name: 'Logs' }));
   expect(screen.getByTestId('location').textContent).toBe('/logs');
+
 });
 
 test('mobile settings navigation retains nested routes and closes after navigation', async () => {
@@ -97,12 +93,10 @@ test('mobile settings navigation retains nested routes and closes after navigati
   })) as unknown as typeof window.matchMedia;
   function MobileShell() {
     const [open, setOpen] = useState(false);
-    const { pathname } = useLocation();
     return (
       <MobileNavigationContext.Provider value={{ open, setOpen }}>
         <AppHeader />
         <AppSidebar />
-        {pathname === '/settings' && <MobileSettingsNavigationTrigger />}
         <Location />
       </MobileNavigationContext.Provider>
     );
@@ -117,23 +111,17 @@ test('mobile settings navigation retains nested routes and closes after navigati
     expect(view.container.querySelector('.ant-sidebar')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Navigation' })).toBeNull();
     fireEvent.click(screen.getByRole('link', { name: 'Settings' }));
+    expect(screen.queryByRole('button', { name: 'Navigation' })).toBeNull();
+    fireEvent.click(screen.getByRole('link', { name: 'Panel' }));
     const trigger = screen.getByRole('button', { name: 'Navigation' });
-    expect(trigger.getAttribute('aria-expanded')).toBe('false');
     fireEvent.click(trigger);
     await screen.findByRole('dialog');
-    fireEvent.click(await screen.findByRole('menuitem', { name: 'General' }));
-    await waitFor(() =>
-      expect(screen.getByTestId('location').textContent).toBe('/settings#general'),
-    );
-    expect(trigger.getAttribute('aria-expanded')).toBe('false');
-    fireEvent.click(trigger);
-    await waitFor(() => expect(trigger.getAttribute('aria-expanded')).toBe('true'));
-    fireEvent.click(screen.getByText('Network', { selector: '.ant-menu-title-content' }));
-    fireEvent.click(await screen.findByRole('menuitem', { name: 'Hosts' }));
+    fireEvent.click(await screen.findByRole('link', { name: 'Network' }));
+    await waitFor(() => expect(screen.getByTestId('location').textContent).toBe('/groups'));
+    fireEvent.click(screen.getByRole('link', { name: 'Hosts' }));
     expect(screen.getByTestId('location').textContent).toBe('/hosts');
-    expect(screen.getByRole('button', { name: 'Navigation' }).getAttribute('aria-expanded')).toBe(
-      'false',
-    );
+    expect(screen.getByRole('button', { name: 'Navigation' }).getAttribute('aria-expanded')).toBe('false');
+
   } finally {
     window.matchMedia = original;
   }
@@ -158,12 +146,16 @@ test('toggles the shared appearance immediately and persists explicit choices', 
 test('groups integration settings and exposes the same existing routes without duplicates', async () => {
   const view = await renderSidebar();
   fireEvent.click(screen.getByRole('link', { name: 'Settings' }));
-  const nav = view.container.querySelector('.settings-navigation')!;
-  const links = Array.from(nav.querySelectorAll('a')).map((link) => link.getAttribute('href'));
-  expect(new Set(links).size).toBe(links.length);
-  for (const path of ['/settings#ldap', '/settings#external-traffic', '/settings#api', '/settings#subscription-chains', '/settings#about', '/api-docs', '/assistant', '/logs']) {
-    expect(links).toContain(path);
-  }
+  const query = screen.getByRole('textbox', { name: 'Search settings' });
+  fireEvent.change(query, { target: { value: 'LDAP' } });
   fireEvent.click(screen.getByRole('link', { name: 'LDAP' }));
   expect(screen.getByTestId('location').textContent).toBe('/settings#ldap');
+  const nav = view.container.querySelector('.settings-group-links')!;
+  const links = Array.from(nav.querySelectorAll('a')).map(link => link.getAttribute('href'));
+  expect(new Set(links).size).toBe(links.length);
+  for (const path of ['/settings#ldap', '/settings#external-traffic', '/settings#api', '/api-docs', '/assistant']) {
+    expect(links).toContain(path);
+  }
+  fireEvent.click(screen.getByRole('link', { name: 'All settings' }));
+  expect(view.container.querySelectorAll('.settings-tile')).toHaveLength(12);
 });

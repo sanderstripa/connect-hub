@@ -6,7 +6,6 @@ import {
   DEFAULT_PALETTE,
   PALETTE_NAMES,
   PANTONE_PALETTES,
-  SETTINGS_MENU_VIEWS,
   themeTokens,
 } from '@/lib/theme-palettes';
 import './AppearanceTab.css';
@@ -49,7 +48,7 @@ function Choice({ group, checked, onChange, children }: {
 
 export default function AppearanceTab() {
   const { t } = useTranslation();
-  const { isDark, setMode, settingsMenu, setSettingsMenu, palette, setPalette } = useTheme();
+  const { isDark, setMode, palette, setPalette } = useTheme();
   return (
     <div className="appearance-settings">
       <h1>{t('pages.settings.appearance', { defaultValue: 'Appearance' })}</h1>
@@ -62,19 +61,6 @@ export default function AppearanceTab() {
               <span className="appearance-label">
                 {mode === 'dark' ? <MoonOutlined aria-hidden /> : <SunOutlined aria-hidden />}
                 {mode === 'dark' ? t('pages.settings.themeDark', { defaultValue: 'Dark' }) : t('pages.settings.themeLight', { defaultValue: 'Light' })}
-              </span>
-            </Choice>
-          ))}
-        </div>
-      </fieldset>
-      <fieldset>
-        <legend>{t('pages.settings.settingsMenuView', { defaultValue: 'Settings menu view' })}</legend>
-        <div className="appearance-options">
-          {SETTINGS_MENU_VIEWS.map((view) => (
-            <Choice key={view} group="settings-menu-view" checked={settingsMenu === view} onChange={() => setSettingsMenu(view)}>
-              <Preview dark={isDark} palette={palette} tiles={view === 'tiles'} />
-              <span className="appearance-label">
-                {view === 'list' ? t('pages.settings.settingsMenuList', { defaultValue: 'List' }) : t('pages.settings.settingsMenuTiles', { defaultValue: 'Tiles' })}
               </span>
             </Choice>
           ))}

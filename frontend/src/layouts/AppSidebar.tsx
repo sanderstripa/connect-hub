@@ -2,12 +2,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { CSSProperties, MouseEvent, PointerEvent } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { Drawer, Menu, Tooltip } from 'antd';
+import { Drawer, Input, Tooltip } from 'antd';
 import {
   ApiOutlined,
   ArrowLeftOutlined,
   ExperimentOutlined,
-  UserOutlined,
   ApartmentOutlined,
   CloudServerOutlined,
   ClusterOutlined,
@@ -35,11 +34,13 @@ import {
   ThunderboltOutlined,
   WechatOutlined,
   ToolOutlined,
+  UserOutlined,
 } from '@ant-design/icons';
 import { HttpUtil } from '@/utils';
 import { formatPanelVersion } from '@/lib/panel-version';
 import { useAllSettings } from '@/api/queries/useAllSettings';
 import { useCommandPalette } from '@/components/command-palette/useCommandPalette';
+import { settingsSearchKeys } from '@/pages/settings/settings-search';
 import './AppSidebar.css';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { useTheme } from '@/hooks/useTheme';
@@ -48,10 +49,11 @@ import { MobileSettingsNavigationTrigger, useMobileNavigation } from './MobileNa
 type NavigationEntry = { key: string; label: React.ReactNode; icon: React.ReactNode };
 const REPO_URL = 'https://github.com/sanderstripa/connect-hub';
 
-export default function AppSidebar({ header = false, groupContent = false }: { header?: boolean; groupContent?: boolean }) {
+export default function AppSidebar({ header = false }: { header?: boolean }) {
   const { t } = useTranslation();
   const { isMobile } = useMediaQuery();
-  const { isDark, setMode, settingsMenu } = useTheme();
+  const { isDark, setMode } = useTheme();
+  const [settingsQuery, setSettingsQuery] = useState('');
   const appearanceLabel = t('pages.settings.appearance', { defaultValue: 'Appearance' });
   const nextThemeLabel = isDark
     ? t('pages.settings.themeLight', { defaultValue: 'Light' })
@@ -60,6 +62,7 @@ export default function AppSidebar({ header = false, groupContent = false }: { h
 
   const { open: openSearch } = useCommandPalette();
   const navigate = useNavigate();
+  const openLink = useCallback((key: string) => { setMobileOpen(false); navigate(key); }, [navigate, setMobileOpen]);
   const { pathname, hash } = useLocation();
   useEffect(() => {
     if (!header) setMobileOpen(false);
@@ -67,13 +70,6 @@ export default function AppSidebar({ header = false, groupContent = false }: { h
   const { allSetting } = useAllSettings();
   const showSubFormats = !!(allSetting.subJsonEnable || allSetting.subClashEnable);
   const showSubBalancers = !!allSetting.subJsonEnable;
-  const openLink = useCallback(
-    (key: string) => {
-      setMobileOpen(false);
-      navigate(key);
-    },
-    [navigate, setMobileOpen],
-  );
   const settingsChildren = useMemo<NavigationEntry[]>(() => {
     const children: NavigationEntry[] = [
       {
@@ -236,12 +232,26 @@ export default function AppSidebar({ header = false, groupContent = false }: { h
   };
   const entries = Object.fromEntries([...settingsChildren, ...network.children, ...xrayChildren].map((entry) => [entry.key, entry]));
   const selectEntries = (keys: string[]) => keys.flatMap((key) => entries[key] ? [entries[key]] : []);
-  const primarySettings = selectEntries(['/settings#general', '/settings#appearance', '/settings#security', '/settings#ssh-security', '/settings#migration']);
-  const standaloneSettings = selectEntries(['/hub', '/settings#about']);
   const settingsGroups = [
-    { key: 'subscriptions', label: t('pages.settings.subSettings'), icon: <CloudServerOutlined aria-hidden />, children: selectEntries(['/settings#subscription', '/settings#subscription-formats', '/settings#subscription-balancers', '/settings#subscription-chains']) },
+    { key: 'subscriptions', label: t('menu.settingsSubscriptionTile'), icon: <CloudServerOutlined aria-hidden />, children: selectEntries(['/settings#subscription', '/settings#subscription-formats', '/settings#subscription-balancers', '/settings#subscription-chains']) },
     { key: 'integrations', label: t('menu.integrations', { defaultValue: 'Integrations' }), icon: <ApiOutlined aria-hidden />, children: selectEntries(['/settings#telegram', '/settings#discord', '/settings#wechat', '/settings#email', '/settings#ldap', '/settings#external-traffic', '/settings#api', '/api-docs', '/assistant']) },
     { key: 'maintenance', label: t('menu.maintenance', { defaultValue: 'Maintenance' }), icon: <ToolOutlined aria-hidden />, children: selectEntries(['/settings#storage', '/logs']) },
+  ];
+  const section = (id: string, label: string, icon: React.ReactNode, children: NavigationEntry[]) => ({
+    id, key: children[0].key, label, icon, children,
+    description: t('menu.settingsDescriptions.' + id),
+  });
+  const cards = [
+    section('panel', t('menu.settingsPanelTile'), entries['/settings#general'].icon, selectEntries(['/settings#general'])),
+    section('appearance', appearanceLabel, entries['/settings#appearance'].icon, selectEntries(['/settings#appearance'])),
+    section('account', t('menu.settingsAccountTile'), <UserOutlined aria-hidden />, selectEntries(['/settings#security'])),
+    section('security', t('menu.settingsSecurityTile', { defaultValue: 'Security' }), entries['/settings#ssh-security'].icon, selectEntries(['/settings#ssh-security'])),
+    section('migration', String(entries['/settings#migration'].label), entries['/settings#migration'].icon, selectEntries(['/settings#migration'])),
+    section('network', network.title, network.icon, network.children),
+    section('cores', t('menu.networkCores'), xray.icon, [...xrayChildren, { key: '/settings#sudoku', label: 'Sudoku', icon: <CodeOutlined aria-hidden /> }]),
+    ...settingsGroups.map(group => section(group.key, String(group.label), group.icon, group.children)),
+    section('labs', 'Connect Labs', entries['/hub'].icon, selectEntries(['/hub'])),
+    section('about', String(entries['/settings#about'].label), entries['/settings#about'].icon, selectEntries(['/settings#about'])),
   ];
   const selected =
     pathname +
@@ -430,247 +440,112 @@ export default function AppSidebar({ header = false, groupContent = false }: { h
     );
   }
 
-  function settingsLink(key: string) {
-    const entry = entries[key];
-    if (!entry) return null;
-    return (
-      <Link key={key} to={key} onClick={isMobile ? () => setMobileOpen(false) : undefined} aria-current={selected === key ? 'page' : undefined}>
-        {entry.icon}
-        <span>{entry.label}</span>
-        {network.children.some((item) => item.key === key) && (
-          <RightOutlined className="settings-nav-chevron" aria-hidden />
-        )}
+  const activeSection = cards.find(card => card.children.some(entry => entry.key === selected || entry.key === pathname)) ?? (network.active ? cards.find(card => card.id === 'network') : undefined);
+  const allSettingsLabel = t('menu.allSettings', { defaultValue: 'All settings' });
+  const backToSettings = (
+    <Link className="settings-tile-back" to="/settings" onClick={() => setMobileOpen(false)}>
+      <ArrowLeftOutlined aria-hidden />
+      <span>{allSettingsLabel}</span>
+    </Link>
+  );
+
+  function sectionLinks() {
+    return cards.map(card => (
+      <Link key={card.id} to={card.key} aria-current={activeSection?.id === card.id ? 'page' : undefined}
+        onClick={() => setMobileOpen(false)}>
+        {card.icon}<span>{card.label}</span>
       </Link>
-    );
+    ));
   }
 
-  function settingsSections() {
+  function groupLinks() {
+    if (!activeSection || activeSection.children.length < 2) return null;
     return (
-      <>
-        <section>{primarySettings.map(({ key }) => settingsLink(key))}</section>
-        <details className="settings-network" open={network.active || undefined}>
-          <summary>
-            {network.icon}
-            <span>{network.title}</span>
-            <RightOutlined className="settings-nav-chevron" aria-hidden />
-          </summary>
-          <div className="settings-network-links">
-            {network.children.map(({ key }) => settingsLink(key))}
-          </div>
-        </details>
-        <section>
-          <h3>{t('menu.networkCores')}</h3>
-          <h4>Xray</h4>
-          {xrayChildren.map(({ key }) => settingsLink(key))}
-        </section>
-        {settingsGroups.map((group) => (
-          <section key={group.key}>
-            <h3>{group.label}</h3>
-            {group.children.map(({ key }) => settingsLink(key))}
-          </section>
-        ))}
-        <section>{standaloneSettings.map(({ key }) => settingsLink(key))}</section>
-      </>
-    );
-  }
-
-  function settingsDrawer() {
-    return (
-      <Drawer
-        placement="left"
-        open={mobileOpen}
-        onClose={() => setMobileOpen(false)}
-        title={settingsItem.title}
-        size="min(320px, 86vw)"
-        rootClassName="mobile-navigation-drawer"
-      >
-        <nav id="mobile-navigation" aria-label={t('menu.navigation')}>
-          <Menu
-            mode="inline"
-            selectedKeys={[selected, pathname]}
-            defaultOpenKeys={[
-              ...(network.active ? [network.key] : []),
-              ...(xray.active ? [xray.key] : []),
-              ...settingsGroups.filter((group) => group.children.some((entry) => entry.key === selected)).map((group) => group.key),
-            ]}
-            items={[
-              ...primarySettings,
-              {
-                key: network.key,
-                label: network.title,
-                icon: network.icon,
-                children: network.children,
-              },
-              { key: xray.key, label: t('menu.networkCores'), icon: xray.icon, children: xray.children },
-              ...settingsGroups,
-              ...standaloneSettings,
-            ]}
-            onClick={({ key }) => openLink(key)}
-          />
-          <div className="mobile-nav-utilities">
-            <button
-              type="button"
-              onClick={() => {
-                setMobileOpen(false);
-                openSearch();
-              }}
-            >
-              <SearchOutlined aria-hidden />
-              {t('commandPalette.title')}
-            </button>
-            <a href={REPO_URL} target="_blank" rel="noopener noreferrer">
-              <GithubOutlined aria-hidden />
-              GitHub
-            </a>
-            <button type="button" onClick={logout}>
-              <LogoutOutlined aria-hidden />
-              {t('logout')}
-            </button>
-          </div>
-        </nav>
-      </Drawer>
-    );
-  }
-
-  if (settingsMenu === 'tiles' && settingsActive) {
-    const groups = [
-      { ...network, label: network.title },
-      { ...xray, label: t('menu.networkCores') },
-      ...settingsGroups.map((entry) =>
-        entry.key === 'subscriptions'
-          ? {
-              ...entry,
-              label: t('menu.settingsSubscriptionTile', { defaultValue: 'Subscription' }),
-            }
-          : entry,
-      ),
-    ];
-    const group =
-      pathname === '/settings' ? groups.find(({ key }) => hash === `#menu-${key}`) : undefined;
-    const back = (to: string, label: React.ReactNode) => (
-      <Link className="settings-tile-back" to={to}>
-        <ArrowLeftOutlined aria-hidden />
-        <span>{label}</span>
-      </Link>
-    );
-    const mainTiles = [
-      {
-        ...entries['/settings#general'],
-        label: t('menu.settingsPanelTile', { defaultValue: 'Panel' }),
-      },
-      entries['/settings#appearance'],
-      {
-        ...entries['/settings#security'],
-        icon: <UserOutlined aria-hidden />,
-        label: t('menu.settingsAccountTile', { defaultValue: 'Account' }),
-      },
-      entries['/settings#ssh-security'],
-      entries['/settings#migration'],
-      ...groups.map(({ key, label, icon }) => ({
-        key: `/settings#menu-${key}`,
-        label,
-        icon,
-      })),
-      ...standaloneSettings,
-    ];
-    if (pathname === '/settings' && (!hash || (group && groupContent))) {
-      const tiles = group?.children ?? mainTiles;
-      return (
-        <nav className="settings-tile-page" aria-label={settingsItem.title}>
-          {group && back('/settings', settingsItem.title)}
-          <h1>{group?.label ?? settingsItem.title}</h1>
-          <div className="settings-tile-grid">
-            {tiles.map(({ key, icon, label }) => (
-              <Link key={key} to={key} className="settings-tile">
-                {icon}
-                <span>{label}</span>
-              </Link>
-            ))}
-          </div>
-        </nav>
-      );
-    }
-    const parent =
-      group ??
-      groups.find(({ children }) =>
-        children.some(({ key }) => key === selected || key === pathname),
-      );
-    const activeTile = parent ? `/settings#menu-${parent.key}` : selected;
-    const compactTiles = (
-      <div className="settings-compact-tiles">
-        {mainTiles.map(({ key, icon, label }) => (
-          <Link
-            key={key}
-            to={key}
-            className="settings-tile"
-            aria-current={activeTile === key ? 'page' : undefined}
-            onClick={() => setMobileOpen(false)}
-          >
-            {icon}
-            <span>{label}</span>
+      <nav className="settings-group-links" aria-label={activeSection.label}>
+        {activeSection.children.map(entry => (
+          <Link key={entry.key} to={entry.key} aria-current={selected === entry.key ? 'page' : undefined}>
+            {entry.label}
           </Link>
         ))}
-      </div>
-    );
-    const innerLinks = parent && !group && (
-      <div className="settings-inner-tabs">
-        {parent.children.map(({ key }) => settingsLink(key))}
-      </div>
-    );
-    if (!isMobile) {
-      return (
-        <nav className="settings-navigation" data-view="tiles" aria-label={settingsItem.title}>
-          <div className="settings-navigation-inner">
-            {back('/settings', settingsItem.title)}
-            {compactTiles}
-            {innerLinks}
-          </div>
-        </nav>
-      );
-    }
-    return (
-      <>
-        <div className="settings-subpage-navigation settings-tile-subpage">
-          {back(
-            parent ? `/settings#menu-${parent.key}` : '/settings',
-            parent?.label ?? settingsItem.title,
-          )}
-          {innerLinks}
-        </div>
-        <Drawer
-          placement="left"
-          open={mobileOpen}
-          onClose={() => setMobileOpen(false)}
-          title={settingsItem.title}
-          size="min(320px, 86vw)"
-        >
-          {compactTiles}
-        </Drawer>
-      </>
+      </nav>
     );
   }
 
-  if (isMobile && settingsActive)
+  if (pathname === '/settings' && !hash) {
+    const query = settingsQuery.trim().toLocaleLowerCase();
+    const keywordMap: Record<string, string> = {
+      '/settings#general': 'port ssl tls certificate domain path ip часовой пояс порт сертификат домен адрес',
+      '/settings#security': 'password login user 2fa authentication пароль логин вход двухфакторная',
+      '/settings#appearance': 'theme dark light palette color тема цвет оформление палитра',
+      '/settings#ssh-security': 'fail2ban ssh ban firewall блокировка защита',
+      '/settings#migration': '3x-ui import migrate импорт перенос',
+      '/settings#storage': 'disk backup cleanup memory диск очистка резервное копирование',
+      '/settings#subscription': 'url subscription port certificate подписка ссылка порт',
+      '/settings#api': 'api token key токен ключ',
+      '/settings#ldap': 'ldap authentication directory каталог',
+      '/settings#external-traffic': 'traffic usage трафик',
+      '/hub': 'mist experimental эксперимент',
+      '/settings#sudoku': 'sudoku monitor traffic memory logs мониторинг трафик память журнал',
+    };
+    const matches = (entry: NavigationEntry) =>
+      [String(entry.label), entry.key, keywordMap[entry.key] ?? '', ...(settingsSearchKeys[entry.key] ?? []).map(key => t(key))].join(' ').toLocaleLowerCase().includes(query);
+    const results = query ? cards.flatMap(card => card.children).filter(entry => matches(entry) || cards.some(card => card.children.some(child => child.key === entry.key) && [card.label, card.description].join(' ').toLocaleLowerCase().includes(query))) : cards;
     return (
-      <>
-        {pathname !== '/settings' && (
-          <div className="settings-subpage-navigation">
-            <MobileSettingsNavigationTrigger />
-          </div>
-        )}
-        {settingsDrawer()}
-      </>
+      <nav className="settings-tile-page" aria-label={settingsItem.title}>
+        <div className="settings-index-header">
+          <h1>{settingsItem.title}</h1>
+          <Input allowClear prefix={<SearchOutlined aria-hidden />} value={settingsQuery}
+            onChange={event => setSettingsQuery(event.target.value)}
+            placeholder={t('menu.searchSettings', { defaultValue: 'Search settings' })}
+            aria-label={t('menu.searchSettings', { defaultValue: 'Search settings' })} />
+        </div>
+        <div className="settings-tile-grid">
+          {results.map(entry => (
+            <Link key={entry.key} to={entry.key} className="settings-tile" aria-label={String(entry.label)} aria-describedby={'id' in entry ? 'settings-description-'+String(entry.id) : undefined} onClick={() => setSettingsQuery('')}>
+              {entry.icon}
+              <span className="settings-card-text">
+                <strong>{entry.label}</strong>
+                {'description' in entry && <small id={'settings-description-'+String('id' in entry ? entry.id : entry.key)}>{String(entry.description)}</small>}
+              </span>
+              <RightOutlined className="settings-card-chevron" aria-hidden />
+            </Link>
+          ))}
+        </div>
+        {query && !results.length && <p role="status">{t('menu.noSettingsResults', { defaultValue: 'No matching settings' })}</p>}
+      </nav>
     );
+  }
+
   if (!settingsActive) return null;
 
-  if (isMobile) return null;
+  if (isMobile) return (
+    <>
+      <div className="settings-mobile-navigation">
+        <div className="settings-mobile-bar">
+          {backToSettings}
+          <MobileSettingsNavigationTrigger />
+        </div>
+        {groupLinks()}
+      </div>
+      <Drawer placement="left" open={mobileOpen} onClose={() => setMobileOpen(false)}
+        title={settingsItem.title} size="min(320px, 86vw)" rootClassName="mobile-navigation-drawer">
+        <nav className="settings-mobile-links" id="mobile-navigation" aria-label={t('menu.navigation')}>
+          {backToSettings}
+          {sectionLinks()}
+        </nav>
+      </Drawer>
+    </>
+  );
 
   return (
-    <nav className="settings-navigation" data-view={settingsMenu} aria-label={t('menu.settings')}>
-      <div className="settings-navigation-inner">
-        <h2>{t('menu.settings')}</h2>
-        {settingsSections()}
-      </div>
-    </nav>
+    <>
+      <nav className="settings-navigation" data-view="list" aria-label={t('menu.settings')}>
+        <div className="settings-navigation-inner">
+          {backToSettings}
+          {sectionLinks()}
+        </div>
+      </nav>
+      {groupLinks()}
+    </>
   );
 }

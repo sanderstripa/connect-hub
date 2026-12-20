@@ -68,7 +68,7 @@ it('follows changes to the system appearance until an explicit mode is selected'
   }
 });
 
-it('restores independent settings and keeps Connect Labs accessible in both desktop views', () => {
+it('restores theme and palette independently and ignores the retired settings menu preference', () => {
   function renderSettings() {
     return renderWithProviders(
       <MemoryRouter initialEntries={['/settings#appearance']}>
@@ -83,20 +83,21 @@ it('restores independent settings and keeps Connect Labs accessible in both desk
     const first = renderSettings();
     const settings = screen.getByRole('navigation', { name: 'Settings' });
     expect(settings.getAttribute('data-view')).toBe('list');
-    expect(screen.getByRole('link', { name: 'Connect Labs' }).getAttribute('href')).toBe('/hub');
-    fireEvent.click(screen.getByRole('radio', { name: 'Tiles' }));
+    localStorage.setItem(SETTINGS_MENU_KEY, 'tiles');
+    expect(screen.getByRole('link', { name: /Connect Labs/ }).getAttribute('href')).toBe('/hub');
+    expect(screen.queryByRole('radio', { name: 'Tiles' })).toBeNull();
     fireEvent.click(screen.getByRole('radio', { name: /Sand Dollar/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Appearance' }));
-    expect(screen.getByRole('navigation', { name: 'Settings' }).getAttribute('data-view')).toBe('tiles');
-    expect(screen.getByRole('link', { name: 'Connect Labs' }).getAttribute('href')).toBe('/hub');
+    expect(screen.getByRole('navigation', { name: 'Settings' }).getAttribute('data-view')).toBe('list');
+    expect(screen.getByRole('link', { name: /Connect Labs/ }).getAttribute('href')).toBe('/hub');
     fireEvent.click(screen.getByRole('link', { name: 'Settings index' }));
     expect(screen.getByRole('navigation', { name: 'Settings' }).className).toBe('settings-tile-page');
-    expect(screen.getByRole('link', { name: 'Connect Labs' }).getAttribute('href')).toBe('/hub');
+    expect(screen.getByRole('link', { name: /Connect Labs/ }).getAttribute('href')).toBe('/hub');
     first.unmount();
 
     renderSettings();
     expect((screen.getByRole('radio', { name: 'Dark' }) as HTMLInputElement).checked).toBe(true);
-    expect((screen.getByRole('radio', { name: 'Tiles' }) as HTMLInputElement).checked).toBe(true);
+    expect(screen.queryByRole('radio', { name: 'Tiles' })).toBeNull();
     expect((screen.getByRole('radio', { name: /Sand Dollar/ }) as HTMLInputElement).checked).toBe(true);
     expect(document.documentElement.dataset.palette).toBe('pantone-2006-13-1106');
   } finally {

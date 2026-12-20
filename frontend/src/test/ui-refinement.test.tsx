@@ -47,9 +47,9 @@ test('selects Settings and opens Network when a network page is loaded directly'
   );
   await act(async () => {});
   const settings = screen.getByRole('link', { name: 'Settings' });
-  const network = view.container.querySelector('.settings-network') as HTMLDetailsElement;
+  const network = view.container.querySelector('.settings-group-links') as HTMLElement;
   expect(settings.getAttribute('aria-current')).toBe('page');
-  expect(network.open).toBe(true);
+  expect(network).not.toBeNull();
   expect(screen.getByRole('link', { name: 'Hosts' }).getAttribute('aria-current')).toBe('page');
   const nodes = screen.getByRole('link', { name: 'Nodes' });
   fireEvent.click(nodes);

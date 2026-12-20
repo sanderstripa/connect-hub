@@ -7,7 +7,7 @@ type Users = { Count: number; Active: number; Users: {name: string; Blocked: boo
 type Core = { id: number; version?: string; traffic?: {Up: number; Down: number; UpTotal: number; DownTotal: number}; memory?: {Inuse: number}; users?: Users; logs?: {Type: string; Payload: string}[]; unavailable?: string[] };
 type Snapshot = { cores?: Core[]; version?: string };
 
-export default function SudokuDetails({onClose}: {onClose: () => void}) {
+export function SudokuMonitorContent() {
   const {i18n}=useTranslation();
   const ru=i18n.language.startsWith('ru');
   const label=(en:string,ruText:string)=>ru?ruText:en;
@@ -23,7 +23,7 @@ export default function SudokuDetails({onClose}: {onClose: () => void}) {
       setSnapshot(result.obj);
     } catch {setError(true);setSnapshot(undefined);} finally {setLoading(false);}
   };
-  return <Modal open onCancel={onClose} footer={null} title={label('Sudoku monitoring','Мониторинг Sudoku')} width={640}>
+  return <>
     <Space wrap>
       <Button loading={loading} onClick={()=>void load()}>{label('Refresh statistics','Обновить статистику')}</Button>
       <Button disabled={loading} onClick={()=>void load(true)}>{label('Read live logs','Получить новые записи журнала')}</Button>
@@ -44,5 +44,12 @@ export default function SudokuDetails({onClose}: {onClose: () => void}) {
       </>}
       {logRequested && (core.logs?.length?core.logs.map((log,index)=><Typography.Paragraph key={index}><Typography.Text code>{log.Type}: {log.Payload}</Typography.Text></Typography.Paragraph>):<Typography.Text type="secondary">{label('No live log sample received','Новые записи журнала не получены')}</Typography.Text>)}
     </div>)}
+  </>;
+}
+
+export default function SudokuDetails({onClose}: {onClose: () => void}) {
+  const {i18n}=useTranslation();
+  return <Modal open onCancel={onClose} footer={null} title={i18n.language.startsWith('ru')?'Мониторинг Sudoku':'Sudoku monitoring'} width={640}>
+    <SudokuMonitorContent />
   </Modal>;
 }

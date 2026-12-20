@@ -2,7 +2,7 @@ import Migration from './Migration';
 import StorageTab from './StorageTab';
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useLocation } from 'react-router';
+import { useLocation, Navigate } from 'react-router';
 import {
   Alert,
   Button,
@@ -19,13 +19,12 @@ import {
 import { HttpUtil, PromiseUtil } from '@/utils';
 import { setMessageInstance } from '@/utils/messageBus';
 import { useTheme } from '@/hooks/useTheme';
-import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { useAllSettings } from '@/api/queries/useAllSettings';
 import { AllSettingSchema } from '@/schemas/setting';
 import AppSidebar from '@/layouts/AppSidebar';
-import { MobileSettingsNavigationTrigger } from '@/layouts/MobileNavigation';
 import AppearanceTab from './AppearanceTab';
 import AboutTab from './AboutTab';
+import { SudokuMonitorContent } from '@/pages/index/SudokuDetails';
 import GeneralTab from './GeneralTab';
 import SecurityTab from './SecurityTab';
 import SecurityPage from '@/pages/security/SecurityPage';
@@ -49,6 +48,7 @@ const tabSlugs = [
   'general',
   'about',
   'appearance',
+  'sudoku',
   'security',
   'ssh-security',
   'migration',
@@ -72,8 +72,7 @@ function scrollTarget() {
 
 export default function SettingsPage() {
   const { t } = useTranslation();
-  const { isDark, isUltra, settingsMenu, antdThemeConfig } = useTheme();
-  const { isMobile } = useMediaQuery();
+  const { isDark, isUltra, antdThemeConfig } = useTheme();
   const [modal, modalContextHolder] = Modal.useModal();
   const [messageApi, messageContextHolder] = message.useMessage();
 
@@ -95,8 +94,12 @@ export default function SettingsPage() {
   const [alertVisible, setAlertVisible] = useState(true);
   const location = useLocation();
   const slug = location.hash.replace(/^#/, '');
-  const tileIndex = settingsMenu === 'tiles' && !slug;
-  const tileGroup = settingsMenu === 'tiles' && slug.startsWith('menu-');
+  const tileIndex = !slug;
+  const legacyGroups: Record<string, string> = {
+    'menu-network': '/groups', 'menu-xray': '/xray#basic',
+    'menu-subscriptions': '/settings#subscription', 'menu-integrations': '/settings#telegram',
+    'menu-maintenance': '/settings#storage',
+  };
   const activeSlug = tabSlugs.includes(slug) ? slug : 'general';
 
   async function onSave() {
@@ -233,6 +236,8 @@ export default function SettingsPage() {
     }
   }, [activeSlug, allSetting, updateSetting, savePayload, saveDisabled]);
 
+  if (legacyGroups[slug]) return <Navigate to={legacyGroups[slug]} replace />;
+
   return (
     <ConfigProvider theme={antdThemeConfig}>
       {messageContextHolder}
@@ -242,11 +247,12 @@ export default function SettingsPage() {
 
         <Layout className="content-shell">
           <Layout.Content id="content-layout" className="content-area">
-            {isMobile && !tileIndex && <MobileSettingsNavigationTrigger />}
-            {tileIndex || tileGroup ? (
-              <AppSidebar groupContent={tileGroup} />
+            {tileIndex ? (
+              <AppSidebar />
             ) : activeSlug === 'about' ? (
               <AboutTab />
+            ) : activeSlug === 'sudoku' ? (
+              <Card title="Sudoku"><SudokuMonitorContent /></Card>
             ) : activeSlug === 'storage' ? (
               <StorageTab />
             ) : activeSlug === 'migration' ? (
