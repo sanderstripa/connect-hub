@@ -362,9 +362,15 @@ try{
   await settings.click();
   const settingsNav=page.locator('.settings-navigation');
   const cards=page.locator('.settings-tile-grid');
+  await cards.waitFor();
   assert.equal(await cards.getByRole('link').count(),12);
+  const settingsSearch=page.getByRole('textbox',{name:'Search settings'});
+  await settingsSearch.fill('LDAP');
+  await cards.locator('a[href$="#ldap"]').waitFor();
+  await settingsSearch.fill('');
   await cards.locator('a[href$="/groups"]').click();
   const network=page.locator('.settings-group-links');
+  await network.waitFor();
   const networkLinks=['groups','nodes','hosts','clean-ip','dns-tunnel','tunnels','outbound','routing'];
   assert.equal(await network.getByRole('link').count(),networkLinks.length);
   await page.screenshot({path:path.join(cfg.output,'navigation-network-concept-3.png')});
@@ -395,6 +401,9 @@ try{
    await brandCheck();
    assert.equal(await settings.getAttribute('aria-current'),'page');
   }
+  await page.locator('.settings-group-links a[href$="#sudoku"]').click();
+  await page.waitForURL('**/settings#sudoku');
+  await page.getByRole('button',{name:'Refresh statistics'}).waitFor();
   await page.screenshot({path:path.join(cfg.output,'navigation-settings-'+'concept-3'+'.png')});
   await page.keyboard.press('Control+k');const search=page.locator('.command-palette-input');await search.waitFor();await search.fill('Authentication');await search.press('Enter');await page.waitForURL('**/settings#security');
   await page.getByRole('button',{name:/Command Palette/}).click();await page.locator('.command-palette-input').waitFor();
@@ -450,8 +459,10 @@ try{
     await page.getByRole('link',{name:'Settings',exact:true}).click();
     await page.waitForURL('**/settings');
     const cards=page.locator('.settings-tile-grid');
+    await cards.waitFor();
     assert.equal(await cards.getByRole('link').count(),12);
     await cards.locator('a[href$="/groups"]').click();
+    await page.waitForURL('**/groups');
     await hamburger.click();const drawer=page.getByRole('dialog');await drawer.waitFor();
     await page.locator('.mobile-navigation-drawer .ant-drawer-content-wrapper').evaluate(async el=>{await new Promise(resolve=>requestAnimationFrame(resolve));await Promise.all(el.getAnimations({subtree:true}).map(a=>a.finished.catch(()=>{})));});
     const b=await drawer.boundingBox();assert.ok(b.x>=0&&b.x+b.width<=width+1);
