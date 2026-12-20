@@ -465,7 +465,8 @@ try{
     await page.waitForURL('**/groups');
     await hamburger.click();const drawer=page.getByRole('dialog');await drawer.waitFor();
     await page.locator('.mobile-navigation-drawer .ant-drawer-content-wrapper').evaluate(async el=>{await new Promise(resolve=>requestAnimationFrame(resolve));await Promise.all(el.getAnimations({subtree:true}).map(a=>a.finished.catch(()=>{})));});
-    const b=await drawer.boundingBox();assert.ok(b.x>=0&&b.x+b.width<=width+1);
+    await page.waitForFunction(()=>{const r=document.querySelector('[role="dialog"]')?.getBoundingClientRect();return r && r.x>=0 && r.right<=innerWidth+1;});
+    const b=await drawer.boundingBox();assert.ok(b.x>=0&&b.x+b.width<=width+1,JSON.stringify({width,b}));
     await page.screenshot({path:path.join(cfg.output,'mobile-menu-'+width+'-concept-3.png')});
     await drawer.getByRole('link',{name:'Network',exact:true}).click();
     await drawer.waitFor({state:'hidden'});
