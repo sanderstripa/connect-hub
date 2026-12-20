@@ -113,6 +113,17 @@ def listeners(kind):
             match = re.search(r'^api-bind-to = "(127\.0\.0\.1:\d+)"$', top, re.MULTILINE)
             if match:
                 ephemeral.add(match[1])
+    if kind == 'sudoku':
+        # Native Sudoku also allocates a private Controller endpoint on each
+        # start. Only exclude the exact generated loopback API bind, never
+        # a client listener or the rest of the loopback interface.
+        configs = DATA / 'integrations' / 'native-sudoku'
+        for config in configs.glob('*/server.json'):
+            if config.is_symlink() or config.parent.is_symlink() or not config.is_file():
+                raise RuntimeError('Invalid managed Sudoku configuration')
+            address = json.loads(config.read_text()).get('external_controller', '')
+            if isinstance(address, str) and re.fullmatch(r'127\.0\.0\.1:[0-9]+', address):
+                ephemeral.add(address)
     result = set()
     for line in run(['/usr/bin/ss', '-H', '-ltnp']).splitlines():
         fields = line.split()

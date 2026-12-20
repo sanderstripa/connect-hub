@@ -129,7 +129,7 @@ def install_sudoku_fixture(version,binary):
     payload=stream.getvalue()
     fixture={'version':version,'url':'fixture','sha256':hashlib.sha256(payload).hexdigest(),'prerelease':True}
     with patch.object(core_updates,'catalog',return_value=[fixture]), patch.object(core_updates,'request',return_value=io.BytesIO(payload)):
-        assert core_updates.install('sudoku',version)==0
+        assert core_updates.install('sudoku',version)==0, json.loads((core_updates.PREFIX/'core-update-state.json').read_text())
     assert current.read_bytes()==binary
     assert current.with_name('sudoku.sha256').read_text()==hashlib.sha256(binary).hexdigest()
     assert sudoku_api('/'+inbound_id+'/devices/'+device_id+'/export',{})['config']['key']==original_key

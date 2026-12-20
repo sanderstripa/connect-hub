@@ -119,6 +119,26 @@ class CoreUpdateTests(unittest.TestCase):
             self.assertEqual(json.loads(old_marker.read_text())['version'],'v1.16.1')
             self.assertEqual(json.loads((prefix/'core-update-state.json').read_text())['state'],'failed')
 
+    def test_sudoku_controller_rotation_does_not_hide_client_listener(self):
+        import json
+        with tempfile.TemporaryDirectory() as tmp:
+            data = pathlib.Path(tmp)
+            folder = data / 'integrations' / 'native-sudoku' / '1'
+            folder.mkdir(parents=True)
+            config = folder / 'server.json'
+            def snapshot(api_port):
+                config.write_text(json.dumps({'external_controller': f'127.0.0.1:{api_port}'}))
+                return '\n'.join(f'LISTEN 0 128 127.0.0.1:{port} 0.0.0.0:* users:(("sudoku-linux-amd64",pid=12,fd=7))' for port in [9443,api_port])
+            with patch.object(core_updates, 'DATA', data), patch.object(core_updates, 'run') as run:
+                run.return_value = snapshot(50001)
+                expected = core_updates.listeners('sudoku')
+                self.assertEqual(expected, {'127.0.0.1:9443'})
+                run.return_value = snapshot(50002)
+                core_updates.verify_listeners('sudoku', expected)
+                run.return_value = run.return_value.splitlines()[-1]
+                with patch.object(core_updates.time, 'sleep'), self.assertRaises(RuntimeError):
+                    core_updates.verify_listeners('sudoku', expected)
+
     def test_mtg_management_port_rotation_does_not_hide_client_listener(self):
         with tempfile.TemporaryDirectory() as tmp:
             prefix = pathlib.Path(tmp)
